@@ -1,0 +1,34 @@
+# Secrets: API keys, never commit
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Run data: databases, exports, logs (generated, not source)
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Survey responses: only the derived trait-code table is ever committed
+survey/raw/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
