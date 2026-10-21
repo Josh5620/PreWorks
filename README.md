@@ -6,7 +6,7 @@ Simulated residents, each with a survey-grounded profile and a three-layer memor
 
 Final Year Project, Asia Pacific University. Full title: *Development of a Large Language Model (LLM) Driven Agent Sandbox for Assessing Urban Disruption Sentiment*.
 
-> **Status: scaffold.** The repository, tooling and a health-check page exist. The simulation is built in stages (see [Roadmap](#roadmap)); no stage is complete yet.
+> **Status: Stage 1 (foundation) built.** Personas, the survey-grounded population, the map with its three zones, the disruption catalogue, the actions and the memory record types exist and are tested. Nothing runs a simulation yet; see [Roadmap](#roadmap).
 
 ## Contents
 
@@ -14,6 +14,7 @@ Final Year Project, Asia Pacific University. Full title: *Development of a Large
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
 - [Project layout](#project-layout)
+- [The survey data](#the-survey-data)
 - [Development](#development)
 - [Roadmap](#roadmap)
 
@@ -87,9 +88,23 @@ src/sandbox/
   runner/       tick loop, persistence, checkpoint and resume
   api/          FastAPI app
   settings.py   the one settings object
-tests/          backend tests
+tests/          backend tests; each run logs every case to reports/test-cases.json
+survey/         respondents.synthetic.csv: made-up respondents used until the real table is cleared
 frontend/       React + Vite + TypeScript
-scripts/        setup
+scripts/        setup; build_respondents.py and build_synthetic_respondents.py rebuild the tables
+```
+
+## The survey data
+
+Populations are copies of survey respondents. Two tables can exist in `survey/`:
+
+- `respondents.synthetic.csv` (committed): 45 made-up respondents with the real table's shape (11 / 13 / 21 across the zones), every trait drawn independently. Tests and runs use it for now. It says nothing about real residents.
+- `respondents.csv` (local only, git-ignored): one code per real respondent in a zone (45 of 50). It stays out of the repository until the survey data is cleared for publication. The raw responses are never committed.
+
+To build the real table from the raw export:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_respondents.py "<path to the survey .csv or .csv.zip>"
 ```
 
 ## Development
@@ -107,7 +122,7 @@ scripts/        setup
 
 | Stage | Builds |
 |---|---|
-| 1 Foundation | Map, zones, persona codec, population sampling, disruption catalogue |
+| 1 Foundation **(built)** | Map, zones, persona codec, population sampling, disruption catalogue |
 | 2 World | Movement with traffic, disruptions that change the world, sentiment index, database, the tick loop, checkpoint and resume |
 | 3 Decisions | Decision gating, three memory layers, prompt builder, model providers, replay log |
 | 4 Product surface | Run control API and the interface |

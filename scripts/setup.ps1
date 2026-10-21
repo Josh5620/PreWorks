@@ -8,7 +8,7 @@ function Assert-Ok($step) {
 
 if (-not (Test-Path .venv)) { python -m venv .venv; Assert-Ok 'create venv' }
 & .\.venv\Scripts\python.exe -m pip install --upgrade pip; Assert-Ok 'upgrade pip'
-& .\.venv\Scripts\python.exe -m pip install -e ".[dev]"; Assert-Ok 'install backend'
+& .\.venv\Scripts\python.exe -m pip install -c requirements.lock -e ".[dev]"; Assert-Ok 'install backend'
 
 if (-not (Test-Path .env)) {
     Copy-Item .env.example .env

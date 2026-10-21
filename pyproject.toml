@@ -27,6 +27,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["expected(*names): parameters that are the expected output, for the test-case log"]
 
 [tool.ruff]
 line-length = 100
