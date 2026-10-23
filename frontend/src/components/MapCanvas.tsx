@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useRef, type MouseEvent } from 'react';
+import { TILE_BUILDING, TILE_ROAD, type CityMap, type DisruptionKind } from '../api';
+
+/** A disruption to draw: road tiles for roadblocks and closures, a building for construction. */
+export interface MapMark {
+  kind: DisruptionKind;
+  tiles: number[];
+  /** Drawn faded when false (e.g. not active at the viewer's tick). */
+  active: boolean;
+}
+
+export interface MapDot {
+  tile: number;
+  color: string;
+}
+
+interface Props {
+  map: CityMap;
+  marks?: MapMark[];
+  dots?: MapDot[];
+  onTileClick?: (tile: number) => void;
+  label: string;
+}
+
+const CELL = 16;
+
+function cssVar(el: Element, name: string): string {
+  return getComputedStyle(el).getPropertyValue(name).trim();
+}
+
+// Offsets inside a tile so agents sharing a tile stay visible (up to nine distinct spots).
+const SPOTS: [number, number][] = [
+  [0.5, 0.5], [0.25, 0.25], [0.75, 0.75], [0.75, 0.25], [0.25, 0.75],
+  [0.5, 0.22], [0.5, 0.78], [0.22, 0.5], [0.78, 0.5],
+];
+
+export default function MapCanvas({ map, marks = [], dots = [], onTileClick, label }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = map.width * CELL;
+    const h = map.height * CELL;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const zoneColors = [cssVar(canvas, '--zone-inner'), cssVar(canvas, '--zone-established'), cssVar(canvas, '--zone-outer')];
+    const road = cssVar(canvas, '--map-road');
+    const building = cssVar(canvas, '--map-building');
+    const blockColor = cssVar(canvas, '--mark-block');
+    const buildColor = cssVar(canvas, '--mark-construction');
+    const surface = cssVar(canvas, '--map-surface');
+
+    ctx.fillStyle = surface;
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < map.tiles.length; i++) {
+      const x = (i % map.width) * CELL;
+      const y = Math.floor(i / map.width) * CELL;
+      ctx.fillStyle = zoneColors[map.zones[i]] ?? surface;
+      ctx.fillRect(x, y, CELL, CELL);
+      if (map.tiles[i] === TILE_ROAD) {
+        ctx.fillStyle = road;
+        ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      } else if (map.tiles[i] === TILE_BUILDING) {
+        ctx.fillStyle = building;
+        ctx.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
+      }
+    }
+
+    for (const mark of marks) {
+      ctx.globalAlpha = mark.active ? 1 : 0.35;
+      for (const tile of mark.tiles) {
+        const x = (tile % map.width) * CELL;
+        const y = Math.floor(tile / map.width) * CELL;
+        if (mark.kind === 'construction') {
+          ctx.fillStyle = buildColor;
+          ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+          ctx.strokeStyle = surface;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x + 4, y + CELL - 4);
+          ctx.lineTo(x + CELL - 4, y + 4);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = blockColor;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(x + 3, y + 3);
+          ctx.lineTo(x + CELL - 3, y + CELL - 3);
+          ctx.moveTo(x + CELL - 3, y + 3);
+          ctx.lineTo(x + 3, y + CELL - 3);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    const seen = new Map<number, number>();
+    for (const dot of dots) {
+      const n = seen.get(dot.tile) ?? 0;
+      seen.set(dot.tile, n + 1);
+      const [ox, oy] = SPOTS[n % SPOTS.length];
+      const x = (dot.tile % map.width) * CELL + ox * CELL;
+      const y = Math.floor(dot.tile / map.width) * CELL + oy * CELL;
+      ctx.beginPath();
+      ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = dot.color;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = surface;
+      ctx.stroke();
+    }
+  }, [map, marks, dots]);
+
+  useEffect(() => {
+    draw();
+  }, [draw]);
+
+  // Redraw when the colour scheme changes, since colours come from CSS variables.
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    query.addEventListener('change', draw);
+    return () => query.removeEventListener('change', draw);
+  }, [draw]);
+
+  function handleClick(event: MouseEvent<HTMLCanvasElement>) {
+    if (!onTileClick) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = Math.floor(((event.clientX - rect.left) / rect.width) * map.width);
+    const y = Math.floor(((event.clientY - rect.top) / rect.height) * map.height);
+    if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
+    onTileClick(y * map.width + x);
+  }
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className={onTileClick ? 'map-canvas clickable' : 'map-canvas'}
+      style={{ aspectRatio: `${map.width} / ${map.height}` }}
+      onClick={handleClick}
+      role="img"
+      aria-label={label}
+    />
+  );
+}

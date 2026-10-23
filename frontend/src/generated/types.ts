@@ -105,3 +105,89 @@ export interface RunFixture {
   index_series: IndexPoint[];
   frames: MovementFrame[];
 }
+
+/** A building that is a place, as in `domain.citymap.Place`. */
+export interface MapPlace {
+  place_id: number;
+  kind: "home" | "work" | "shop" | "civic" | "park";
+  /** The building's tile. */
+  building: number;
+  /** Road tiles next to the building, first is main. */
+  entrances: number[];
+  /** 0 inner, 1 established, 2 outer. */
+  zone: number;
+}
+
+/** `GET /api/map`: the map for a seed at the default size. Tile = y * width + x. */
+export interface MapView {
+  width: number;
+  height: number;
+  /** Per tile: 0 empty, 1 road, 2 building. */
+  tiles: number[];
+  /** Per tile: 0 inner, 1 established, 2 outer. */
+  zones: number[];
+  places: MapPlace[];
+}
+
+/** One disruption to place. A roadblock names one road tile, a road closure a straight run of two or more; construction names a place and no tiles. */
+export interface DisruptionRequest {
+  kind: "roadblock" | "road_closure" | "construction";
+  tiles?: number[];
+  place_id?: number | null;
+  severity: number;
+  start_tick: number;
+  duration: number;
+}
+
+/** `POST /api/runs`. The agent count's lower bound is the population gate's: too few agents for the seed is a 400, not a 422. */
+export interface RunRequest {
+  seed?: number;
+  map_seed?: number;
+  agents?: number;
+  ticks?: number;
+  distance_rule?: boolean;
+  disruptions?: DisruptionRequest[];
+}
+
+/** `POST /api/runs` (202): the run is queued. */
+export interface RunAccepted {
+  run_id: string;
+  status: "pending" | "running" | "complete" | "failed" | "stopped";
+}
+
+/** `GET /api/runs` and `GET /api/runs/{run_id}`: a run's progress and stored config. */
+export interface RunInfo {
+  run_id: string;
+  status: "pending" | "running" | "complete" | "failed" | "stopped";
+  ticks_done: number;
+  n_ticks: number;
+  failure_reason: string | null;
+  /** UTC ISO time; null while still queued. */
+  created_at: string | null;
+  /** The run's canonical configuration record. */
+  config: Record<string, unknown>;
+}
+
+/** `GET /api/runs/{run_id}/index`: [tick, value] pairs per scope, in tick order. */
+export interface IndexSeries {
+  all: [number, number][];
+  inner: [number, number][];
+  established: [number, number][];
+  outer: [number, number][];
+}
+
+/** `GET /api/runs/{run_id}/frames/{tick}`: steps[step][agent] in agent-id order. A position is a road tile (>= 0), or -1 - place_id when the agent is inside a place. */
+export interface FramePositions {
+  tick: number;
+  steps: number[][];
+}
+
+/** `GET /api/runs/{run_id}/agents/{tick}`: one agent at the end of a tick. */
+export interface AgentState {
+  agent_id: number;
+  place_id: number;
+  burden: number;
+  zone: number;
+  lost: number;
+  travelled: boolean;
+}

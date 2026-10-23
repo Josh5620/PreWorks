@@ -82,9 +82,11 @@ def snapshot(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
             conn.execute("COMMIT")
 
 
-def list_runs(conn: sqlite3.Connection) -> list[str]:
-    """Run ids, oldest first."""
-    rows = _read_only(conn).execute("SELECT run_id FROM runs ORDER BY created_at, run_id")
+def list_runs(conn: sqlite3.Connection, *, newest_first: bool = False) -> list[str]:
+    """Run ids, oldest first (or newest first). Runs created in the same second keep their
+    insertion order."""
+    order = "created_at DESC, rowid DESC" if newest_first else "created_at, rowid"
+    rows = _read_only(conn).execute(f"SELECT run_id FROM runs ORDER BY {order}")
     return [r[0] for r in rows]
 
 
@@ -184,6 +186,14 @@ def agent_rows(conn: sqlite3.Connection, run_id: str, tick: int) -> list[AgentTi
         (run_id, tick),
     )
     return [_agent_tick(r) for r in rows]
+
+
+def agent_zones(conn: sqlite3.Connection, run_id: str) -> list[int]:
+    """Every agent's home zone, in agent-id order (empty before setup is stored)."""
+    rows = _read_only(conn).execute(
+        "SELECT zone FROM agents WHERE run_id = ? ORDER BY agent_id", (run_id,)
+    )
+    return [r[0] for r in rows]
 
 
 def iter_agent_ticks(conn: sqlite3.Connection, run_id: str) -> Iterator[tuple[int, AgentTickRow]]:

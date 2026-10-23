@@ -1,46 +1,72 @@
 import { useEffect, useState } from 'react';
-import { fetchHealth, type Health } from './api';
+import { fetchHealth, type RunStatusResponse } from './api';
+import RunList from './components/RunList';
+import RunProgress from './components/RunProgress';
+import SetupPanel, { DEFAULT_DRAFT, type SetupDraft } from './components/SetupPanel';
+import Viewer from './components/Viewer';
 
-type State =
-  | { kind: 'loading' }
-  | { kind: 'ok'; health: Health }
-  | { kind: 'error'; message: string };
+type Screen =
+  | { kind: 'setup' }
+  | { kind: 'progress'; runId: string }
+  | { kind: 'viewer'; run: RunStatusResponse };
 
 export default function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [screen, setScreen] = useState<Screen>({ kind: 'setup' });
+  const [draft, setDraft] = useState<SetupDraft>(DEFAULT_DRAFT);
+  const [runsKey, setRunsKey] = useState(0);
+  const [backend, setBackend] = useState<'checking' | 'up' | 'down'>('checking');
 
   useEffect(() => {
     fetchHealth()
-      .then((health) => setState({ kind: 'ok', health }))
-      .catch((error: Error) => setState({ kind: 'error', message: error.message }));
+      .then(() => setBackend('up'))
+      .catch(() => setBackend('down'));
   }, []);
 
-  return (
-    <main className="page">
-      <h1>Agent Sandbox</h1>
-      <p className="subtitle">Urban disruption sentiment simulation</p>
+  const selected = screen.kind === 'progress' ? screen.runId : screen.kind === 'viewer' ? screen.run.run_id : null;
+  const refreshRuns = () => setRunsKey((k) => k + 1);
 
-      <section className="card">
-        <h2>Backend</h2>
-        {state.kind === 'loading' && <p>Connecting…</p>}
-        {state.kind === 'error' && (
-          <p className="bad">Not reachable: {state.message}. Start the API on port 8000.</p>
-        )}
-        {state.kind === 'ok' && (
-          <dl>
-            <dt>Status</dt>
-            <dd className="good">{state.health.status}</dd>
-            <dt>Version</dt>
-            <dd>{state.health.version}</dd>
-            <dt>Simulation model</dt>
-            <dd>{state.health.sim_model ?? 'not set'}</dd>
-            <dt>OpenRouter key</dt>
-            <dd>{state.health.openrouter_key_set ? 'set' : 'missing'}</dd>
-            <dt>Gemini key</dt>
-            <dd>{state.health.gemini_key_set ? 'set' : 'missing'}</dd>
-          </dl>
-        )}
-      </section>
-    </main>
+  return (
+    <div className="app">
+      <header className="app-header">
+        <div>
+          <h1>Agent sandbox</h1>
+          <p className="subtitle">Urban disruption sentiment simulation</p>
+        </div>
+        <span className={`backend backend-${backend}`}>
+          {backend === 'checking' ? 'Checking backend…' : backend === 'up' ? 'Backend connected' : 'Backend not reachable on port 8000'}
+        </span>
+      </header>
+      <div className="layout">
+        <aside className="sidebar">
+          <RunList
+            selected={selected}
+            refreshKey={runsKey}
+            onOpen={(runId) => setScreen({ kind: 'progress', runId })}
+            onNew={() => setScreen({ kind: 'setup' })}
+          />
+        </aside>
+        <main className="main">
+          {screen.kind === 'setup' && (
+            <SetupPanel
+              draft={draft}
+              onChange={setDraft}
+              onStarted={(runId) => {
+                refreshRuns();
+                setScreen({ kind: 'progress', runId });
+              }}
+            />
+          )}
+          {screen.kind === 'progress' && (
+            <RunProgress
+              key={screen.runId}
+              runId={screen.runId}
+              onSettled={refreshRuns}
+              onReady={(run) => setScreen({ kind: 'viewer', run })}
+            />
+          )}
+          {screen.kind === 'viewer' && <Viewer run={screen.run} />}
+        </main>
+      </div>
+    </div>
   );
 }

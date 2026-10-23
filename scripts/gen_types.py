@@ -2,7 +2,8 @@
 
 Reads the JSON Schema of every model in `sandbox.api.schemas.EXPORTED_MODELS` and writes one
 interface per model to `frontend/src/generated/types.ts`. The converter handles only the
-subset the models use (objects, arrays, $ref, anyOf, enum, const and the scalar types) and
+subset the models use (objects, arrays, fixed tuples, string-keyed `dict[str, Any]`, $ref,
+anyOf, enum, const and the scalar types) and
 fails loudly on anything else. The output is deterministic: no dates, LF line endings.
 
 Usage: python scripts/gen_types.py [--check]
@@ -55,6 +56,14 @@ def ts_type(schema: dict[str, Any]) -> str:
         return SCALARS[kind]
     if kind == "null":
         return "null"
+    if kind == "object" and "properties" not in schema and schema.get("additionalProperties"):
+        if schema["additionalProperties"] is not True:
+            raise SchemaError(f"unsupported mapping: {json.dumps(schema, sort_keys=True)}")
+        return "Record<string, unknown>"
+    if kind == "array" and "prefixItems" in schema:
+        if "items" in schema:
+            raise SchemaError(f"open tuple: {json.dumps(schema, sort_keys=True)}")
+        return "[" + ", ".join(ts_type(s) for s in schema["prefixItems"]) + "]"
     if kind == "array":
         item = ts_type(schema.get("items", {"type": "unknown"}))
         return f"({item})[]" if " | " in item else f"{item}[]"

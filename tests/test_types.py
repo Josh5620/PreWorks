@@ -56,6 +56,11 @@ def test_generated_types_are_deterministic():
             {"type": "array", "items": {"anyOf": [{"$ref": "#/$defs/A"}, {"$ref": "#/$defs/B"}]}},
             "(A | B)[]",
         ),
+        ({"type": "object", "additionalProperties": True}, "Record<string, unknown>"),
+        (
+            {"type": "array", "prefixItems": [{"type": "integer"}, {"type": "number"}]},
+            "[number, number]",
+        ),
     ],
 )
 def test_converter_maps_supported_schema_nodes(schema, expected):
@@ -65,7 +70,11 @@ def test_converter_maps_supported_schema_nodes(schema, expected):
 
 @pytest.mark.parametrize(
     "schema",
-    [{"type": "object", "additionalProperties": {"type": "integer"}}, {"$ref": "other.json#/A"}],
+    [
+        {"type": "object", "additionalProperties": {"type": "integer"}},
+        {"$ref": "other.json#/A"},
+        {"type": "array", "prefixItems": [{"type": "integer"}], "items": {"type": "integer"}},
+    ],
 )
 def test_converter_rejects_unsupported_schema_nodes(schema):
     """A node outside the supported subset raises SchemaError instead of guessing."""

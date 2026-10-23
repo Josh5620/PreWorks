@@ -1,5 +1,6 @@
 """What the API sends the viewer: a run summary, the index series, agent and stimulus rows,
-and movement frames. The TypeScript types in `frontend/src/generated/types.ts` are generated
+and movement frames; and the live API's request and response bodies (below the fixture
+models). The TypeScript types in `frontend/src/generated/types.ts` are generated
 from these models by `scripts/gen_types.py`; regenerate them after any change here.
 
 The rows mirror `core.step.TickOutput` and the tables in `runner/schema.sql`. A movement
@@ -7,13 +8,14 @@ frame is one day tick's `positions[step][agent]` (the `runner.frames` blob, deco
 each agent's heading, in agent-id order.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 RunStatus = Literal["pending", "running", "complete", "failed", "stopped"]
 DisruptionKind = Literal["roadblock", "road_closure", "construction"]
 IndexScope = Literal["all", "inner", "established", "outer"]
+PlaceKind = Literal["home", "work", "shop", "civic", "park"]
 StimulusKind = Literal["onset", "change", "ended"]
 DistanceBand = Literal["street", "nearby", "area"]
 # E, S, W, N: the index in core.routing.HEADINGS.
@@ -135,6 +137,100 @@ class RunFixture(_Model):
     frames: list[MovementFrame]
 
 
+# The live API -----------------------------------------------------------------------------
+
+
+class MapPlace(_Model):
+    """A building that is a place, as in `domain.citymap.Place`."""
+
+    place_id: int = Field(ge=0)
+    kind: PlaceKind
+    building: int = Field(ge=0, description="The building's tile.")
+    entrances: list[int] = Field(description="Road tiles next to the building, first is main.")
+    zone: int = Field(ge=0, le=2, description="0 inner, 1 established, 2 outer.")
+
+
+class MapView(_Model):
+    """`GET /api/map`: the map for a seed at the default size. Tile = y * width + x."""
+
+    width: int = Field(ge=1)
+    height: int = Field(ge=1)
+    tiles: list[int] = Field(description="Per tile: 0 empty, 1 road, 2 building.")
+    zones: list[int] = Field(description="Per tile: 0 inner, 1 established, 2 outer.")
+    places: list[MapPlace]
+
+
+class DisruptionRequest(_Model):
+    """One disruption to place. A roadblock names one road tile, a road closure a straight
+    run of two or more; construction names a place and no tiles."""
+
+    kind: DisruptionKind
+    tiles: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list)
+    place_id: int | None = Field(default=None, ge=0)
+    severity: float = Field(ge=0, le=1)
+    start_tick: int = Field(ge=0)
+    duration: int = Field(ge=1)
+
+
+class RunRequest(_Model):
+    """`POST /api/runs`. The agent count's lower bound is the population gate's: too few
+    agents for the seed is a 400, not a 422."""
+
+    seed: int = Field(default=1, ge=0)
+    map_seed: int = Field(default=1, ge=0)
+    agents: int = Field(default=40, ge=1, le=200)
+    ticks: int = Field(default=120, ge=1, le=480)
+    distance_rule: bool = True
+    disruptions: list[DisruptionRequest] = Field(default_factory=list)
+
+
+class RunAccepted(_Model):
+    """`POST /api/runs` (202): the run is queued."""
+
+    run_id: str
+    status: RunStatus
+
+
+class RunInfo(_Model):
+    """`GET /api/runs` and `GET /api/runs/{run_id}`: a run's progress and stored config."""
+
+    run_id: str
+    status: RunStatus
+    ticks_done: int = Field(ge=0)
+    n_ticks: int = Field(ge=0)
+    failure_reason: str | None
+    created_at: str | None = Field(description="UTC ISO time; null while still queued.")
+    config: dict[str, Any] = Field(description="The run's canonical configuration record.")
+
+
+class IndexSeries(_Model):
+    """`GET /api/runs/{run_id}/index`: [tick, value] pairs per scope, in tick order."""
+
+    all: list[tuple[int, float]]
+    inner: list[tuple[int, float]]
+    established: list[tuple[int, float]]
+    outer: list[tuple[int, float]]
+
+
+class FramePositions(_Model):
+    """`GET /api/runs/{run_id}/frames/{tick}`: steps[step][agent] in agent-id order. A
+    position is a road tile (>= 0), or -1 - place_id when the agent is inside a place."""
+
+    tick: int = Field(ge=0)
+    steps: list[list[int]]
+
+
+class AgentState(_Model):
+    """`GET /api/runs/{run_id}/agents/{tick}`: one agent at the end of a tick."""
+
+    agent_id: int = Field(ge=0)
+    place_id: int = Field(ge=0)
+    burden: float = Field(ge=0, le=1)
+    zone: int = Field(ge=0, le=2)
+    lost: int = Field(ge=0)
+    travelled: bool
+
+
 # The models the TypeScript types are generated from, in output order.
 EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     RunSummary,
@@ -147,4 +243,13 @@ EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     FrameStep,
     MovementFrame,
     RunFixture,
+    MapPlace,
+    MapView,
+    DisruptionRequest,
+    RunRequest,
+    RunAccepted,
+    RunInfo,
+    IndexSeries,
+    FramePositions,
+    AgentState,
 )
