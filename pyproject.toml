@@ -7,7 +7,7 @@ name = "sandbox"
 version = "0.1.0"
 description = "LLM-driven agent sandbox for assessing urban disruption sentiment"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.12"
 dependencies = [
     "fastapi>=0.115,<1",
     "uvicorn[standard]>=0.30,<1",

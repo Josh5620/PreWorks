@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Generated files compared byte-for-byte by tests: keep LF on every PC
+frontend/src/generated/*.ts text eol=lf
+frontend/src/fixtures/*.json text eol=lf

@@ -1,0 +1,222 @@
+"""Burden: how bothered an agent is, from 0 (not at all) to 1 (as much as possible).
+
+Burden rises at a disruption's onset (the distance rule) and with time lost in traffic, and
+falls only by recovery. The index is 100 x mean burden. Sources: decisions D4 (revised),
+D16 (reworded 2026-10-21: clamp, then scale by distance) and D17 in the vault.
+
+Everything here is plain arithmetic on literal constants: no pow, exp or log, so results
+are the same on every operating system. Numbers marked provisional are set in Stage 2.
+"""
+
+import math
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+
+from sandbox.domain.persona import Persona
+
+# --- Reactivity and bands (D16) ---------------------------------------------------------
+
+CALM_MAX_R = 0.35
+REACTIVE_MIN_R = 0.65
+
+
+class Band(StrEnum):
+    CALM = "calm"
+    MIDDLE = "middle"
+    REACTIVE = "reactive"
+
+
+def reactivity(persona: Persona) -> float:
+    """R = 1 - (OPT + 2*CHG + 2*PAT) / 20, from 0 (calm) to 1 (reactive).
+
+    Computed as (20 - k) / 20 so that R is the float nearest the exact fraction, and the
+    band edges 0.35 and 0.65 compare equal to their literals.
+    """
+    k = persona.opt + 2 * persona.chg + 2 * persona.pat
+    return (20 - k) / 20
+
+
+def band(r: float) -> Band:
+    """Calm if R <= 0.35, reactive if R >= 0.65, middle otherwise (edges inclusive)."""
+    if r <= CALM_MAX_R:
+        return Band.CALM
+    if r >= REACTIVE_MIN_R:
+        return Band.REACTIVE
+    return Band.MIDDLE
+
+
+# --- Recovery (D16) ---------------------------------------------------------------------
+
+# Half-life 12 - TRU ticks: 12 at TRU 0, 8 at TRU 4 (provisional). Each factor is
+# 0.5 ** (1 / half-life), written as a literal so no pow runs in the simulation.
+RECOVERY_FACTOR: dict[int, float] = {
+    0: 0.9438743126816935,
+    1: 0.9389309106617063,
+    2: 0.9330329915368074,
+    3: 0.9258747122872905,
+    4: 0.9170040432046712,
+}
+
+
+def half_life(tru: int) -> int:
+    return 12 - tru
+
+
+def recover(burden: float, tru: int) -> float:
+    """One tick of recovery: the only way burden falls."""
+    return burden * RECOVERY_FACTOR[tru]
+
+
+# --- Distance rule (Stage 2 decisions; provisional numbers) -----------------------------
+
+# Survey decay: on the street, a few streets away, elsewhere in the area.
+DECAY = (1.0, 0.83, 0.64)
+STREET_MAX_DISTANCE = 4
+NEARBY_MAX_DISTANCE = 10
+RADIUS_BASE = 12
+RADIUS_PER_SEVERITY = 8
+
+ONSET_SCALE = 0.6
+CALM_ONSET_MAX = 0.25
+REACTIVE_ONSET_MIN = 0.65
+REACTIVE_SEVERITY = 0.7  # the reactive floor applies above this severity
+ONSET_CAP = 0.9
+
+
+def stimulus_radius(severity: float) -> int:
+    """Manhattan radius a disruption's stimulus reaches: 12 + round(8 x severity)."""
+    return RADIUS_BASE + round(RADIUS_PER_SEVERITY * severity)
+
+
+def distance_band(distance: int, severity: float) -> int | None:
+    """Index into DECAY for a Manhattan distance, or None beyond the stimulus radius.
+
+    Band 0 up to 4 tiles, band 1 from 5 to 10, band 2 from 11 to the radius.
+    """
+    if distance < 0:
+        raise ValueError(f"distance cannot be negative, got {distance}")
+    if distance > stimulus_radius(severity):
+        return None
+    if distance <= STREET_MAX_DISTANCE:
+        return 0
+    if distance <= NEARBY_MAX_DISTANCE:
+        return 1
+    return 2
+
+
+def _raw_onset(persona: Persona, severity: float, r: float) -> float:
+    """0.6 x sev x (1.2 - 0.1 x TRU) x (0.5 + R), before any clamp or decay."""
+    trust_factor = (12 - persona.tru) / 10  # 1.2 - 0.1 x TRU, exact to the float
+    return ONSET_SCALE * severity * trust_factor * (0.5 + r)
+
+
+def raw_increase(persona: Persona, severity: float, distance: int) -> float:
+    """The distance rule without the band clamp and the cap: the raw onset increase
+    multiplied by DECAY for the distance band; 0 beyond the stimulus radius."""
+    dband = distance_band(distance, severity)
+    if dband is None:
+        return 0.0
+    return _raw_onset(persona, severity, reactivity(persona)) * DECAY[dband]
+
+
+def onset_increase(persona: Persona, severity: float, distance: int) -> float:
+    """Burden added when a disruption reaches an agent (D16 reworded: clamp, then decay).
+
+    raw = 0.6 x sev x (1.2 - 0.1 x TRU) x (0.5 + R); calm agents get at most 0.25;
+    reactive agents on a severity above 0.7 get at least 0.65; the result is capped at
+    0.9 and only then multiplied by DECAY for the distance band. 0 beyond the radius.
+    """
+    dband = distance_band(distance, severity)
+    if dband is None:
+        return 0.0
+    r = reactivity(persona)
+    value = _raw_onset(persona, severity, r)
+    b = band(r)
+    if b == Band.CALM:
+        value = min(value, CALM_ONSET_MAX)
+    elif b == Band.REACTIVE and severity > REACTIVE_SEVERITY:
+        value = max(value, REACTIVE_ONSET_MIN)
+    return min(value, ONSET_CAP) * DECAY[dband]
+
+
+# --- Charging with several disruptions --------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Stimulus:
+    """A disruption as one agent feels it: its severity and its distance from the agent."""
+
+    disruption_id: int
+    severity: float
+    distance: int
+
+
+def leader(stimuli: Iterable[Stimulus]) -> Stimulus | None:
+    """The stimulus that leads: most severe, then nearer, then lower disruption id.
+
+    Callers pass the active disruptions that reach the agent. None if there are none.
+    """
+    return min(stimuli, key=lambda s: (-s.severity, s.distance, s.disruption_id), default=None)
+
+
+def charge(previous_charged: float, new_increase: float) -> tuple[float, float]:
+    """Burden to add when the leading disruption changes, and the new charged record.
+
+    `previous_charged` is the largest onset increase already charged while disruptions
+    have been active; `new_increase` is the new leader's onset increase. The agent pays
+    only the excess, max(0, new - previous), and the record keeps the larger of the two,
+    so a weaker leader that follows a stronger one adds nothing. When nothing reaches the
+    agent any more, the caller (core.effects.distance_charge) resets the record to 0.
+    Returns (delta, new_charged).
+    """
+    delta = max(0.0, new_increase - previous_charged)
+    return delta, max(previous_charged, new_increase)
+
+
+# --- Traffic (D17) ----------------------------------------------------------------------
+
+TRAFFIC_COST_PER_STEP = 0.005
+TRAFFIC_COST_CAP = 0.03
+
+
+def traffic_cost(lost_steps: int, pat: int) -> float:
+    """min(0.03, 0.005 x lost x (1.5 - 0.25 x PAT)): patience softens the cost."""
+    if lost_steps < 0:
+        raise ValueError(f"lost steps cannot be negative, got {lost_steps}")
+    patience_factor = (6 - pat) / 4  # 1.5 - 0.25 x PAT, exact to the float
+    return min(TRAFFIC_COST_CAP, TRAFFIC_COST_PER_STEP * lost_steps * patience_factor)
+
+
+# --- Burden updates and the index (D4 revised) ------------------------------------------
+
+
+def add(burden: float, delta: float) -> float:
+    """Add a non-negative increase and clamp to [0, 1]; only recover() lowers burden."""
+    if delta < 0:
+        raise ValueError(f"burden only rises by add(), got delta {delta}")
+    return max(0.0, min(1.0, burden + delta))
+
+
+def burden_index(burdens: Sequence[float]) -> float:
+    """100 x mean burden. Higher is worse.
+
+    Callers pass burdens in agent-id order. The sum is math.fsum, which is exactly
+    rounded, so the result does not depend on order or Python version.
+    """
+    if not burdens:
+        raise ValueError("the index needs at least one agent")
+    return 100.0 * math.fsum(burdens) / len(burdens)
+
+
+def zone_indices(burdens: Sequence[float], zones: Sequence[int]) -> dict[int, float]:
+    """The index per zone, keyed by zone digit in ascending order.
+
+    `burdens` and `zones` are parallel, in agent-id order. Zones with no agents are left out.
+    """
+    if len(burdens) != len(zones):
+        raise ValueError("burdens and zones must be the same length")
+    by_zone: dict[int, list[float]] = {}
+    for zone, value in zip(zones, burdens, strict=True):
+        by_zone.setdefault(zone, []).append(value)
+    return {zone: burden_index(by_zone[zone]) for zone in sorted(by_zone)}
