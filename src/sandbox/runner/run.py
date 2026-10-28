@@ -11,6 +11,14 @@ last tick is stored; `stopped` when the caller's `stop` callback asks for it (or
 Failures are loud: the error is raised after the status is recorded, and a run is never
 marked complete after an error.
 
+Stage 3: a run with a decider ("rule", "scripted", "live" or "replay") advances through a
+`decide.DecisionLoop`, which owns the agents' minds and makes the model calls between the
+two halves of the tick; each tick's decisions, replies, triggers, memories, trust changes
+and the mind's checkpoint are written in the same transaction as the world's. Without a
+decider ("none") a run is exactly Stage 2. When a run with decisions completes, its lost-
+decision rate and flags are recorded; more than 2% lost marks it invalid (D7), and readers
+leave invalid runs out of comparisons.
+
 Resume refuses unless the run is resumable (pending, running, stopped, or failed with a
 resumable code), the stored configuration hashes to its recorded hash, the code version and
 model constants match this code, and the last checkpoint's fingerprint recomputes to the
@@ -20,16 +28,20 @@ respondent table, so a resume never re-samples.
 
 import hashlib
 import json
+import math
 import sqlite3
 import uuid
 from collections.abc import Callable
 from contextlib import closing, suppress
-from dataclasses import astuple, dataclass, field
+from dataclasses import astuple, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from sandbox import __version__
 from sandbox.core import traffic
+from sandbox.core.apply import decision_constants
+from sandbox.core.mind import MindState
+from sandbox.core.prompt import PROMPT_VERSION
 from sandbox.core.state import (
     STATE_VERSION,
     WorldConfig,
@@ -42,8 +54,11 @@ from sandbox.core.step import TickOutput, step
 from sandbox.domain.citymap import CityMap, generate_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.disruptions import validate_placement as _validate_one
+from sandbox.domain.memory import MemoryKind, MemoryRecord
 from sandbox.domain.population import MATCH_GATE, AgentSpec, sample_population
 from sandbox.domain.routine import Destinations, assign_destinations
+from sandbox.providers.base import Provider
+from sandbox.providers.errors import ProviderError
 from sandbox.runner import db, frames
 from sandbox.runner.db import (
     AgentRow,
@@ -55,7 +70,17 @@ from sandbox.runner.db import (
     RunRow,
     StimulusRow,
 )
-from sandbox.tables import SYNTHETIC_PATH, load_respondents
+from sandbox.runner.decide import (
+    REPAIR_TEMPERATURE,
+    CallBudget,
+    CallLog,
+    DecisionLoop,
+    InjectingProvider,
+    LoopSettings,
+    TickRows,
+)
+from sandbox.settings import Settings, get_settings
+from sandbox.tables import SURVEY_DIR, SYNTHETIC_PATH, load_respondents
 
 # Bump __version__ whenever a change alters what a run produces; the format versions are
 # folded in so a change to the state, frame or schema format also refuses old resumes.
@@ -65,10 +90,22 @@ CODE_VERSION = (
 CONFIG_VERSION = 1
 
 # Failure codes a resume may retry; the others are deterministic or mean bad data.
-RESUMABLE_FAILURES = frozenset({"error", "config_mismatch"})
+RESUMABLE_FAILURES = frozenset(
+    {"error", "config_mismatch", "provider_down", "spend_cap", "auth", "credit"}
+)
 RESUMABLE_STATUSES = frozenset({"pending", "running", "stopped"})
 
 StopCallback = Callable[[int], bool]
+
+# Stage 3 deciders; "none" is Stage 2's distance rule with no decisions.
+DECIDERS = ("none", "rule", "scripted", "live", "replay")
+ACTIVATIONS = ("gated", "full")
+LOST_LIMIT = 0.02  # D7: a run with more lost decisions than this is invalid
+# A live run's default call cap, as a share of agent-ticks: the 40% budget plus margin when
+# gated, every agent-tick plus reflections in full activation. Backstop for the spend cap
+# when a provider leaves the cost out.
+CALL_CAP_SHARE = {"gated": 0.5, "full": 1.2}
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"  # D1 working default
 
 
 class RunError(RuntimeError):
@@ -93,6 +130,10 @@ class RunNotFoundError(RunError):
     code = "not_found"
 
 
+class AuthMissingError(RunError):
+    code = "auth"
+
+
 @dataclass(frozen=True)
 class RunConfig:
     """What a run is asked to do. Everything else is derived from it and the code."""
@@ -107,14 +148,44 @@ class RunConfig:
     respondents_path: Path = field(default=SYNTHETIC_PATH, compare=False)
     gate: float | None = MATCH_GATE
     distance_rule: bool = True
+    # Stage 3. `decider` "none" is Stage 2; the others decide through the model pipeline.
+    # `inject` lists (tick, agent) first attempts answered with a garbled reply, to exercise
+    # the repair path. spend_cap and call_cap are operational: not part of the config hash.
+    decider: str = "none"
+    model: str | None = None
+    activation: str = "gated"
+    memory: bool = True
+    replay_of: str | None = None
+    inject: tuple[tuple[int, int], ...] = ()
+    spend_cap: float | None = field(default=None, compare=False)
+    call_cap: int | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "disruptions", tuple(self.disruptions))
         object.__setattr__(self, "respondents_path", Path(self.respondents_path))
+        object.__setattr__(self, "inject", tuple(sorted((int(t), int(a)) for t, a in self.inject)))
         if self.n_agents < 1:
             raise ValueError("a run needs at least one agent")
         if self.n_ticks < 0:
             raise ValueError("n_ticks cannot be negative")
+        if self.decider not in DECIDERS:
+            raise ValueError(f"decider must be one of {DECIDERS}")
+        if self.activation not in ACTIVATIONS:
+            raise ValueError(f"activation must be one of {ACTIVATIONS}")
+        if self.decider == "live" and not self.model:
+            raise ValueError("a live run names its model")
+        if self.decider == "replay" and not self.replay_of:
+            raise ValueError("a replay names the run it replays")
+        if self.decider == "none" and (
+            self.inject or self.activation != "gated" or not self.memory
+        ):
+            raise ValueError("activation, memory and inject apply only to runs with a decider")
+        if self.decider != "none" and not self.distance_rule:
+            raise ValueError("the rule-off arm has no decider: decisions replace the rule")
+
+    @property
+    def decides(self) -> bool:
+        return self.decider != "none"
 
 
 def _disruption_json(d: Disruption) -> dict[str, Any]:
@@ -149,7 +220,7 @@ def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any
     """The canonical configuration record: the request, the respondent table's digest and
     the model constants this code runs with. Disruptions in id order."""
     disruptions = sorted(run_config.disruptions, key=lambda d: d.disruption_id)
-    return {
+    record: dict[str, Any] = {
         "config_version": CONFIG_VERSION,
         "seed": run_config.seed,
         "n_agents": run_config.n_agents,
@@ -168,6 +239,78 @@ def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any
         "disruptions": [_disruption_json(d) for d in disruptions],
         "constants": dict(model_constants()),
     }
+    if run_config.decides:
+        record["decision"] = decision_record(run_config)
+    return record
+
+
+def decision_record(run_config: RunConfig) -> dict[str, Any]:
+    """The decision block of a run's configuration (only for runs with a decider, so a
+    Stage 2 run's configuration hash is unchanged)."""
+    sampling = LoopSettings()
+    return {
+        "decider": run_config.decider,
+        "model": run_config.model,
+        "activation": run_config.activation,
+        "memory": run_config.memory,
+        "replay_of": run_config.replay_of,
+        "inject": [list(k) for k in run_config.inject],
+        "prompt_version": PROMPT_VERSION,
+        "sampling": {
+            "temperature": sampling.temperature,
+            "top_p": sampling.top_p,
+            "repair_temperature": REPAIR_TEMPERATURE,
+            "max_tokens_decide": sampling.max_tokens_decide,
+            "max_tokens_reflect": sampling.max_tokens_reflect,
+        },
+        "constants": dict(decision_constants()),
+    }
+
+
+def run_config_from_record(record: dict[str, Any]) -> RunConfig:
+    """The RunConfig a stored configuration record was made from (the respondent table is
+    found by name under survey/ and must still hash to the recorded digest)."""
+    path = SURVEY_DIR / record["respondents"]["name"]
+    if not path.is_file() or _file_sha256(path) != record["respondents"]["sha256"]:
+        raise ConfigMismatchError(f"respondent table {path.name} is missing or has changed")
+    decision = record.get("decision") or {}
+    return RunConfig(
+        seed=record["seed"],
+        n_agents=record["n_agents"],
+        n_ticks=record["n_ticks"],
+        map_seed=record["map"]["seed"],
+        map_width=record["map"]["width"],
+        map_height=record["map"]["height"],
+        disruptions=tuple(_disruption_from_json(d) for d in record["disruptions"]),
+        respondents_path=path,
+        gate=record["gate"],
+        distance_rule=record["distance_rule"],
+        decider=decision.get("decider", "none"),
+        model=decision.get("model"),
+        activation=decision.get("activation", "gated"),
+        memory=decision.get("memory", True),
+        replay_of=decision.get("replay_of"),
+        inject=tuple(tuple(k) for k in decision.get("inject", [])),
+    )
+
+
+def replay_config(db_path: Path, run_id: str) -> RunConfig:
+    """The configuration that replays a stored run from its replay log: the run's own,
+    with the replay decider. Injected faults are kept, so the injected attempts are marked
+    and answered as before; every other reply comes from the log."""
+    with closing(db.connect_reader(db_path)) as conn:
+        row = conn.execute("SELECT config_json FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+    if row is None:
+        raise RunNotFoundError(run_id)
+    source = run_config_from_record(json.loads(row[0]))
+    if not source.decides:
+        raise RunError(f"run {run_id} made no decisions to replay")
+    return replace(source, decider="replay", replay_of=run_id)
+
+
+def _jsonable(data: dict[str, Any]) -> dict[str, Any]:
+    """`data` as it reads back from the stored configuration JSON."""
+    return json.loads(canonical_json(data))
 
 
 def hash_config(config_json: str) -> str:
@@ -227,6 +370,57 @@ def _disruption_rows(disruptions: tuple[Disruption, ...]) -> list[DisruptionRow]
     ]
 
 
+def _replay_entries(db_path: Path, run_id: str) -> list[tuple]:
+    with closing(db.connect_reader(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT tick, agent_id, call_kind, attempt, prompt_hash, reply, error_kind"
+            " FROM replay_log WHERE run_id = ? ORDER BY tick, agent_id, call_kind, attempt",
+            (run_id,),
+        ).fetchall()
+    if not rows:
+        raise RunError(f"run {run_id} has no replay log")
+    return rows
+
+
+def make_provider(
+    decider: str,
+    model: str | None,
+    seed: int,
+    settings: Settings,
+    db_path: Path,
+    replay_of: str | None = None,
+) -> Provider:
+    """The provider for a decider. Live calls need the OpenRouter key from the settings."""
+    if decider == "rule":
+        from sandbox.providers.rulebased import RuleBasedProvider
+
+        return RuleBasedProvider()
+    if decider == "scripted":
+        from sandbox.providers.scripted import ScriptedProvider
+
+        return ScriptedProvider(seed=seed)
+    if decider == "replay":
+        from sandbox.providers.replay import ReplayProvider
+
+        assert replay_of is not None
+        return ReplayProvider.from_rows(_replay_entries(db_path, replay_of))
+    if decider == "live":
+        from sandbox.providers.models import capabilities_for
+        from sandbox.providers.openrouter import ClientConfig, OpenRouterProvider
+
+        key = settings.openrouter_api_key
+        if key is None or not key.get_secret_value():
+            raise AuthMissingError("no OpenRouter key is set (OPENROUTER_API_KEY)")
+        assert model is not None
+        return OpenRouterProvider(
+            key.get_secret_value(),
+            model,
+            capabilities=capabilities_for(model),
+            config=ClientConfig.from_settings(settings),
+        )
+    raise ValueError(f"no provider for decider {decider!r}")
+
+
 def _fail(conn: sqlite3.Connection, run_id: str, error: BaseException, code: str) -> None:
     """Record a failure; never hide the original error if recording it fails too."""
     try:
@@ -241,11 +435,14 @@ def start_run(
     *,
     run_id: str | None = None,
     stop: StopCallback | None = None,
+    provider: Provider | None = None,
+    settings: Settings | None = None,
 ) -> str:
     """Set up and run a new run to the end (or until `stop`); returns its run id.
 
     An invalid disruption placement or population is recorded as a failed run with no setup
-    rows, then raised.
+    rows, then raised. A run with a decider uses `provider` when given (tests), else the
+    one its decider names.
     """
     run_id = run_id or new_run_id()
     record = config_dict(run_config, _file_sha256(run_config.respondents_path))
@@ -292,9 +489,87 @@ def start_run(
             seed=run_config.seed,
             n_ticks=run_config.n_ticks,
             distance_rule=run_config.distance_rule,
+            decision_mode="pipeline" if run_config.decides else "none",
         )
-        _loop(conn, run_id, cfg, initial_state(cfg), stop)
+        loop = None
+        try:
+            if run_config.decides:
+                try:
+                    loop = _decision_loop(
+                        db_path,
+                        run_id,
+                        record["decision"],
+                        run_config.seed,
+                        MindState.empty(s.agent_id for s in specs),
+                        provider,
+                        settings or get_settings(),
+                        run_config.spend_cap,
+                        run_config.call_cap,
+                        record,
+                    )
+                except Exception as e:
+                    _fail(conn, run_id, e, getattr(e, "code", "error"))
+                    raise
+            _loop(conn, run_id, cfg, initial_state(cfg), stop, loop)
+        finally:
+            if loop is not None:
+                loop.provider.close()
+                loop.log.close()
     return run_id
+
+
+def _decision_loop(
+    db_path: Path,
+    run_id: str,
+    decision: dict[str, Any],
+    seed: int,
+    mind: MindState,
+    provider: Provider | None,
+    settings: Settings,
+    spend_cap: float | None,
+    call_cap: int | None,
+    record: dict[str, Any],
+    conn: sqlite3.Connection | None = None,
+) -> DecisionLoop:
+    """The decision loop for a run's decision block, with its provider, call log and caps.
+
+    A live run with no caps given gets the configured spend cap (U4) and a call cap of
+    CALL_CAP_SHARE x agent-ticks. On a resume (`conn` given) the budget starts from every
+    call already made: the call log's totals, or the stored decisions' if those are larger.
+    """
+    if provider is None:
+        provider = make_provider(
+            decision["decider"],
+            decision["model"],
+            seed,
+            settings,
+            db_path,
+            decision.get("replay_of"),
+        )
+    inject = [tuple(k) for k in decision.get("inject", [])]
+    if inject:
+        provider = InjectingProvider(provider, inject)
+    if decision["decider"] == "live":
+        if spend_cap is None:
+            spend_cap = settings.spend_cap_usd
+        if call_cap is None:
+            share = CALL_CAP_SHARE[decision["activation"]]
+            call_cap = math.ceil(share * record["n_agents"] * record["n_ticks"])
+    budget = CallBudget(spend_cap, call_cap)
+    log_dir = db.resolve_db_path(settings.call_log_dir)
+    if conn is not None:
+        spent, calls, missing = CallLog.totals(log_dir, run_id)
+        stored_spent, stored_calls = conn.execute(
+            "SELECT COALESCE(SUM(cost), 0), COUNT(*) FROM decisions WHERE run_id = ?", (run_id,)
+        ).fetchone()
+        budget.spent = max(spent, float(stored_spent))
+        budget.calls = max(calls, int(stored_calls))
+        budget.missing_cost = missing
+    log = CallLog.open(log_dir, run_id)
+    loop_settings = LoopSettings(
+        full_activation=decision["activation"] == "full", memory_on=bool(decision["memory"])
+    )
+    return DecisionLoop(provider, mind, settings=loop_settings, budget=budget, log=log)
 
 
 # Resume -----------------------------------------------------------------------------------
@@ -334,6 +609,14 @@ def _check_config(run: sqlite3.Row, expected: RunConfig | None) -> tuple[dict[st
         raise ConfigMismatchError(f"config version {record.get('config_version')}")
     if record["constants"] != dict(model_constants()):
         raise ConfigMismatchError("the model constants differ from the run's")
+    decision = record.get("decision")
+    if decision is not None:
+        if decision["prompt_version"] != PROMPT_VERSION:
+            raise ConfigMismatchError(
+                f"run was made with prompt {decision['prompt_version']}, this is {PROMPT_VERSION}"
+            )
+        if decision["constants"] != _jsonable(dict(decision_constants())):
+            raise ConfigMismatchError("the decision constants differ from the run's")
     city = _generate(record)
     if city.fingerprint() != run["map_fingerprint"]:
         raise ConfigMismatchError("the regenerated map differs from the run's")
@@ -363,7 +646,38 @@ def _load_world(
         seed=record["seed"],
         n_ticks=record["n_ticks"],
         distance_rule=bool(record["distance_rule"]),
+        decision_mode="pipeline" if record.get("decision") else "none",
     )
+
+
+def _load_mind(
+    conn: sqlite3.Connection, run_id: str, last_tick: int | None, cfg: WorldConfig
+) -> MindState:
+    """The minds after the last written tick: the checkpoint's small state plus every
+    stored memory, checked against the checkpoint's hash chain and fingerprint."""
+    if last_tick is None:
+        return MindState.empty(s.agent_id for s in cfg.specs)
+    row = conn.execute(
+        "SELECT mind_json, mind_fingerprint FROM checkpoints WHERE run_id = ? AND tick = ?",
+        (run_id, last_tick),
+    ).fetchone()
+    if row is None or row[0] is None:
+        raise CheckpointMismatchError(f"no mind checkpoint for the last written tick {last_tick}")
+    memories = [
+        MemoryRecord(mid, aid, tick, MemoryKind(kind), content, importance, source, disruption)
+        for mid, aid, tick, kind, content, importance, source, disruption in conn.execute(
+            "SELECT memory_id, agent_id, tick, kind, content, importance, source_agent,"
+            " disruption_id FROM memories WHERE run_id = ? ORDER BY memory_id",
+            (run_id,),
+        )
+    ]
+    try:
+        mind = MindState.from_json(row[0], memories)
+    except (ValueError, KeyError, TypeError) as e:
+        raise CheckpointMismatchError(f"mind checkpoint at tick {last_tick}: {e}") from e
+    if mind.fingerprint() != row[1]:
+        raise CheckpointMismatchError(f"mind checkpoint at tick {last_tick} does not recompute")
+    return mind
 
 
 def _load_checkpoint(
@@ -397,8 +711,15 @@ def resume_run(
     *,
     run_config: RunConfig | None = None,
     stop: StopCallback | None = None,
+    provider: Provider | None = None,
+    settings: Settings | None = None,
+    spend_cap: float | None = None,
+    call_cap: int | None = None,
 ) -> str:
     """Continue a run from its last checkpoint to the end (or until `stop`).
+
+    A run with decisions continues with its minds from the checkpoint, its provider (or
+    `provider`), and caps counted from the calls already stored.
 
     Raises NotResumableError (status unchanged) for a complete or unrecoverably failed run;
     ConfigMismatchError or CheckpointMismatchError (status failed) when the stored run does
@@ -415,11 +736,38 @@ def resume_run(
             record, city = _check_config(run, run_config)
             cfg = _load_world(conn, run_id, record, city)
             state = _load_checkpoint(conn, run_id, run["last_tick"], cfg)
+            mind = (
+                _load_mind(conn, run_id, run["last_tick"], cfg) if record.get("decision") else None
+            )
         except RunError as e:
             _fail(conn, run_id, e, e.code)
             raise
-        db.set_run_status(conn, run_id, "running")
-        _loop(conn, run_id, cfg, state, stop)
+        loop = None
+        try:
+            if mind is not None:
+                try:
+                    loop = _decision_loop(
+                        db_path,
+                        run_id,
+                        record["decision"],
+                        record["seed"],
+                        mind,
+                        provider,
+                        settings or get_settings(),
+                        spend_cap,
+                        call_cap,
+                        record,
+                        conn=conn,
+                    )
+                except Exception as e:
+                    _fail(conn, run_id, e, getattr(e, "code", "error"))
+                    raise
+            db.set_run_status(conn, run_id, "running")
+            _loop(conn, run_id, cfg, state, stop, loop)
+        finally:
+            if loop is not None:
+                loop.provider.close()
+                loop.log.close()
     return run_id
 
 
@@ -437,7 +785,24 @@ def _frame_blob(out: TickOutput) -> bytes | None:
     return frames.encode_frames([[_position(p) for p in row] for row in out.positions])
 
 
-def _write(conn: sqlite3.Connection, run_id: str, out: TickOutput, state: WorldState) -> None:
+def _write(
+    conn: sqlite3.Connection,
+    run_id: str,
+    out: TickOutput,
+    state: WorldState,
+    rows: TickRows | None = None,
+) -> None:
+    extra: dict[str, Any] = {}
+    mind_json = mind_fingerprint = None
+    if rows is not None:
+        extra = {
+            "decision_rows": rows.decisions,
+            "replay_rows": rows.replay,
+            "trigger_rows": rows.triggers,
+            "memory_rows": rows.memories,
+            "trust_rows": rows.trust,
+        }
+        mind_json, mind_fingerprint = rows.mind_json, rows.mind_fingerprint
     db.write_tick(
         conn,
         run_id,
@@ -446,7 +811,57 @@ def _write(conn: sqlite3.Connection, run_id: str, out: TickOutput, state: WorldS
         [StimulusRow(*astuple(s)) for s in out.stimuli],
         [IndexRow(i.scope, i.value) for i in out.index],
         _frame_blob(out),
-        Checkpoint(state.to_json(), state.fingerprint()),
+        Checkpoint(state.to_json(), state.fingerprint(), mind_json, mind_fingerprint),
+        **extra,
+    )
+
+
+def decision_stats(conn: sqlite3.Connection, run_id: str) -> dict[str, Any]:
+    """A run's D7 accounting from its stored decisions. A logical decision is an agent's
+    first attempt and what followed it: the same-tick repair and the re-queue, which is
+    always made the next tick (one call per agent per tick, re-queues first). It is lost
+    when none of its attempts was applied (failed after the re-queue, dropped as stale, or
+    still pending when the run ended)."""
+    applied = "failure_reason IS NULL OR failure_reason = 'out_of_range'"
+    decide = conn.execute(
+        f"SELECT COUNT(*), COALESCE(SUM(1 - ok), 0) FROM (SELECT MAX(CASE WHEN {applied}"
+        " THEN 1 ELSE 0 END) AS ok FROM decisions WHERE run_id = ? AND call_kind = 'decide'"
+        " GROUP BY agent_id, tick - (attempt = 3))",
+        (run_id,),
+    ).fetchone()
+    reflect = conn.execute(
+        f"SELECT COUNT(*), COALESCE(SUM(1 - ok), 0) FROM (SELECT MAX(CASE WHEN {applied}"
+        " THEN 1 ELSE 0 END) AS ok FROM decisions WHERE run_id = ? AND call_kind = 'reflect'"
+        " GROUP BY agent_id, tick)",
+        (run_id,),
+    ).fetchone()
+    calls, cost = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(cost), 0) FROM decisions WHERE run_id = ?", (run_id,)
+    ).fetchone()
+    logical, lost = int(decide[0]), int(decide[1])
+    return {
+        "decisions": logical,
+        "lost": lost,
+        "lost_rate": lost / logical if logical else 0.0,
+        "reflections": int(reflect[0]),
+        "reflections_lost": int(reflect[1]),
+        "calls": int(calls),
+        "cost": float(cost),
+    }
+
+
+def _finish_decisions(conn: sqlite3.Connection, run_id: str, loop: DecisionLoop) -> None:
+    stats = decision_stats(conn, run_id)
+    flags: dict[str, Any] = {k: v for k, v in stats.items() if k != "lost_rate"}
+    flags["invalid"] = stats["lost_rate"] > LOST_LIMIT
+    if getattr(getattr(loop.provider, "inner", loop.provider), "fell_back", False):
+        flags["output_fallback"] = True
+    db.set_run_stats(
+        conn,
+        run_id,
+        lost_rate=stats["lost_rate"],
+        flags_json=json.dumps(flags, sort_keys=True),
+        final_mind_fingerprint=loop.mind.fingerprint(),
     )
 
 
@@ -456,18 +871,26 @@ def _loop(
     cfg: WorldConfig,
     state: WorldState,
     stop: StopCallback | None,
+    loop: DecisionLoop | None = None,
 ) -> None:
     """Step and store every remaining tick, then mark the run complete. One tick, one
     transaction; the status is set only after the work it describes is stored."""
     try:
         while state.tick < cfg.n_ticks:
-            state, out = step(cfg, state)
-            _write(conn, run_id, out, state)
+            if loop is None:
+                state, out = step(cfg, state)
+                _write(conn, run_id, out, state)
+            else:
+                state, out, rows = loop.tick(cfg, state)
+                _write(conn, run_id, out, state, rows)
             if stop is not None and state.tick < cfg.n_ticks and stop(out.tick):
                 db.set_run_status(conn, run_id, "stopped", f"stopped after tick {out.tick}")
                 return
     except traffic.GridlockError as e:
         _fail(conn, run_id, e, "gridlock")
+        raise
+    except ProviderError as e:
+        _fail(conn, run_id, e, e.code)
         raise
     except KeyboardInterrupt:
         with suppress(Exception):
@@ -476,4 +899,6 @@ def _loop(
     except Exception as e:
         _fail(conn, run_id, e, e.code if isinstance(e, RunError) else "error")
         raise
+    if loop is not None:
+        _finish_decisions(conn, run_id, loop)
     db.set_run_status(conn, run_id, "complete", final_fingerprint=state.fingerprint())

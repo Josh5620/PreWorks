@@ -1,0 +1,67 @@
+# E2 behaviour patterns: pre-registration
+
+Written 2026-10-28, before any live model call. The patterns, measures, cells, statistics
+and decision rule below are fixed; results are reported whether reproduced or not, and a
+pattern that is not reproduced is not tuned into one. Sources: the Final Report roadmap's
+E2 item, the Stage 3 plan and its council verdict (vault `02-Architecture/stage-3-plan.md`,
+`00-Meta/confirmed-decisions.md` "Stage 3 build decisions").
+
+## What E2 can and cannot show
+
+Every pattern is measured on what the **model** produced: its raw `upset` (the number it
+returned, before the D16 clamp, stored as `decisions.delta_raw`) and its chosen action.
+Never on burden or on clamped values: those carry the engine's own distance decay and band
+bounds, so patterns on them would be true by construction.
+
+Not counted as E2, because the engine imposes them: dip-and-recover after a disruption is
+lifted (recovery), the baseline's distance decay, traffic burden by distance, band
+differences on clamped values.
+
+Two kinds of pattern:
+
+- **Model tests (P1, P5, P6, P7):** behaviour the prompt does not state.
+- **Persona fidelity (P2, P3, P4):** the persona cue text describes the trait (for example
+  "you do not trust the council at all"), so these show the model follows its persona, not
+  that it reasons beyond it. Reported under that name.
+
+## Data
+
+The pinned `stage3` scenario (docs/stage3-scenario.md), 40 agents, 120 ticks, seeds 1-5,
+the real respondents, the D1 model, prompt version `s3-1` or the version the live gate
+passed with, baseline constants frozen after the live gate. A decision is the applied
+attempt of a `decide` call (attempt 1, or its same-tick repair, or its re-queue). Unless a
+pattern says otherwise, the decisions are those on **onset and change** triggers.
+
+## Patterns
+
+| Id | Kind | Pattern | Measure |
+|---|---|---|---|
+| P1 | model | Distance: raw upset falls from street to nearby to area | Mean raw upset per distance band (street 0-4, nearby 5-10, area 11 to the radius, as the `stimuli` row for that decision records it). Ratios nearby/street and area/street reported against the survey's 0.83 and 0.64 |
+| P2 | persona | Low trust in authority gives more upset | Mean raw upset, TRU 0-1 minus TRU 3-4 |
+| P3 | persona | Reactive agents are more upset than calm ones, also where no floor applies | Mean raw upset, reactive band minus calm band (D16 bands); reported for all decisions and for severity 0.7 or less (the construction) |
+| P4 | persona | Engaged agents talk and share more | Share of `talk_to` + `share_news` among all decide calls whose prompt listed at least one talk or news target, ENG 3-4 minus ENG 0-1 |
+| P5 | model | Agents nearer a disruption change their movement more | Share of `move_to` + `avoid`, street band minus area band, **onset and change calls only** (delay calls cluster on near agents and would confound it) |
+| P6 | model | Conversation pulls a listener's upset toward the speaker's | For each decision on a conversation or news trigger: s = (listener's new raw upset - its previous raw upset) x sign(speaker's last raw upset - listener's previous raw upset). Statistic: mean s. Null: the speaker replaced by a random other agent who did not speak to the listener that tick |
+| P7 | model | Memory changes reactions to later disruptions | Raw upset on onset and change decisions about disruptions 1 and 2 (ticks 30 and later) by agents disruption 0 already reached: memory-on minus memory-off, paired by (seed, agent, disruption, kind). Memory-off arm in docs/d18-memory-off-preregistration.md |
+
+## Statistics and decision rule
+
+- **Intervals:** 95% percentile bootstrap, resampling (seed, agent) clusters with seed as
+  a stratum (agents within each seed resampled with replacement), 10,000 resamples,
+  generator seed 2026. Clustering on seeds alone is not used: with 3-5 seeds it has 10-126
+  distinct resamples and under-covers (council finding).
+- **P1:** reproduced if the three band means fall in order street > nearby > area and the
+  street-minus-area interval excludes 0. The ratios are descriptive.
+- **P2, P3, P4, P5:** reproduced if the difference's interval lies entirely above 0.
+- **P6:** permutation test, 10,000 permutations, generator seed 2026; reproduced if the
+  observed mean s exceeds the 95th percentile of the null (one-sided p < 0.05). The plain
+  sign-agreement share is also reported, with its null share (regression to the mean alone
+  gives about 54-67%, council simulation), never against 50%.
+- **P7:** reproduced if the paired difference's interval excludes 0 in either direction;
+  the direction is reported. Action-mix total variation distance between the arms is
+  descriptive.
+- **Outcomes:** reproduced; contradicted (the interval lies entirely on the wrong side);
+  inconclusive (anything else). A cell with fewer than 20 decisions makes its pattern
+  **untestable**, reported as inconclusive with the counts.
+- All seven are reported, with counts per cell and per seed. No pattern is added, dropped
+  or redefined after the first live run; any later analysis is labelled exploratory.

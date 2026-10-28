@@ -92,13 +92,14 @@ def anchor_distance(city: CityMap, anchors: Sequence[int], disruption: Disruptio
     )
 
 
-def _record(
+def stimulus_record(
     agent_id: int,
     kind: StimulusKind,
     stimulus: burden.Stimulus,
     persona: Persona | None,
     applied: float,
 ) -> StimulusRecord:
+    """The `stimuli` row for a stimulus; the raw increase is 0 for an ended stimulus."""
     dband = burden.distance_band(stimulus.distance, stimulus.severity)
     raw = (
         0.0
@@ -114,6 +115,46 @@ def _record(
         delta_raw=raw,
         delta_applied=applied,
     )
+
+
+def leading_stimulus(
+    city: CityMap, anchors: Sequence[int], disruptions: Sequence[Disruption], tick: int
+) -> burden.Stimulus | None:
+    """The stimulus leading for an agent with these anchors at `tick`: among the active
+    disruptions within their stimulus radius, the most severe, then nearer, then lower id.
+    None when nothing reaches the agent."""
+    reaching = []
+    for d in active_at(disruptions, tick):
+        s = burden.Stimulus(d.disruption_id, d.severity, anchor_distance(city, anchors, d))
+        if burden.distance_band(s.distance, s.severity) is not None:
+            reaching.append(s)
+    return burden.leader(reaching)
+
+
+def transition(previous: int | None, lead: burden.Stimulus | None) -> StimulusKind | None:
+    """The stimulus kind when the leader changes from `previous` to `lead`: onset when
+    something first reaches the agent, change when the leader changes, ended when nothing
+    reaches it any more; None when the leader is the same."""
+    new_id = lead.disruption_id if lead is not None else None
+    if new_id == previous:
+        return None
+    if lead is None:
+        return "ended"
+    return "onset" if previous is None else "change"
+
+
+def ended_stimulus(
+    city: CityMap,
+    agent_id: int,
+    anchors: Sequence[int],
+    disruptions: Sequence[Disruption],
+    leader: int,
+) -> burden.Stimulus:
+    """The stimulus an ended record names: the old leader, at its distance from the agent."""
+    old = next((d for d in disruptions if d.disruption_id == leader), None)
+    if old is None:
+        raise ValueError(f"agent {agent_id} leader {leader} is not a disruption in this run")
+    return burden.Stimulus(leader, old.severity, anchor_distance(city, anchors, old))
 
 
 def distance_charge(
@@ -133,24 +174,21 @@ def distance_charge(
     record when the leader changes, and an ended record (on the old leader) when nothing
     reaches it any more.
     """
-    reaching = []
-    for d in active_at(disruptions, tick):
-        s = burden.Stimulus(d.disruption_id, d.severity, anchor_distance(city, anchors, d))
-        if burden.distance_band(s.distance, s.severity) is not None:
-            reaching.append(s)
-    lead = burden.leader(reaching)
-    new_id = lead.disruption_id if lead is not None else None
-    if new_id == leader:
+    lead = leading_stimulus(city, anchors, disruptions, tick)
+    kind = transition(leader, lead)
+    if kind is None:
         return Charge(0.0, charged if lead is not None else 0.0, leader)
+    if kind == "ended":
+        assert leader is not None
+        stimulus = ended_stimulus(city, agent_id, anchors, disruptions, leader)
+        return Charge(0.0, 0.0, None, stimulus_record(agent_id, "ended", stimulus, None, 0.0))
 
-    if lead is None:
-        old = next((d for d in disruptions if d.disruption_id == leader), None)
-        if old is None:
-            raise ValueError(f"agent {agent_id} leader {leader} is not a disruption in this run")
-        stimulus = burden.Stimulus(leader, old.severity, anchor_distance(city, anchors, old))
-        return Charge(0.0, 0.0, None, _record(agent_id, "ended", stimulus, None, 0.0))
-
+    assert lead is not None
     increase = burden.onset_increase(persona, lead.severity, lead.distance)
     delta, new_charged = burden.charge(charged, increase)
-    kind: StimulusKind = "onset" if leader is None else "change"
-    return Charge(delta, new_charged, new_id, _record(agent_id, kind, lead, persona, delta))
+    return Charge(
+        delta,
+        new_charged,
+        lead.disruption_id,
+        stimulus_record(agent_id, kind, lead, persona, delta),
+    )

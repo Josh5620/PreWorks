@@ -1,0 +1,245 @@
+{
+  "agents": 40,
+  "checks": {
+    "cap_binds_on_more_than_5pct_of_ticks": true,
+    "equivalence_all_seeds": true,
+    "rule_decisions_reach_500": true,
+    "street_cell_reaches_20": true,
+    "within_40pct_budget_all_runs": true
+  },
+  "equivalence": {
+    "1": true,
+    "2": true,
+    "3": true
+  },
+  "runs": {
+    "rule-1": {
+      "actions": {
+        "do_nothing": 278
+      },
+      "calls": 487,
+      "calls_by_kind": {
+        "decide": 278,
+        "reflect": 209
+      },
+      "calls_per_agent_tick": 0.10145833333333333,
+      "cap": 12,
+      "cap_bound_share_of_ticks": 0.0,
+      "capped_peak_per_tick": 6,
+      "decisions_by_trigger": {
+        "change": 73,
+        "delay": 119,
+        "ended": 43,
+        "onset": 43
+      },
+      "dropped": {
+        "debounced": 55,
+        "superseded": 1
+      },
+      "lost_rate": 0.0,
+      "onset_change_by_band": {
+        "area": 45,
+        "nearby": 51,
+        "street": 20
+      },
+      "within_budget": true
+    },
+    "rule-2": {
+      "actions": {
+        "do_nothing": 337
+      },
+      "calls": 566,
+      "calls_by_kind": {
+        "decide": 337,
+        "reflect": 229
+      },
+      "calls_per_agent_tick": 0.11791666666666667,
+      "cap": 12,
+      "cap_bound_share_of_ticks": 0.0,
+      "capped_peak_per_tick": 11,
+      "decisions_by_trigger": {
+        "change": 70,
+        "delay": 187,
+        "ended": 40,
+        "onset": 40
+      },
+      "dropped": {
+        "debounced": 92,
+        "superseded": 5
+      },
+      "lost_rate": 0.0,
+      "onset_change_by_band": {
+        "area": 39,
+        "nearby": 51,
+        "street": 20
+      },
+      "within_budget": true
+    },
+    "rule-3": {
+      "actions": {
+        "do_nothing": 290
+      },
+      "calls": 507,
+      "calls_by_kind": {
+        "decide": 290,
+        "reflect": 217
+      },
+      "calls_per_agent_tick": 0.105625,
+      "cap": 12,
+      "cap_bound_share_of_ticks": 0.0,
+      "capped_peak_per_tick": 10,
+      "decisions_by_trigger": {
+        "change": 67,
+        "delay": 137,
+        "ended": 43,
+        "onset": 43
+      },
+      "dropped": {
+        "debounced": 77,
+        "superseded": 4
+      },
+      "lost_rate": 0.0,
+      "onset_change_by_band": {
+        "area": 45,
+        "nearby": 51,
+        "street": 14
+      },
+      "within_budget": true
+    },
+    "scripted-1": {
+      "actions": {
+        "move_to": 9,
+        "share_news": 90,
+        "talk_to": 728
+      },
+      "calls": 1251,
+      "calls_by_kind": {
+        "decide": 827,
+        "reflect": 424
+      },
+      "calls_per_agent_tick": 0.260625,
+      "cap": 12,
+      "cap_bound_share_of_ticks": 0.06666666666666667,
+      "capped_peak_per_tick": 21,
+      "decisions_by_trigger": {
+        "change": 73,
+        "conversation": 515,
+        "delay": 82,
+        "ended": 43,
+        "news": 71,
+        "onset": 43
+      },
+      "dropped": {
+        "cap": 28,
+        "carried": 64,
+        "debounced": 127,
+        "superseded": 167
+      },
+      "lost_rate": 0.0,
+      "onset_change_by_band": {
+        "area": 45,
+        "nearby": 51,
+        "street": 20
+      },
+      "within_budget": true
+    },
+    "scripted-2": {
+      "actions": {
+        "move_to": 3,
+        "share_news": 94,
+        "talk_to": 898
+      },
+      "calls": 1455,
+      "calls_by_kind": {
+        "decide": 995,
+        "reflect": 460
+      },
+      "calls_per_agent_tick": 0.303125,
+      "cap": 12,
+      "cap_bound_share_of_ticks": 0.21666666666666667,
+      "capped_peak_per_tick": 20,
+      "decisions_by_trigger": {
+        "change": 70,
+        "conversation": 633,
+        "delay": 136,
+        "ended": 40,
+        "news": 76,
+        "onset": 40
+      },
+      "dropped": {
+        "cap": 48,
+        "carried": 81,
+        "debounced": 182,
+        "superseded": 199
+      },
+      "lost_rate": 0.0,
+      "onset_change_by_band": {
+        "area": 39,
+        "nearby": 51,
+        "street": 20
+      },
+      "within_budget": true
+    },
+    "scripted-3": {
+      "actions": {
+        "move_to": 4,
+        "share_news": 93,
+        "talk_to": 815
+      },
+      "calls": 1365,
+      "calls_by_kind": {
+        "decide": 912,
+        "reflect": 453
+      },
+      "calls_per_agent_tick": 0.284375,
+      "cap": 12,
+      "cap_bound_share_of_ticks": 0.1,
+      "capped_peak_per_tick": 20,
+      "decisions_by_trigger": {
+        "change": 67,
+        "conversation": 573,
+        "delay": 110,
+        "ended": 43,
+        "news": 76,
+        "onset": 43
+      },
+      "dropped": {
+        "cap": 30,
+        "carried": 69,
+        "debounced": 170,
+        "superseded": 163
+      },
+      "lost_rate": 0.0,
+      "onset_change_by_band": {
+        "area": 45,
+        "nearby": 51,
+        "street": 14
+      },
+      "within_budget": true
+    }
+  },
+  "scenario": "stage3",
+  "seconds": 20.9,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "summary": {
+    "rule": {
+      "calls_per_agent_tick_max": 0.11791666666666667,
+      "cap_bound_share_max": 0.0,
+      "capped_peak_per_tick_max": 11,
+      "decide_calls_total": 905,
+      "street_onset_change_total": 54
+    },
+    "scripted": {
+      "calls_per_agent_tick_max": 0.303125,
+      "cap_bound_share_max": 0.21666666666666667,
+      "capped_peak_per_tick_max": 21,
+      "decide_calls_total": 2734,
+      "street_onset_change_total": 54
+    }
+  },
+  "ticks": 120
+}

@@ -1,7 +1,8 @@
 """What the API sends the viewer: a run summary, the index series, agent and stimulus rows,
 and movement frames; and the live API's request and response bodies (below the fixture
-models). The TypeScript types in `frontend/src/generated/types.ts` are generated
-from these models by `scripts/gen_types.py`; regenerate them after any change here.
+models), Stage 3's decisions, run stats and model list among them. The TypeScript types in
+`frontend/src/generated/types.ts` are generated from these models by `scripts/gen_types.py`;
+regenerate them after any change here.
 
 The rows mirror `core.step.TickOutput` and the tables in `runner/schema.sql`. A movement
 frame is one day tick's `positions[step][agent]` (the `runner.frames` blob, decoded) with
@@ -18,6 +19,25 @@ IndexScope = Literal["all", "inner", "established", "outer"]
 PlaceKind = Literal["home", "work", "shop", "civic", "park"]
 StimulusKind = Literal["onset", "change", "ended"]
 DistanceBand = Literal["street", "nearby", "area"]
+# Stage 3. These mirror the enums in sandbox.domain (tests/test_api.py checks they match).
+Decider = Literal["none", "rule", "scripted", "live", "replay"]
+RequestDecider = Literal["none", "rule", "scripted", "live"]
+Activation = Literal["gated", "full"]
+CallKind = Literal["decide", "reflect"]
+TriggerKind = Literal["onset", "change", "ended", "news", "conversation", "delay", "routine"]
+ActionKind = Literal["do_nothing", "talk_to", "share_news", "move_to", "avoid"]
+FailureReason = Literal[
+    "parse_error",
+    "schema_violation",
+    "invalid_target",
+    "out_of_range",
+    "empty_rationale",
+    "garbled_content",
+    "inconsistent_fields",
+    "provider_error",
+    "timeout",
+]
+DecisionOutcome = Literal["applied", "requeued", "lost"]
 # E, S, W, N: the index in core.routing.HEADINGS.
 Heading = Annotated[int, Field(ge=0, le=3)]
 
@@ -174,7 +194,9 @@ class DisruptionRequest(_Model):
 
 class RunRequest(_Model):
     """`POST /api/runs`. The agent count's lower bound is the population gate's: too few
-    agents for the seed is a 400, not a 422."""
+    agents for the seed is a 400, not a 422. So is a live run without an OpenRouter key or
+    with a malformed model id, a model for another decider, and activation or memory changed
+    on a run without a decider."""
 
     seed: int = Field(default=1, ge=0)
     map_seed: int = Field(default=1, ge=0)
@@ -182,6 +204,29 @@ class RunRequest(_Model):
     ticks: int = Field(default=120, ge=1, le=480)
     distance_rule: bool = True
     disruptions: list[DisruptionRequest] = Field(default_factory=list)
+    decider: RequestDecider = Field(
+        default="none",
+        description="Who decides: none (the distance rule, no decisions), rule (the rule-based"
+        " pipeline), scripted (offline test replies) or live (an AI model on OpenRouter).",
+    )
+    model: str | None = Field(
+        default=None,
+        max_length=120,
+        description="A live run's OpenRouter model id (provider/name); null for the configured"
+        " default. Null for every other decider.",
+    )
+    activation: Activation = Field(
+        default="gated",
+        description="gated: only triggered agents decide; full: every agent, every tick.",
+    )
+    memory: bool = Field(
+        default=True, description="False: prompts show no memories and nobody reflects."
+    )
+    spend_cap: float | None = Field(
+        default=None,
+        gt=0,
+        description="US dollars per run; null for the configured cap (live runs only).",
+    )
 
 
 class RunAccepted(_Model):
@@ -201,6 +246,12 @@ class RunInfo(_Model):
     failure_reason: str | None
     created_at: str | None = Field(description="UTC ISO time; null while still queued.")
     config: dict[str, Any] = Field(description="The run's canonical configuration record.")
+    decider: Decider = Field(description="Who decided; none for a run without decisions.")
+    model: str | None = Field(description="The model a live (or replayed) run names, else null.")
+    invalid: bool = Field(
+        description="The finished run lost more than 2% of its decisions (D7) and is left out"
+        " of comparisons. False until a run with decisions completes."
+    )
 
 
 class IndexSeries(_Model):
@@ -231,6 +282,73 @@ class AgentState(_Model):
     travelled: bool
 
 
+class DecisionEntry(_Model):
+    """`GET /api/runs/{run_id}/decisions/{tick}`: one agent's call of one kind at a tick, as
+    its last attempt at that tick (the `decisions` rows; D7 makes up to three attempts). A
+    reflection has no trigger or action; its text is in `rationale`."""
+
+    agent_id: int = Field(ge=0)
+    zone: int = Field(ge=0, le=2, description="The agent's home zone.")
+    call_kind: CallKind
+    trigger_kind: TriggerKind | None = Field(description="Why the agent decided; null to reflect.")
+    origin_tick: int | None = Field(description="The tick that triggered it; null to reflect.")
+    action: ActionKind | None = Field(description="Null for a reflection or a failed call.")
+    target: str | None = Field(description='An agent ("A12") or a place ("P301"), or null.')
+    utterance: str | None = Field(description="What the agent said, for talk_to and share_news.")
+    rationale: str | None = Field(description="Why it chose the action; a reflection's text.")
+    upset_raw: float | None = Field(description="The model's own upset, 0-1, as answered.")
+    upset_applied: float | None = Field(
+        description="The level after the D16 clamp; null unless the call charged burden."
+    )
+    charged: float | None = Field(
+        ge=0, description="Burden actually added; null unless the call charged burden."
+    )
+    burden_channel: bool = Field(description="An onset or change call that charged burden (U1).")
+    attempt: int = Field(
+        ge=1, le=3, description="The last attempt's number: 2 a repair, 3 a re-queue."
+    )
+    attempts: int = Field(ge=1, le=3, description="Attempts so far, earlier ticks' included.")
+    outcome: DecisionOutcome = Field(
+        description="applied (also with out_of_range), requeued for the next tick, or lost."
+    )
+    failure_reason: FailureReason | None = Field(description="The last attempt's failure.")
+    earlier_failures: list[FailureReason] = Field(
+        description="The failures of the earlier attempts, in order."
+    )
+    injected: bool = Field(description="An attempt was a deliberately garbled test reply.")
+
+
+class RunStats(_Model):
+    """`GET /api/runs/{run_id}/stats`: the run's D7 accounting, counted from its stored
+    decisions (so it grows while the run is written). A decision is one agent's call for
+    one triggering tick; it is lost when none of its attempts was applied."""
+
+    run_id: str
+    decider: Decider
+    model: str | None
+    decisions: int = Field(ge=0)
+    lost: int = Field(ge=0)
+    lost_rate: float = Field(ge=0, le=1)
+    invalid: bool = Field(description="As in RunInfo: set when a run with decisions completes.")
+    reflections: int = Field(ge=0)
+    reflections_lost: int = Field(ge=0)
+    calls: int = Field(ge=0, description="Every attempt, repairs and re-queues included.")
+    cost: float = Field(ge=0, description="US dollars, as the provider reported.")
+    output_fallback: bool = Field(
+        description="The model refused strict structured output; plain JSON mode was used."
+    )
+
+
+class ModelList(_Model):
+    """`GET /api/models`: the models a live run can name. Any other OpenRouter id is
+    accepted too, with the default request flags."""
+
+    default_model: str = Field(description="SIM_MODEL from the settings, else the D1 default.")
+    models: list[str] = Field(description="Known model ids, the default first.")
+    live_key_set: bool = Field(description="An OpenRouter key is set; live runs need one.")
+    spend_cap_usd: float = Field(description="The configured spend cap per live run.")
+
+
 # The models the TypeScript types are generated from, in output order.
 EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     RunSummary,
@@ -252,4 +370,7 @@ EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     IndexSeries,
     FramePositions,
     AgentState,
+    DecisionEntry,
+    RunStats,
+    ModelList,
 )

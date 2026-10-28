@@ -1,0 +1,26 @@
+{
+  "id": "gen-1761609602-a7b8c9",
+  "provider": "DeepInfra",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "object": "chat.completion",
+  "created": 1761609600,
+  "choices": [
+    {
+      "index": 0,
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"reflection\": \"Two days of detours have worn me down, but the neighbours kept me going.\"}",
+        "refusal": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 640,
+    "completion_tokens": 24,
+    "total_tokens": 664,
+    "cost": 0.00019
+  }
+}

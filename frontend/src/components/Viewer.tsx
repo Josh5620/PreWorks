@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   dayOf,
+  deciderLabel,
   fetchAgents,
+  fetchDecisions,
   fetchFrame,
   fetchIndex,
   fetchMap,
+  fetchStats,
   isNight,
   mapSeedOf,
   phaseOf,
   type AgentState,
   type CityMap,
+  type DecisionEntry,
   type Frame,
   type IndexSeries,
+  type RunStats,
   type RunStatusResponse,
 } from '../api';
+import DecisionList from './DecisionList';
 import IndexChart, { type ChartWindow } from './IndexChart';
 import MapCanvas, { type MapDot, type MapMark } from './MapCanvas';
 import { ZoneLegend } from './SetupPanel';
@@ -34,6 +40,28 @@ export function burdenColor(burden: number): string {
 interface TickData {
   frame: Frame | null;
   agents: AgentState[];
+  decisions: DecisionEntry[];
+}
+
+function RunHeader({ run, stats }: { run: RunStatusResponse; stats: RunStats | null }) {
+  return (
+    <header className="viewer-head">
+      <h2 className="run-id">{run.run_id}</h2>
+      <span className="badge">{deciderLabel(run)}</span>
+      {run.invalid && (
+        <span className="badge badge-bad" title="More than 2% of its decisions were lost (D7)">
+          invalid
+        </span>
+      )}
+      {stats && run.decider !== 'none' && (
+        <span className="muted small-text">
+          {stats.decisions} decisions · {(stats.lost_rate * 100).toFixed(1)}% lost · {stats.reflections}{' '}
+          reflections · {stats.calls} calls · ${stats.cost.toFixed(4)}
+          {stats.output_fallback ? ' · JSON-mode fallback' : ''}
+        </span>
+      )}
+    </header>
+  );
 }
 
 export default function Viewer({ run }: Props) {
@@ -45,6 +73,9 @@ export default function Viewer({ run }: Props) {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(4);
+  const [stats, setStats] = useState<RunStats | null>(null);
+  const [highlight, setHighlight] = useState<number | null>(null);
+  const hasDecisions = run.decider !== 'none';
 
   // Per-tick cache of frames and agent states, filled lazily. `version` re-renders on arrival.
   const cache = useRef(new Map<number, TickData>());
@@ -64,6 +95,13 @@ export default function Viewer({ run }: Props) {
     setError(null);
     setMap(null);
     setIndex(null);
+    setStats(null);
+    setHighlight(null);
+    if (hasDecisions) {
+      fetchStats(run.run_id)
+        .then((s) => !cancelled && setStats(s))
+        .catch((e: Error) => !cancelled && setError(`Stats: ${e.message}`));
+    }
     fetchMap(mapSeed)
       .then((m) => !cancelled && setMap(m))
       .catch((e: Error) => !cancelled && setError(`Map: ${e.message}`));
@@ -73,24 +111,28 @@ export default function Viewer({ run }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [run.run_id, mapSeed]);
+  }, [run.run_id, mapSeed, hasDecisions]);
 
   const ensure = useCallback(
     (t: number) => {
       if (t < 0 || t >= nTicks || cache.current.has(t) || inflight.current.has(t)) return;
       const runId = run.run_id;
       inflight.current.add(t);
-      Promise.all([fetchFrame(runId, t), fetchAgents(runId, t)])
-        .then(([frame, agents]) => {
+      Promise.all([
+        fetchFrame(runId, t),
+        fetchAgents(runId, t),
+        hasDecisions ? fetchDecisions(runId, t) : Promise.resolve([]),
+      ])
+        .then(([frame, agents, decisions]) => {
           if (runId !== currentRun.current) return;
           const sorted = [...agents].sort((a, b) => a.agent_id - b.agent_id);
-          cache.current.set(t, { frame, agents: sorted });
+          cache.current.set(t, { frame, agents: sorted, decisions });
           setVersion((v) => v + 1);
         })
         .catch((e: Error) => runId === currentRun.current && setError(`Tick ${t}: ${e.message}`))
         .finally(() => inflight.current.delete(t));
     },
-    [run.run_id, nTicks],
+    [run.run_id, nTicks, hasDecisions],
   );
 
   useEffect(() => {
@@ -159,7 +201,7 @@ export default function Viewer({ run }: Props) {
       const pos = positions ? positions[i] : -1 - a.place_id;
       if (pos === undefined) return [];
       const tile = pos >= 0 ? pos : map.places[-1 - pos]?.building;
-      return tile === undefined ? [] : [{ tile, color: burdenColor(a.burden) }];
+      return tile === undefined ? [] : [{ tile, color: burdenColor(a.burden), id: a.agent_id }];
     });
   }, [map, data, step]);
 
@@ -176,6 +218,7 @@ export default function Viewer({ run }: Props) {
 
   return (
     <div className="viewer">
+      <RunHeader run={run} stats={stats} />
       <section className="card viewer-map">
         <div className="viewer-status" aria-live="polite">
           <span><strong>Day {dayOf(tick)}</strong> · {phaseOf(tick)}</span>
@@ -184,7 +227,13 @@ export default function Viewer({ run }: Props) {
         </div>
         {error && <p className="bad">{error}</p>}
         {map ? (
-          <MapCanvas map={map} marks={marks} dots={dots} label={`Town map at tick ${tick}, step ${step + 1}`} />
+          <MapCanvas
+            map={map}
+            marks={marks}
+            dots={dots}
+            highlight={highlight}
+            label={`Town map at tick ${tick}, step ${step + 1}`}
+          />
         ) : (
           !error && <p>Loading map…</p>
         )}
@@ -234,13 +283,21 @@ export default function Viewer({ run }: Props) {
           </p>
         )}
       </section>
-      <section className="card viewer-chart">
-        {index ? (
-          <IndexChart series={index} nTicks={nTicks} tick={tick} windows={windows} onSeek={(t) => { setTick(t); setStep(0); }} />
-        ) : (
-          !error && <p>Loading index…</p>
-        )}
-      </section>
+      <div className="viewer-side">
+        <section className="card viewer-chart">
+          {index ? (
+            <IndexChart series={index} nTicks={nTicks} tick={tick} windows={windows} onSeek={(t) => { setTick(t); setStep(0); }} />
+          ) : (
+            !error && <p>Loading index…</p>
+          )}
+        </section>
+        <DecisionList
+          decisions={data ? data.decisions : null}
+          hasDecisions={hasDecisions}
+          selected={highlight}
+          onSelect={setHighlight}
+        />
+      </div>
     </div>
   );
 }

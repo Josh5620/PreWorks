@@ -1,0 +1,26 @@
+{
+  "id": "gen-1761609601-d4e5f6",
+  "provider": "CoreWeave",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "object": "chat.completion",
+  "created": 1761609600,
+  "choices": [
+    {
+      "index": 0,
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"action\": \"move_to\", \"target\": \"P301\", \"utterance\": null, \"upset\": 0.4, \"rationale\": \"The road to my office is blocked, so I will shop near home instead.\"}",
+        "refusal": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 812,
+    "completion_tokens": 47,
+    "total_tokens": 859,
+    "cost": 0.00027
+  }
+}

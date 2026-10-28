@@ -12,12 +12,16 @@ export interface MapMark {
 export interface MapDot {
   tile: number;
   color: string;
+  /** Matched against `highlight` (the viewer uses agent ids). */
+  id?: number;
 }
 
 interface Props {
   map: CityMap;
   marks?: MapMark[];
   dots?: MapDot[];
+  /** The id of a dot to ring and draw on top of the others. */
+  highlight?: number | null;
   onTileClick?: (tile: number) => void;
   label: string;
 }
@@ -34,7 +38,7 @@ const SPOTS: [number, number][] = [
   [0.5, 0.22], [0.5, 0.78], [0.22, 0.5], [0.78, 0.5],
 ];
 
-export default function MapCanvas({ map, marks = [], dots = [], onTileClick, label }: Props) {
+export default function MapCanvas({ map, marks = [], dots = [], highlight = null, onTileClick, label }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const draw = useCallback(() => {
@@ -55,6 +59,7 @@ export default function MapCanvas({ map, marks = [], dots = [], onTileClick, lab
     const blockColor = cssVar(canvas, '--mark-block');
     const buildColor = cssVar(canvas, '--mark-construction');
     const surface = cssVar(canvas, '--map-surface');
+    const accent = cssVar(canvas, '--accent');
 
     ctx.fillStyle = surface;
     ctx.fillRect(0, 0, w, h);
@@ -102,12 +107,14 @@ export default function MapCanvas({ map, marks = [], dots = [], onTileClick, lab
     ctx.globalAlpha = 1;
 
     const seen = new Map<number, number>();
+    let ringed: { x: number; y: number; color: string } | null = null;
     for (const dot of dots) {
       const n = seen.get(dot.tile) ?? 0;
       seen.set(dot.tile, n + 1);
       const [ox, oy] = SPOTS[n % SPOTS.length];
       const x = (dot.tile % map.width) * CELL + ox * CELL;
       const y = Math.floor(dot.tile / map.width) * CELL + oy * CELL;
+      if (highlight !== null && dot.id === highlight) ringed = { x, y, color: dot.color };
       ctx.beginPath();
       ctx.arc(x, y, 3.2, 0, Math.PI * 2);
       ctx.fillStyle = dot.color;
@@ -116,7 +123,21 @@ export default function MapCanvas({ map, marks = [], dots = [], onTileClick, lab
       ctx.strokeStyle = surface;
       ctx.stroke();
     }
-  }, [map, marks, dots]);
+    if (ringed) {
+      ctx.beginPath();
+      ctx.arc(ringed.x, ringed.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = ringed.color;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = surface;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(ringed.x, ringed.y, 7.5, 0, Math.PI * 2);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+    }
+  }, [map, marks, dots, highlight]);
 
   useEffect(() => {
     draw();

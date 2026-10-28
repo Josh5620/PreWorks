@@ -139,7 +139,7 @@ export interface DisruptionRequest {
   duration: number;
 }
 
-/** `POST /api/runs`. The agent count's lower bound is the population gate's: too few agents for the seed is a 400, not a 422. */
+/** `POST /api/runs`. The agent count's lower bound is the population gate's: too few agents for the seed is a 400, not a 422. So is a live run without an OpenRouter key or with a malformed model id, a model for another decider, and activation or memory changed on a run without a decider. */
 export interface RunRequest {
   seed?: number;
   map_seed?: number;
@@ -147,6 +147,16 @@ export interface RunRequest {
   ticks?: number;
   distance_rule?: boolean;
   disruptions?: DisruptionRequest[];
+  /** Who decides: none (the distance rule, no decisions), rule (the rule-based pipeline), scripted (offline test replies) or live (an AI model on OpenRouter). */
+  decider?: "none" | "rule" | "scripted" | "live";
+  /** A live run's OpenRouter model id (provider/name); null for the configured default. Null for every other decider. */
+  model?: string | null;
+  /** gated: only triggered agents decide; full: every agent, every tick. */
+  activation?: "gated" | "full";
+  /** False: prompts show no memories and nobody reflects. */
+  memory?: boolean;
+  /** US dollars per run; null for the configured cap (live runs only). */
+  spend_cap?: number | null;
 }
 
 /** `POST /api/runs` (202): the run is queued. */
@@ -166,6 +176,12 @@ export interface RunInfo {
   created_at: string | null;
   /** The run's canonical configuration record. */
   config: Record<string, unknown>;
+  /** Who decided; none for a run without decisions. */
+  decider: "none" | "rule" | "scripted" | "live" | "replay";
+  /** The model a live (or replayed) run names, else null. */
+  model: string | null;
+  /** The finished run lost more than 2% of its decisions (D7) and is left out of comparisons. False until a run with decisions completes. */
+  invalid: boolean;
 }
 
 /** `GET /api/runs/{run_id}/index`: [tick, value] pairs per scope, in tick order. */
@@ -190,4 +206,76 @@ export interface AgentState {
   zone: number;
   lost: number;
   travelled: boolean;
+}
+
+/** `GET /api/runs/{run_id}/decisions/{tick}`: one agent's call of one kind at a tick, as its last attempt at that tick (the `decisions` rows; D7 makes up to three attempts). A reflection has no trigger or action; its text is in `rationale`. */
+export interface DecisionEntry {
+  agent_id: number;
+  /** The agent's home zone. */
+  zone: number;
+  call_kind: "decide" | "reflect";
+  /** Why the agent decided; null to reflect. */
+  trigger_kind: "onset" | "change" | "ended" | "news" | "conversation" | "delay" | "routine" | null;
+  /** The tick that triggered it; null to reflect. */
+  origin_tick: number | null;
+  /** Null for a reflection or a failed call. */
+  action: "do_nothing" | "talk_to" | "share_news" | "move_to" | "avoid" | null;
+  /** An agent ("A12") or a place ("P301"), or null. */
+  target: string | null;
+  /** What the agent said, for talk_to and share_news. */
+  utterance: string | null;
+  /** Why it chose the action; a reflection's text. */
+  rationale: string | null;
+  /** The model's own upset, 0-1, as answered. */
+  upset_raw: number | null;
+  /** The level after the D16 clamp; null unless the call charged burden. */
+  upset_applied: number | null;
+  /** Burden actually added; null unless the call charged burden. */
+  charged: number | null;
+  /** An onset or change call that charged burden (U1). */
+  burden_channel: boolean;
+  /** The last attempt's number: 2 a repair, 3 a re-queue. */
+  attempt: number;
+  /** Attempts so far, earlier ticks' included. */
+  attempts: number;
+  /** applied (also with out_of_range), requeued for the next tick, or lost. */
+  outcome: "applied" | "requeued" | "lost";
+  /** The last attempt's failure. */
+  failure_reason: "parse_error" | "schema_violation" | "invalid_target" | "out_of_range" | "empty_rationale" | "garbled_content" | "inconsistent_fields" | "provider_error" | "timeout" | null;
+  /** The failures of the earlier attempts, in order. */
+  earlier_failures: ("parse_error" | "schema_violation" | "invalid_target" | "out_of_range" | "empty_rationale" | "garbled_content" | "inconsistent_fields" | "provider_error" | "timeout")[];
+  /** An attempt was a deliberately garbled test reply. */
+  injected: boolean;
+}
+
+/** `GET /api/runs/{run_id}/stats`: the run's D7 accounting, counted from its stored decisions (so it grows while the run is written). A decision is one agent's call for one triggering tick; it is lost when none of its attempts was applied. */
+export interface RunStats {
+  run_id: string;
+  decider: "none" | "rule" | "scripted" | "live" | "replay";
+  model: string | null;
+  decisions: number;
+  lost: number;
+  lost_rate: number;
+  /** As in RunInfo: set when a run with decisions completes. */
+  invalid: boolean;
+  reflections: number;
+  reflections_lost: number;
+  /** Every attempt, repairs and re-queues included. */
+  calls: number;
+  /** US dollars, as the provider reported. */
+  cost: number;
+  /** The model refused strict structured output; plain JSON mode was used. */
+  output_fallback: boolean;
+}
+
+/** `GET /api/models`: the models a live run can name. Any other OpenRouter id is accepted too, with the default request flags. */
+export interface ModelList {
+  /** SIM_MODEL from the settings, else the D1 default. */
+  default_model: string;
+  /** Known model ids, the default first. */
+  models: string[];
+  /** An OpenRouter key is set; live runs need one. */
+  live_key_set: boolean;
+  /** The configured spend cap per live run. */
+  spend_cap_usd: number;
 }

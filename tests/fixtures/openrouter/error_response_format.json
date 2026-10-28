@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": 400,
+    "message": "Provider returned error",
+    "metadata": {
+      "provider_name": "DeepInfra",
+      "raw": "{\"error\":{\"message\":\"response_format of type json_schema is not supported for this model\"}}"
+    }
+  }
+}

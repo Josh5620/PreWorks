@@ -31,3 +31,8 @@ ACTION_RULES: dict[Action, ActionRule] = {
     Action.MOVE_TO: ActionRule(TargetKind.PLACE, needs_utterance=False),
     Action.AVOID: ActionRule(TargetKind.PLACE, needs_utterance=False),
 }
+
+# How long a choice holds (U7, 2026-10-28): move_to replaces the next day trip's target
+# once; avoid keeps routine trips away from a place for two days (8 ticks).
+MOVE_TO_TRIPS = 1
+AVOID_TICKS = 8

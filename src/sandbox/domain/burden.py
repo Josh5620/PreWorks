@@ -140,6 +140,27 @@ def onset_increase(persona: Persona, severity: float, distance: int) -> float:
     return min(value, ONSET_CAP) * DECAY[dband]
 
 
+def clamp_level(persona: Persona, level: float, severity: float, dband: int) -> float:
+    """A decision's level for a disruption, held to D16's bounds scaled by distance.
+
+    Stage 3 (council verdict 2026-10-28): the model's `upset` replaces the distance rule's
+    number, under the same bounds the rule meets after its own clamp and decay: calm agents
+    at most 0.25 x DECAY, reactive agents on a severity above 0.7 at least 0.65 x DECAY,
+    everyone at most 0.9 x DECAY, and never outside [0, 1]. The rule caps before DECAY
+    (onset_increase), so the cap here is scaled too; a flat 0.9 would not reproduce it.
+    Clamping onset_increase's own result changes nothing, bit for bit, which makes the
+    rule-based provider through the decision pipeline identical to the Stage 2 rule.
+    """
+    decay = DECAY[dband]
+    value = max(0.0, min(1.0, level))
+    b = band(reactivity(persona))
+    if b == Band.CALM:
+        value = min(value, CALM_ONSET_MAX * decay)
+    elif b == Band.REACTIVE and severity > REACTIVE_SEVERITY:
+        value = max(value, REACTIVE_ONSET_MIN * decay)
+    return min(value, ONSET_CAP * decay)
+
+
 # --- Charging with several disruptions --------------------------------------------------
 
 

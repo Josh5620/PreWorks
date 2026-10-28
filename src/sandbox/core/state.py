@@ -22,6 +22,7 @@ from sandbox.domain.routine import Destinations
 
 STATE_VERSION = 1
 FINGERPRINT_DECIMALS = 9
+DECISION_MODES = ("none", "pipeline")
 
 
 def model_constants() -> tuple[tuple[str, float | int], ...]:
@@ -128,6 +129,8 @@ class WorldConfig:
     The router (a cache of distance fields) and the decoded personas are derived here once;
     the cache never changes a result. `distance_rule=False` turns the no-model distance rule
     off, leaving traffic as the only source of burden (the Stage 2 experiment's rule-off arm).
+    `decision_mode="pipeline"` (Stage 3) still finds every stimulus but charges nothing for
+    it: decisions do, through `core.step.resolve`. "none" is the Stage 2 behaviour.
     """
 
     city: CityMap
@@ -137,6 +140,7 @@ class WorldConfig:
     seed: int = 0
     n_ticks: int = 120
     distance_rule: bool = True
+    decision_mode: str = "none"
     constants: tuple[tuple[str, float | int], ...] = field(default_factory=model_constants)
     personas: tuple[Persona, ...] = field(init=False, repr=False, compare=False)
     router: Router = field(init=False, repr=False, compare=False)
@@ -156,6 +160,8 @@ class WorldConfig:
             raise ValueError("disruption ids must be unique")
         if self.n_ticks < 0:
             raise ValueError("n_ticks cannot be negative")
+        if self.decision_mode not in DECISION_MODES:
+            raise ValueError(f"decision_mode must be one of {DECISION_MODES}")
         object.__setattr__(self, "personas", tuple(decode(s.code) for s in self.specs))
         object.__setattr__(self, "router", Router(self.city))
 

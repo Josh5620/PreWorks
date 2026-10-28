@@ -1,0 +1,634 @@
+"""Stage 3 end to end: runs that decide through the model pipeline, on offline providers.
+
+The gate items checked here (build pipeline Stage 3): the rule-based provider through the
+pipeline reproduces the Stage 2 run exactly; each action has its stated effect; only onset
+and change decisions move burden (U1); D7's attempts, re-queue, lost rate and invalid
+flag; a replay reproduces a run exactly, including a repaired call, and refuses a changed
+prompt or a missing entry with a typed failure; a killed run resumes with its minds to the
+same fingerprints; caps stop a run with a resumable typed failure.
+"""
+
+import json
+import sqlite3
+from contextlib import closing
+from dataclasses import replace
+
+import pytest
+
+from sandbox.domain.citymap import generate_map
+from sandbox.domain.decision import CallKind
+from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
+from sandbox.providers.errors import ReplayMismatchError, ReplayMissingError, SpendCapError
+from sandbox.providers.scripted import ScriptedProvider, talkative_policy
+from sandbox.runner import db
+from sandbox.runner.run import (
+    RunConfig,
+    decision_stats,
+    resume_run,
+    start_run,
+    validate_placements,
+)
+from sandbox.settings import Settings
+
+CITY = generate_map(1)
+N_AGENTS = 12
+TICKS = 28
+
+
+def _scenario() -> tuple[Disruption, ...]:
+    """A roadblock at the centre from tick 2, then a more severe two-tile road closure from
+    tick 10 near it, so leaders change; both checked for a valid placement."""
+    block = Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (CITY.tile(20, 15),))
+    for x in range(14, 27):
+        for y in range(10, 21):
+            tiles = (CITY.tile(x, y), CITY.tile(x + 1, y))
+            if not all(t in CITY.roads for t in tiles) or block.tiles[0] in tiles:
+                continue
+            closure = Disruption(1, DisruptionType.ROAD_CLOSURE, 0.9, 10, 8, tiles)
+            try:
+                validate_placements(CITY, (block, closure))
+            except PlacementError:
+                continue
+            return block, closure
+    raise AssertionError("no valid closure placement near the centre")
+
+
+SCENARIO = _scenario()
+BASE = RunConfig(seed=2, n_agents=N_AGENTS, n_ticks=TICKS, disruptions=SCENARIO, gate=None)
+
+
+@pytest.fixture
+def settings(tmp_path):
+    return Settings(
+        _env_file=None, database_path=tmp_path / "s.db", call_log_dir=tmp_path / "calls"
+    )
+
+
+@pytest.fixture
+def db_path(tmp_path):
+    return tmp_path / "s.db"
+
+
+def run_row(db_path, run_id):
+    with closing(db.connect_reader(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        return conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+
+
+def query(db_path, sql, *args):
+    with closing(db.connect_reader(db_path)) as conn:
+        return conn.execute(sql, args).fetchall()
+
+
+# --- Equivalence -------------------------------------------------------------------------
+
+
+def test_rule_provider_through_the_pipeline_matches_the_distance_rule(db_path, settings):
+    """A run deciding with the rule-based provider ends with the same world fingerprint as
+    the Stage 2 distance-rule run, and every agent tick's burden is equal; expected: equal."""
+    start_run(db_path, BASE, run_id="stage2", settings=settings)
+    start_run(db_path, replace(BASE, decider="rule"), run_id="rule", settings=settings)
+    a, b = run_row(db_path, "stage2"), run_row(db_path, "rule")
+    assert a["status"] == b["status"] == "complete"
+    assert a["final_fingerprint"] == b["final_fingerprint"]
+    sql = "SELECT tick, agent_id, burden FROM agent_ticks WHERE run_id = ? ORDER BY tick, agent_id"
+    assert query(db_path, sql, "stage2") == query(db_path, sql, "rule")
+    charged = query(
+        db_path,
+        "SELECT COUNT(*) FROM decisions WHERE run_id = 'rule' AND burden_channel = 1",
+    )[0][0]
+    assert charged > 0
+    assert b["lost_rate"] == 0.0 and json.loads(b["flags_json"])["invalid"] is False
+
+
+def test_a_stage2_run_has_no_decision_block_or_rows(db_path, settings):
+    """A run without a decider keeps Stage 2's configuration and writes no Stage 3 rows;
+    expected: no "decision" key, zero decisions, no mind checkpoint."""
+    start_run(db_path, BASE, run_id="plain", settings=settings)
+    row = run_row(db_path, "plain")
+    assert "decision" not in json.loads(row["config_json"])
+    assert query(db_path, "SELECT COUNT(*) FROM decisions WHERE run_id = 'plain'")[0][0] == 0
+    assert (
+        query(
+            db_path,
+            "SELECT COUNT(*) FROM checkpoints WHERE run_id = 'plain' AND mind_json IS NOT NULL",
+        )[0][0]
+        == 0
+    )
+
+
+# --- What actions do ---------------------------------------------------------------------
+
+
+def scripted(action_for):
+    """A provider that answers decisions with `action_for(request)` (a dict, or None for
+    the quiet default) and reflections with the default template."""
+
+    def script(request):
+        if request.call_kind == CallKind.REFLECT:
+            return talkative_policy(request, 0)
+        reply = action_for(request)
+        if reply is None:
+            return {
+                "action": "do_nothing",
+                "target": None,
+                "utterance": None,
+                "upset": request.rule_level or 0.0,
+                "rationale": "Nothing about this needs me to change my plans today at all.",
+            }
+        return reply
+
+    return ScriptedProvider(script)
+
+
+def first_listed(request, action):
+    targets = getattr(request.targets, action)
+    return targets[0] if targets else None
+
+
+def test_talk_to_delivers_a_conversation_and_builds_trust(db_path, settings):
+    """talk_to gives the listener a conversation memory, a conversation trigger next tick,
+    and trust +0.05 both ways; expected: all three stored."""
+
+    def talk(request):
+        target = first_listed(request, "talk_to")
+        if target is None:
+            return None
+        return {
+            "action": "talk_to",
+            "target": f"A{target}",
+            "utterance": "Did you see the roadblock near the junction this morning?",
+            "upset": request.rule_level or 0.1,
+            "rationale": "I want to know whether my neighbour has been affected by it too.",
+        }
+
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="talk",
+        provider=scripted(talk),
+        settings=settings,
+    )
+    talks = query(
+        db_path,
+        "SELECT tick, agent_id, target FROM decisions WHERE run_id = 'talk'"
+        " AND action = 'talk_to' ORDER BY tick, agent_id",
+    )
+    assert talks
+    tick, speaker, target = talks[0]
+    listener = int(target[1:])
+    heard = query(
+        db_path,
+        "SELECT COUNT(*) FROM memories WHERE run_id = 'talk' AND agent_id = ? AND tick = ?"
+        " AND kind = 'conversation' AND source_agent = ? AND content LIKE '%said to you%'",
+        listener,
+        tick,
+        speaker,
+    )[0][0]
+    assert heard == 1
+    trust = dict(
+        ((a, b), v)
+        for a, b, v in query(
+            db_path,
+            "SELECT truster, trustee, value FROM trust WHERE run_id = 'talk' AND tick = ?",
+            tick,
+        )
+    )
+    assert trust[(speaker, listener)] >= 0.55 and trust[(listener, speaker)] >= 0.55
+    later = query(
+        db_path,
+        "SELECT COUNT(*) FROM triggers WHERE run_id = 'talk' AND agent_id = ? AND tick = ?"
+        " AND kind = 'conversation' AND source_agent = ?",
+        listener,
+        tick + 1,
+        speaker,
+    )[0][0]
+    assert later == 1
+
+
+def test_only_onset_and_change_decisions_move_burden(db_path, settings):
+    """With a talkative provider, decisions on news, conversation, delay and ended triggers
+    never charge burden (U1); expected: every burden_channel row is onset or change."""
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="talky",
+        provider=ScriptedProvider(seed=4),
+        settings=settings,
+    )
+    kinds = {
+        k
+        for (k,) in query(
+            db_path,
+            "SELECT DISTINCT trigger_kind FROM decisions WHERE run_id = 'talky'"
+            " AND burden_channel = 1",
+        )
+    }
+    assert kinds and kinds <= {"onset", "change"}
+    other = {
+        k
+        for (k,) in query(
+            db_path, "SELECT DISTINCT trigger_kind FROM decisions WHERE run_id = 'talky'"
+        )
+    }
+    assert other & {"news", "conversation", "delay", "ended"}
+    total_decision = query(
+        db_path, "SELECT COALESCE(SUM(d_decision), 0) FROM agent_ticks WHERE run_id = 'talky'"
+    )[0][0]
+    charged = query(
+        db_path, "SELECT COALESCE(SUM(delta_charged), 0) FROM decisions WHERE run_id = 'talky'"
+    )[0][0]
+    assert total_decision == pytest.approx(charged)
+
+
+def test_move_to_sends_the_next_day_trip_to_the_chosen_place(db_path, settings):
+    """move_to on a day tick replaces that tick's routine trip; expected: the agent ends the
+    tick at the chosen place."""
+
+    def move(request):
+        if request.trigger is None or request.trigger.kind.value != "onset":
+            return None
+        target = first_listed(request, "move_to")
+        if target is None:
+            return None
+        return {
+            "action": "move_to",
+            "target": f"P{target}",
+            "utterance": None,
+            "upset": request.rule_level or 0.2,
+            "rationale": "I would rather go somewhere quieter until the road is clear again.",
+        }
+
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="move",
+        provider=scripted(move),
+        settings=settings,
+    )
+    moves = query(
+        db_path,
+        "SELECT tick, agent_id, target FROM decisions WHERE run_id = 'move'"
+        " AND action = 'move_to' AND tick % 4 != 3 ORDER BY tick, agent_id",
+    )
+    assert moves
+    tick, agent, target = moves[0]
+    place = query(
+        db_path,
+        "SELECT place_id FROM agent_ticks WHERE run_id = 'move' AND tick = ? AND agent_id = ?",
+        tick,
+        agent,
+    )[0][0]
+    assert place == int(target[1:])
+
+
+def test_avoid_keeps_routine_trips_away_for_two_days(db_path, settings):
+    """avoid on the agent's workplace sends its morning trips elsewhere while it holds;
+    expected: no morning tick ends at work during the avoidance."""
+
+    def avoid(request):
+        if request.trigger is None or request.trigger.kind.value != "onset":
+            return None
+        listed = request.targets.avoid
+        work = [p for p in listed if p in WORK]
+        if not work:
+            return None
+        return {
+            "action": "avoid",
+            "target": f"P{work[0]}",
+            "utterance": None,
+            "upset": request.rule_level or 0.2,
+            "rationale": "Getting to work means going past the closure so I will stay away.",
+        }
+
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="avoid",
+        provider=scripted(avoid),
+        settings=settings,
+    )
+    avoids = query(
+        db_path,
+        "SELECT tick, agent_id, target FROM decisions WHERE run_id = 'avoid' AND action = 'avoid'",
+    )
+    assert avoids
+    for tick, agent, target in avoids:
+        place = int(target[1:])
+        mornings = [t for t in range(tick, tick + 8) if t % 4 == 0 and t < TICKS]
+        for t in mornings:
+            (ended_at,) = query(
+                db_path,
+                "SELECT place_id FROM agent_ticks WHERE run_id = 'avoid' AND tick = ?"
+                " AND agent_id = ?",
+                t,
+                agent,
+            )[0]
+            assert ended_at != place
+
+
+WORK = frozenset(p.place_id for p in CITY.places if p.kind.value == "work")
+
+
+# --- D7 ----------------------------------------------------------------------------------
+
+
+def test_failed_replies_are_repaired_requeued_then_lost(db_path, settings):
+    """A reply that always fails validation gets attempt 1, a same-tick repair (attempt 2),
+    a next-tick re-queue (attempt 3), then counts as lost; the run is flagged invalid;
+    expected: attempts 1-3 stored, lost_rate above 2%, invalid flag set."""
+
+    def broken(request):
+        return "not json at all"
+
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="broken",
+        provider=ScriptedProvider(broken),
+        settings=settings,
+    )
+    attempts = {
+        a
+        for (a,) in query(
+            db_path,
+            "SELECT DISTINCT attempt FROM decisions WHERE run_id = 'broken'"
+            " AND call_kind = 'decide'",
+        )
+    }
+    assert attempts == {1, 2, 3}
+    row = run_row(db_path, "broken")
+    assert row["status"] == "complete"
+    assert row["lost_rate"] > 0.02
+    assert json.loads(row["flags_json"])["invalid"] is True
+    with closing(db.connect_reader(db_path)) as conn:
+        stats = decision_stats(conn, "broken")
+    assert stats["lost"] == stats["decisions"]
+
+
+def test_an_injected_garbled_first_attempt_is_repaired(db_path, settings):
+    """An injected garbled first attempt is marked injected and followed by a same-tick
+    repair that is applied; expected: attempt 1 injected and failed, attempt 2 applied."""
+    first = query_first_decision(db_path, settings)
+    cfg = replace(BASE, decider="scripted", inject=(first,))
+    start_run(db_path, cfg, run_id="inj", provider=ScriptedProvider(seed=1), settings=settings)
+    rows = query(
+        db_path,
+        "SELECT attempt, injected, failure_reason FROM decisions WHERE run_id = 'inj'"
+        " AND tick = ? AND agent_id = ? AND call_kind = 'decide' ORDER BY attempt",
+        *first,
+    )
+    assert rows[0] == (1, 1, "garbled_content")
+    assert rows[1][0] == 2 and rows[1][2] in (None, "out_of_range")
+
+
+def query_first_decision(db_path, settings):
+    """(tick, agent) of the first decision a scripted run makes."""
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="probe",
+        provider=ScriptedProvider(seed=1),
+        settings=settings,
+    )
+    return tuple(
+        query(
+            db_path,
+            "SELECT tick, agent_id FROM decisions WHERE run_id = 'probe' AND call_kind = 'decide'"
+            " ORDER BY tick, agent_id LIMIT 1",
+        )[0]
+    )
+
+
+# --- Replay ------------------------------------------------------------------------------
+
+DECISION_COLUMNS = (
+    "tick, agent_id, call_kind, attempt, prompt_hash, raw_reply, action, target, utterance,"
+    " delta_raw, delta_clamped, delta_charged, failure_reason, memory_ids_json"
+)
+DECISIONS_SQL = (
+    f"SELECT {DECISION_COLUMNS} FROM decisions WHERE run_id = ?"
+    " ORDER BY tick, agent_id, call_kind, attempt"
+)
+
+
+def test_replay_reproduces_a_run_with_a_repair_exactly(db_path, settings):
+    """Replaying a run (one injected repair included) from its replay log gives the same
+    world and mind fingerprints and the same decision rows; expected: identical."""
+    first = query_first_decision(db_path, settings)
+    source = replace(BASE, decider="scripted", inject=(first,))
+    start_run(db_path, source, run_id="src", provider=ScriptedProvider(seed=7), settings=settings)
+    replay_cfg = replace(source, decider="replay", replay_of="src", inject=())
+    start_run(db_path, replay_cfg, run_id="rep", settings=settings)
+    a, b = run_row(db_path, "src"), run_row(db_path, "rep")
+    assert b["status"] == "complete"
+    assert a["final_fingerprint"] == b["final_fingerprint"]
+    assert a["final_mind_fingerprint"] == b["final_mind_fingerprint"]
+    sql = DECISIONS_SQL
+    assert query(db_path, sql, "src") == query(db_path, sql, "rep")
+
+
+def test_replay_refuses_a_changed_prompt(db_path, settings, monkeypatch):
+    """A replay whose prompt differs from the logged one stops with a typed failure;
+    expected: ReplayMismatchError and status failed with code replay_mismatch."""
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="src2",
+        provider=ScriptedProvider(seed=3),
+        settings=settings,
+    )
+    from sandbox.domain.decision import Message
+    from sandbox.runner import decide
+
+    original = decide.decision_messages
+
+    def changed(ctx):
+        return (*original(ctx), Message("user", "One more line the logged run never sent."))
+
+    monkeypatch.setattr(decide, "decision_messages", changed)
+    with pytest.raises(ReplayMismatchError):
+        start_run(
+            db_path,
+            replace(BASE, decider="replay", replay_of="src2"),
+            run_id="rep2",
+            settings=settings,
+        )
+    row = run_row(db_path, "rep2")
+    assert row["status"] == "failed" and row["failure_reason"].startswith("replay_mismatch")
+
+
+def test_replay_refuses_a_missing_entry(db_path, settings):
+    """A replay that needs a call the log lacks stops with a typed failure; expected:
+    ReplayMissingError."""
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted", n_ticks=8),
+        run_id="short",
+        provider=ScriptedProvider(seed=3),
+        settings=settings,
+    )
+    with pytest.raises(ReplayMissingError):
+        start_run(
+            db_path,
+            replace(BASE, decider="replay", replay_of="short"),
+            run_id="long",
+            settings=settings,
+        )
+
+
+# --- Resume and caps ---------------------------------------------------------------------
+
+
+def test_a_stopped_run_resumes_with_its_minds_to_the_same_fingerprints(db_path, settings):
+    """A run stopped at tick 13 and resumed ends with the world and mind fingerprints of an
+    uninterrupted run, with the same decisions and memories; expected: identical."""
+    cfg = replace(BASE, decider="scripted")
+    start_run(db_path, cfg, run_id="whole", provider=ScriptedProvider(seed=5), settings=settings)
+    start_run(
+        db_path,
+        cfg,
+        run_id="split",
+        provider=ScriptedProvider(seed=5),
+        settings=settings,
+        stop=lambda tick: tick == 13,
+    )
+    assert run_row(db_path, "split")["status"] == "stopped"
+    resume_run(db_path, "split", provider=ScriptedProvider(seed=5), settings=settings)
+    a, b = run_row(db_path, "whole"), run_row(db_path, "split")
+    assert b["status"] == "complete"
+    assert a["final_fingerprint"] == b["final_fingerprint"]
+    assert a["final_mind_fingerprint"] == b["final_mind_fingerprint"]
+    sql = DECISIONS_SQL
+    assert query(db_path, sql, "whole") == query(db_path, sql, "split")
+    mem = (
+        "SELECT memory_id, agent_id, tick, kind, content FROM memories WHERE run_id = ?"
+        " ORDER BY memory_id"
+    )
+    assert query(db_path, mem, "whole") == query(db_path, mem, "split")
+
+
+def test_the_call_cap_stops_a_run_resumably(db_path, settings):
+    """A run that would pass its call cap stops with a typed, resumable spend_cap failure,
+    and resumes to completion with a higher cap; expected: failed then complete."""
+    cfg = replace(BASE, decider="scripted", call_cap=10)
+    with pytest.raises(SpendCapError):
+        start_run(
+            db_path, cfg, run_id="capped", provider=ScriptedProvider(seed=2), settings=settings
+        )
+    row = run_row(db_path, "capped")
+    assert row["status"] == "failed" and row["failure_reason"].startswith("spend_cap")
+    resume_run(db_path, "capped", provider=ScriptedProvider(seed=2), settings=settings)
+    assert run_row(db_path, "capped")["status"] == "complete"
+
+
+def test_full_activation_calls_every_agent_every_tick(db_path, settings):
+    """In full activation (D18) every agent decides every tick; expected: one decide call
+    per agent per tick (first attempts)."""
+    cfg = replace(BASE, decider="rule", activation="full", n_ticks=8)
+    start_run(db_path, cfg, run_id="full", settings=settings)
+    (n,) = query(
+        db_path,
+        "SELECT COUNT(*) FROM decisions WHERE run_id = 'full' AND call_kind = 'decide'"
+        " AND attempt = 1",
+    )[0]
+    assert n == N_AGENTS * 8
+
+
+def test_memory_off_shows_no_memories_and_nobody_reflects(db_path, settings):
+    """With memory off (U2's arm) no prompt shows a memory and no reflection is made;
+    expected: no memory ids logged, zero reflect calls."""
+    cfg = replace(BASE, decider="scripted", memory=False)
+    start_run(db_path, cfg, run_id="nomem", provider=ScriptedProvider(seed=2), settings=settings)
+    assert (
+        query(
+            db_path,
+            "SELECT COUNT(*) FROM decisions WHERE run_id = 'nomem' AND memory_ids_json IS NOT NULL",
+        )[0][0]
+        == 0
+    )
+    assert (
+        query(
+            db_path,
+            "SELECT COUNT(*) FROM decisions WHERE run_id = 'nomem' AND call_kind = 'reflect'",
+        )[0][0]
+        == 0
+    )
+
+
+def test_reflections_reach_later_prompts(db_path, settings):
+    """A reflection memory is retrieved into a later decision's prompt (the live gate's
+    reflection check); expected: at least one reflection id in a later memory_ids_json."""
+    cfg = replace(BASE, decider="scripted", n_ticks=TICKS)
+    start_run(db_path, cfg, run_id="refl", provider=ScriptedProvider(seed=6), settings=settings)
+    reflections = {
+        mid
+        for (mid,) in query(
+            db_path, "SELECT memory_id FROM memories WHERE run_id = 'refl' AND kind = 'reflection'"
+        )
+    }
+    assert reflections
+    shown = set()
+    for (ids,) in query(
+        db_path,
+        "SELECT memory_ids_json FROM decisions WHERE run_id = 'refl'"
+        " AND memory_ids_json IS NOT NULL",
+    ):
+        shown |= set(json.loads(ids))
+    assert reflections & shown
+
+
+def test_every_call_is_logged_once(db_path, settings, tmp_path):
+    """The call log has one JSON line per stored attempt (NFR-06); expected: equal counts."""
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted", n_ticks=12),
+        run_id="logged",
+        provider=ScriptedProvider(seed=2),
+        settings=settings,
+    )
+    lines = (tmp_path / "calls" / "logged.jsonl").read_text(encoding="utf-8").splitlines()
+    (n,) = query(db_path, "SELECT COUNT(*) FROM decisions WHERE run_id = 'logged'")[0]
+    assert len(lines) == n > 0
+    assert all("api_key" not in line for line in lines)
+
+
+def test_prompts_never_depend_on_burden_or_the_clamp(db_path, settings, monkeypatch):
+    """Two scripted runs, the second with the D16 clamp sizes changed, send prompts with
+    identical hashes although burden differs: burden never enters a prompt, so a later
+    resize of D16 can be re-applied by replay (council rule); expected: equal hashes,
+    different burden."""
+    from sandbox.domain import burden
+
+    cfg = replace(BASE, decider="scripted")
+    start_run(db_path, cfg, run_id="clampA", provider=ScriptedProvider(seed=8), settings=settings)
+    monkeypatch.setattr(burden, "CALM_ONSET_MAX", 0.1)
+    monkeypatch.setattr(burden, "REACTIVE_ONSET_MIN", 0.85)
+    monkeypatch.setattr(burden, "ONSET_CAP", 0.7)
+    start_run(db_path, cfg, run_id="clampB", provider=ScriptedProvider(seed=8), settings=settings)
+    hashes = (
+        "SELECT tick, agent_id, call_kind, attempt, prompt_hash FROM decisions"
+        " WHERE run_id = ? ORDER BY tick, agent_id, call_kind, attempt"
+    )
+    assert query(db_path, hashes, "clampA") == query(db_path, hashes, "clampB")
+    burdens = "SELECT burden FROM agent_ticks WHERE run_id = ? ORDER BY tick, agent_id"
+    assert query(db_path, burdens, "clampA") != query(db_path, burdens, "clampB")
+
+
+def test_logical_decisions_count_first_attempts(db_path, settings):
+    """A decision is counted once, at its first attempt, even when an agent answers a
+    conversation the tick after it heard it; expected: decisions == attempt-1 decide rows."""
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="count",
+        provider=ScriptedProvider(seed=9),
+        settings=settings,
+    )
+    (first,) = query(
+        db_path,
+        "SELECT COUNT(*) FROM decisions WHERE run_id = 'count' AND call_kind = 'decide'"
+        " AND attempt = 1",
+    )[0]
+    with closing(db.connect_reader(db_path)) as conn:
+        assert decision_stats(conn, "count")["decisions"] == first

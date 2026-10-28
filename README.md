@@ -6,7 +6,7 @@ Simulated residents, each with a survey-grounded profile and a three-layer memor
 
 Final Year Project, Asia Pacific University. Full title: *Development of a Large Language Model (LLM) Driven Agent Sandbox for Assessing Urban Disruption Sentiment*.
 
-> **Status: Stage 1 (foundation) built.** Personas, the survey-grounded population, the map with its three zones, the disruption catalogue, the actions and the memory record types exist and are tested. Nothing runs a simulation yet; see [Roadmap](#roadmap).
+> **Status: Stages 1-2 built; Stage 3 (decisions) built and tested offline.** The world (traffic, burden, the index, checkpoint and resume) runs; agents decide through the model pipeline with scripted, rule-based or replayed answers. The first paid model calls wait for the pre-registrations to be committed; see [Roadmap](#roadmap).
 
 ## Contents
 
@@ -77,15 +77,35 @@ Settings come from `.env` (git-ignored); a process environment variable of the s
 | `SIM_MODEL` | Simulation model: any OpenRouter model id | none |
 | `JUDGE_MODEL` | Judge model | `google/gemini-3.1-flash-lite` |
 | `DATABASE_PATH` | The one SQLite database for all runs | `data/sandbox.db` |
+| `OPENROUTER_CONCURRENCY` | Model calls in flight at once | `8` |
+| `SPEND_CAP_USD` | A live run stops itself at this spend (U4) | `2.0` |
+| `CONNECT_TIMEOUT_S` / `READ_TIMEOUT_S` | Per-call timeouts | `10` / `30` |
+| `CALL_LOG_DIR` | One JSON line per model call, per run (NFR-06) | `data/calls` |
+
+## Running a simulation
+
+```powershell
+# Stage 2: the distance rule, no model
+.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3
+# Stage 3, offline: the rule-based baseline through the decision pipeline, or a scripted talker
+.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3 --decider rule
+.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3-dev --seed 101 --decider scripted
+# Stage 3, live (paid; needs OPENROUTER_API_KEY)
+.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3-dev --seed 101 --decider live --spend-cap 1
+# Replay any run with decisions from its replay log (no model calls)
+.\.venv\Scripts\python.exe -m sandbox.runner replay RUN_ID
+```
+
+The pinned scenarios are described in `docs/stage3-scenario.md`. A run with decisions exits 2 when more than 2% of its decisions were lost (D7); such a run is flagged invalid.
 
 ## Project layout
 
 ```
 src/sandbox/
   domain/       map, zones, personas, disruptions, actions, memory records
-  core/         world state and the step function
-  providers/    decision providers behind one interface
-  runner/       tick loop, persistence, checkpoint and resume
+  core/         world state, the tick (perceive, resolve), gating, prompts, minds, applying decisions
+  providers/    decision providers behind one interface: rule-based, scripted, OpenRouter, replay
+  runner/       tick loop, the D7 call loop, persistence, checkpoint and resume, scenarios, gate checks
   api/          FastAPI app
   settings.py   the one settings object
 tests/          backend tests; each run logs every case to reports/test-cases.json
@@ -123,8 +143,8 @@ To build the real table from the raw export:
 | Stage | Builds |
 |---|---|
 | 1 Foundation **(built)** | Map, zones, persona codec, population sampling, disruption catalogue |
-| 2 World | Movement with traffic, disruptions that change the world, sentiment index, database, the tick loop, checkpoint and resume |
-| 3 Decisions | Decision gating, three memory layers, prompt builder, model providers, replay log |
+| 2 World **(built)** | Movement with traffic, disruptions that change the world, burden index, database, the tick loop, checkpoint and resume |
+| 3 Decisions **(built offline; live gate pending)** | Decision gating, three memory layers, prompt builder, model providers, replay log |
 | 4 Product surface | Run control API and the interface |
 | 5 Evaluation readiness | Batch runner, analysis scripts, fault injection |
 | 6 Evaluation | Multi-seed evaluation on a tagged build |

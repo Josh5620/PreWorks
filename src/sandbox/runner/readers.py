@@ -3,6 +3,10 @@
 Every function takes a connection from `db.connect_reader` (or `open_reader`) and refuses
 any other: a reader never writes. They can be called while a run is being written; each
 query sees the database as of the last committed tick.
+
+Stage 3 adds a run's decision accounting (`decision_stats`, counted by
+`run.decision_stats`) and the calls made at a tick (`tick_decisions`), one entry per agent
+and call kind.
 """
 
 import json
@@ -17,12 +21,22 @@ from sandbox.core.index import ZONE_SCOPES
 from sandbox.runner import db
 from sandbox.runner.db import AgentTickRow, RunStatus
 from sandbox.runner.frames import Position, decode_frames
+from sandbox.runner.run import decision_stats as _decision_stats
 
 SCOPES = ("all", *ZONE_SCOPES)
 AGENT_TICK_COLUMNS = (
     "agent_id, place_id, burden, d_distance, d_traffic, lost, waits, blocked, detour,"
     " slow_steps, late, travelled"
 )
+DECISION_COLUMNS = (
+    "agent_id, call_kind, attempt, trigger_kind, origin_tick, action, target, utterance,"
+    " rationale, delta_raw, delta_clamped, delta_charged, burden_channel, failure_reason,"
+    " injected"
+)
+# A call whose last attempt failed with out_of_range still stands (D13: only its upset was
+# clamped). D7: attempt 3 is the next-tick re-queue, which is never re-queued again.
+APPLIED_FAILURES = frozenset({None, "out_of_range"})
+REQUEUE_ATTEMPT = 3
 
 
 class NotReadOnlyError(RuntimeError):
@@ -44,16 +58,77 @@ class RunSummary:
     code_version: str
     created_at: str
     config: dict[str, Any]
+    lost_rate: float | None = None
+    flags: dict[str, Any] | None = None
 
     @property
     def ticks_done(self) -> int:
         return 0 if self.last_tick is None else self.last_tick + 1
+
+    @property
+    def decider(self) -> str:
+        """Who decided: "none" for a run without decisions (Stage 2)."""
+        decision = self.config.get("decision")
+        return "none" if not decision else str(decision["decider"])
+
+    @property
+    def model(self) -> str | None:
+        decision = self.config.get("decision")
+        return None if not decision else decision.get("model")
+
+    @property
+    def invalid(self) -> bool:
+        """Marked invalid on completion: more than 2% of its decisions lost (D7)."""
+        return bool((self.flags or {}).get("invalid", False))
 
 
 @dataclass(frozen=True)
 class IndexPoint:
     tick: int
     value: float
+
+
+@dataclass(frozen=True)
+class DecisionStats:
+    """A run's D7 accounting (see `run.decision_stats`)."""
+
+    decisions: int
+    lost: int
+    lost_rate: float
+    reflections: int
+    reflections_lost: int
+    calls: int
+    cost: float
+
+
+@dataclass(frozen=True)
+class TickDecision:
+    """One agent's call of one kind at a tick, as its last attempt at that tick.
+
+    `attempts` counts every attempt so far, a re-queued call's attempts at the tick before
+    included; `earlier_failures` are their failure reasons in order. `outcome` is "applied",
+    "requeued" (failed; asked again next tick) or "lost". `injected` is set when any attempt
+    was a deliberately garbled test reply. A reflection's text is its `rationale`.
+    """
+
+    agent_id: int
+    call_kind: str
+    trigger_kind: str | None
+    origin_tick: int | None
+    action: str | None
+    target: str | None
+    utterance: str | None
+    rationale: str | None
+    delta_raw: float | None
+    delta_clamped: float | None
+    delta_charged: float | None
+    burden_channel: bool
+    attempt: int
+    attempts: int
+    outcome: str
+    failure_reason: str | None
+    earlier_failures: tuple[str, ...]
+    injected: bool
 
 
 @contextmanager
@@ -96,8 +171,8 @@ def run_summary(conn: sqlite3.Connection, run_id: str) -> RunSummary | None:
         _read_only(conn)
         .execute(
             "SELECT run_id, status, failure_reason, seed, map_seed, last_tick,"
-            " final_fingerprint, config_hash, code_version, created_at, config_json"
-            " FROM runs WHERE run_id = ?",
+            " final_fingerprint, config_hash, code_version, created_at, config_json,"
+            " lost_rate, flags_json FROM runs WHERE run_id = ?",
             (run_id,),
         )
         .fetchone()
@@ -119,6 +194,8 @@ def run_summary(conn: sqlite3.Connection, run_id: str) -> RunSummary | None:
         code_version=row[8],
         created_at=row[9],
         config=config,
+        lost_rate=row[11],
+        flags=None if row[12] is None else json.loads(row[12]),
     )
 
 
@@ -205,3 +282,81 @@ def iter_agent_ticks(conn: sqlite3.Connection, run_id: str) -> Iterator[tuple[in
     )
     for tick, *rest in rows:
         yield tick, _agent_tick(tuple(rest))
+
+
+def decision_stats(conn: sqlite3.Connection, run_id: str) -> DecisionStats:
+    """The run's decisions, lost decisions, reflections, calls and cost so far, counted
+    from its stored attempts (all zero for a run without decisions)."""
+    stats = _decision_stats(_read_only(conn), run_id)
+    return DecisionStats(
+        decisions=stats["decisions"],
+        lost=stats["lost"],
+        lost_rate=stats["lost_rate"],
+        reflections=stats["reflections"],
+        reflections_lost=stats["reflections_lost"],
+        calls=stats["calls"],
+        cost=stats["cost"],
+    )
+
+
+def _outcome(call_kind: str, attempt: int, trigger_kind: str | None, failure: str | None) -> str:
+    if failure in APPLIED_FAILURES:
+        return "applied"
+    if call_kind == "decide" and trigger_kind is not None and attempt < REQUEUE_ATTEMPT:
+        return "requeued"
+    return "lost"
+
+
+def tick_decisions(conn: sqlite3.Connection, run_id: str, tick: int) -> list[TickDecision]:
+    """The calls made at `tick`, one per agent and call kind (decide before reflect), in
+    agent-id order; empty for a tick without calls, an unwritten tick or a run without
+    decisions."""
+    rows = _read_only(conn).execute(
+        f"SELECT {DECISION_COLUMNS} FROM decisions WHERE run_id = ? AND tick = ?"
+        " ORDER BY agent_id, call_kind, attempt",
+        (run_id, tick),
+    )
+    groups: dict[tuple[int, str], list[tuple]] = {}
+    for row in rows:
+        groups.setdefault((row[0], row[1]), []).append(row)
+    # A re-queued call (attempt 3) made its earlier attempts at the tick before.
+    before: dict[int, list[tuple[str | None, int]]] = {}
+    for agent_id, failure, injected in conn.execute(
+        "SELECT e.agent_id, e.failure_reason, e.injected FROM decisions AS d"
+        " JOIN decisions AS e ON e.run_id = d.run_id AND e.agent_id = d.agent_id"
+        " AND e.call_kind = d.call_kind AND e.origin_tick = d.origin_tick"
+        " AND e.tick = d.tick - 1 AND e.attempt < d.attempt"
+        " WHERE d.run_id = ? AND d.tick = ? AND d.call_kind = 'decide' AND d.attempt = ?"
+        " ORDER BY e.agent_id, e.attempt",
+        (run_id, tick, REQUEUE_ATTEMPT),
+    ):
+        before.setdefault(agent_id, []).append((failure, injected))
+    out = []
+    for (agent_id, call_kind), tried in groups.items():
+        last = tried[-1]
+        attempt, trigger_kind, failure = last[2], last[3], last[13]
+        earlier = before.get(agent_id, []) if call_kind == "decide" else []
+        earlier = earlier + [(r[13], r[14]) for r in tried[:-1]]
+        out.append(
+            TickDecision(
+                agent_id=agent_id,
+                call_kind=call_kind,
+                trigger_kind=trigger_kind,
+                origin_tick=last[4],
+                action=last[5],
+                target=last[6],
+                utterance=last[7],
+                rationale=last[8],
+                delta_raw=last[9],
+                delta_clamped=last[10],
+                delta_charged=last[11],
+                burden_channel=bool(last[12]),
+                attempt=attempt,
+                attempts=len(earlier) + 1,
+                outcome=_outcome(call_kind, attempt, trigger_kind, failure),
+                failure_reason=failure,
+                earlier_failures=tuple(f for f, _ in earlier if f is not None),
+                injected=bool(last[14]) or any(bool(i) for _, i in earlier),
+            )
+        )
+    return out

@@ -652,3 +652,118 @@ label.slider input {
   text-align: right;
   padding-left: 0.5rem;
 }
+
+/* Decisions (Stage 3) */
+
+label.decider {
+  margin-top: 0.6rem;
+}
+
+details.advanced {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+details.advanced summary {
+  cursor: pointer;
+  color: var(--text-2);
+}
+
+details.advanced > label:first-of-type {
+  margin-top: 0.5rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.badge-bad {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.badge-warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.viewer-head {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.viewer-head h2.run-id {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.viewer-side {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.decisions-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.decision-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 26rem;
+  overflow-y: auto;
+}
+
+.decision-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.decision {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: none;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.875rem;
+}
+
+.decision:hover {
+  border-color: var(--border);
+}
+
+.decision.selected {
+  border-color: var(--accent);
+}
+
+.decision-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+}
+
+.utterance {
+  font-style: italic;
+}
+
+.reflection {
+  color: var(--text-2);
+}

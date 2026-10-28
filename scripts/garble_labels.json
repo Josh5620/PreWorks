@@ -1,0 +1,24 @@
+{
+  "about": "Hand labels for scripts/calibrate_garble.py: the decisions in the v8 DeepSeek T9 logs whose rationale or utterance is gibberish inside valid JSON. Labelled 2026-10-28 by reading all 360 decisions; matches the harness audit's count of 9 (4, 1 and 4 by seed; vault note 04-Testing/harness-audit-2026-10).",
+  "source": "FYPTesting/runs/v8_deepseek-v4.1-flash_2026-10-07/test_09_seed_{0,1,2}.jsonl",
+  "id_format": "s<seed>:t<tick>:<agent_id>",
+  "decisions": 360,
+  "garbled": {
+    "s0:t5:a06": "rationale turns to word salad mid-sentence ('...berth square could hardly ans bag pri got dialed...')",
+    "s0:t9:a03": "rationale is word salad ('catch-main gain mobilizationsis locals flake...'); the utterance degrades at the end",
+    "s0:t11:a07": "rationale ends in word salad with Korean, Cyrillic and Thai characters",
+    "s0:t12:a06": "utterance runs to word salad for over 200 words",
+    "s1:t5:a03": "rationale is word salad ('aggregate residency reporting datum also teams persons...')",
+    "s2:t3:a06": "rationale and utterance both run to word salad for over 100 words",
+    "s2:t6:a06": "utterance runs to word salad for over 200 words",
+    "s2:t7:a02": "rationale is fragments and stray punctuation ('(un-s?? hypoth-he started camping)')",
+    "s2:t11:a02": "utterance turns to non-words ('Turnchcoer does appropricrets docs ... stomendather')"
+  },
+  "borderline": {
+    "s0:t10:a06": "rationale is grammatical but makes no sense ('covering the arranged mountains'); counted as clean",
+    "s1:t2:a10": "rationale is florid but readable; counted as clean",
+    "s1:t3:a03": "rationale ends in a stray fragment ('through Trust His Relations§ Probe'); counted as clean",
+    "s1:t7:a06": "rationale and utterance are odd but readable ('silence glyph hammer reserved'); counted as clean",
+    "s2:t6:a03": "rationale ends in a stray quote and fragment; counted as clean"
+  }
+}

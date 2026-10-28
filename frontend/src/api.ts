@@ -1,17 +1,20 @@
 // Typed client for the sandbox API. Vite proxies /api to the backend on port 8000.
 import type {
   AgentState,
+  DecisionEntry,
   DisruptionRequest,
   FramePositions,
   IndexSeries,
   MapPlace,
   MapView,
+  ModelList,
   RunAccepted,
   RunInfo,
   RunRequest as GeneratedRunRequest,
+  RunStats,
 } from './generated/types';
 
-export type { AgentState, DisruptionRequest, IndexSeries };
+export type { AgentState, DecisionEntry, DisruptionRequest, IndexSeries, ModelList, RunStats };
 
 export interface Health {
   status: string;
@@ -23,6 +26,9 @@ export interface Health {
 
 export type DisruptionKind = DisruptionRequest['kind'];
 export type RunStatus = RunInfo['status'];
+export type Decider = RunInfo['decider'];
+export type RequestDecider = NonNullable<GeneratedRunRequest['decider']>;
+export type Activation = NonNullable<GeneratedRunRequest['activation']>;
 export type CityMap = MapView;
 export type Place = MapPlace;
 export type Frame = FramePositions;
@@ -157,6 +163,33 @@ export async function fetchFrame(runId: string, tick: number): Promise<Frame | n
 
 export function fetchAgents(runId: string, tick: number): Promise<AgentState[]> {
   return request<AgentState[]>(`/api/runs/${encodeURIComponent(runId)}/agents/${tick}`);
+}
+
+/** The calls made at a tick, one per agent and call kind (empty for a run without decisions). */
+export function fetchDecisions(runId: string, tick: number): Promise<DecisionEntry[]> {
+  return request<DecisionEntry[]>(`/api/runs/${encodeURIComponent(runId)}/decisions/${tick}`);
+}
+
+export function fetchStats(runId: string): Promise<RunStats> {
+  return request<RunStats>(`/api/runs/${encodeURIComponent(runId)}/stats`);
+}
+
+export function fetchModels(): Promise<ModelList> {
+  return request<ModelList>('/api/models');
+}
+
+/** How each decider is named in the UI. */
+export const DECIDER_LABELS: Record<Decider, string> = {
+  none: 'Distance rule (no AI)',
+  rule: 'Rule-based pipeline',
+  scripted: 'Scripted (offline test)',
+  live: 'AI model',
+  replay: 'Replay',
+};
+
+/** A short label for a run's decider: the model for a live run. */
+export function deciderLabel(run: { decider: Decider; model: string | null }): string {
+  return run.decider === 'live' && run.model ? run.model : DECIDER_LABELS[run.decider];
 }
 
 // ---- Time helpers -------------------------------------------------------------------

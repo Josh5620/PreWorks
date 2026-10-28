@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": 429,
+    "message": "Rate limit exceeded: deepseek/deepseek-v4.1-flash",
+    "metadata": {
+      "provider_name": "DeepInfra"
+    }
+  }
+}

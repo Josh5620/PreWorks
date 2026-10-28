@@ -1,0 +1,13 @@
+{
+  "id": "gen-1761609604-b4c5d6",
+  "provider": "DeepInfra",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "object": "chat.completion",
+  "choices": [],
+  "usage": {
+    "prompt_tokens": 812,
+    "completion_tokens": 0,
+    "total_tokens": 812,
+    "cost": 0.0002
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { listRuns, type RunListItem } from '../api';
+import { deciderLabel, listRuns, type RunListItem } from '../api';
 
 interface Props {
   selected: string | null;
@@ -56,6 +56,14 @@ export default function RunList({ selected, refreshKey, onOpen, onNew }: Props) 
             >
               <span className="run-id">{run.run_id}</span>
               <span className={`status status-${run.status}`}>{run.status}</span>
+              <span className="muted small-text">
+                {run.invalid && (
+                  <span className="badge badge-bad" title="More than 2% of its decisions were lost (D7)">
+                    invalid
+                  </span>
+                )}{' '}
+                {deciderLabel(run)}
+              </span>
               <span className="muted small-text">
                 {run.created_at ? new Date(run.created_at).toLocaleString() : ''} {describe(run)}
               </span>

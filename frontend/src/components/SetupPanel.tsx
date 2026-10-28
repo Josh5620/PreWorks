@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ApiError,
+  DECIDER_LABELS,
   TILE_BUILDING,
   TILE_ROAD,
   ZONE_NAMES,
   createRun,
   fetchMap,
+  fetchModels,
+  type Activation,
   type CityMap,
   type DisruptionKind,
   type DisruptionRequest,
+  type ModelList,
+  type RequestDecider,
   type RunRequest,
 } from '../api';
 import MapCanvas, { type MapMark } from './MapCanvas';
@@ -31,6 +36,11 @@ export interface SetupDraft {
   ticks: string;
   distanceRule: boolean;
   disruptions: DraftDisruption[];
+  decider: RequestDecider;
+  /** The OpenRouter model id for an AI model run; blank for the backend's default. */
+  model: string;
+  activation: Activation;
+  memory: boolean;
 }
 
 export const DEFAULT_DRAFT: SetupDraft = {
@@ -40,7 +50,13 @@ export const DEFAULT_DRAFT: SetupDraft = {
   ticks: '120',
   distanceRule: true,
   disruptions: [],
+  decider: 'none',
+  model: '',
+  activation: 'gated',
+  memory: true,
 };
+
+const DECIDERS: RequestDecider[] = ['none', 'rule', 'scripted', 'live'];
 
 const KIND_LABELS: Record<DisruptionKind, string> = {
   roadblock: 'Roadblock',
@@ -71,6 +87,8 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
   const [mapError, setMapError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [models, setModels] = useState<ModelList | null>(null);
+  const [modelsError, setModelsError] = useState<string | null>(null);
 
   const mapSeed = Number(draft.mapSeed);
   const mapSeedValid = draft.mapSeed.trim() !== '' && Number.isInteger(mapSeed);
@@ -86,6 +104,25 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
       cancelled = true;
     };
   }, [mapSeed, mapSeedValid]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchModels()
+      .then((m) => !cancelled && setModels(m))
+      .catch((e: Error) => !cancelled && setModelsError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Prefill the model box with the backend's default once it is known.
+  useEffect(() => {
+    if (models && draft.model === '') update({ model: models.default_model });
+    // Only when the model list arrives; later edits (even clearing the box) are the user's.
+  }, [models]);
+
+  const live = draft.decider === 'live';
+  const liveBlocked = live && models?.live_key_set !== true;
 
   const placeByBuilding = useMemo(() => {
     const out = new Map<number, number>();
@@ -153,7 +190,14 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
         map_seed: toInt(draft.mapSeed, 'Map seed'),
         agents: toInt(draft.agents, 'Agents'),
         ticks: toInt(draft.ticks, 'Ticks'),
-        distance_rule: draft.distanceRule,
+        // The distance rule is the no-AI path; with a decider the decisions charge burden.
+        distance_rule: draft.decider === 'none' ? draft.distanceRule : true,
+        decider: draft.decider,
+        model: live ? draft.model.trim() || null : null,
+        // Activation and memory apply only to runs with a decider.
+        activation: draft.decider === 'none' ? 'gated' : draft.activation,
+        memory: draft.decider === 'none' ? true : draft.memory,
+        spend_cap: null,
         disruptions: draft.disruptions.map((d, i): DisruptionRequest => {
           const label = `Disruption ${i + 1}`;
           const base = {
@@ -214,14 +258,74 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
             <input inputMode="numeric" value={draft.ticks} onChange={(e) => update({ ticks: e.target.value })} />
           </label>
         </div>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={draft.distanceRule}
-            onChange={(e) => update({ distanceRule: e.target.checked })}
-          />
-          Distance rule
+        <label className="decider">
+          Who decides
+          <select value={draft.decider} onChange={(e) => update({ decider: e.target.value as RequestDecider })}>
+            {DECIDERS.map((d) => (
+              <option key={d} value={d}>
+                {DECIDER_LABELS[d]}
+              </option>
+            ))}
+          </select>
         </label>
+        {live && (
+          <>
+            <label className="decider">
+              Model
+              <input
+                list="model-options"
+                value={draft.model}
+                placeholder={models?.default_model ?? 'provider/model'}
+                spellCheck={false}
+                disabled={liveBlocked}
+                onChange={(e) => update({ model: e.target.value })}
+              />
+              <datalist id="model-options">
+                {models?.models.map((m) => <option key={m} value={m} />)}
+              </datalist>
+            </label>
+            {modelsError && <p className="bad small-text">Could not check the AI settings: {modelsError}</p>}
+            {models && !models.live_key_set && (
+              <p className="bad small-text">
+                No OpenRouter key is set, so AI model runs are off. Add OPENROUTER_API_KEY to .env and restart the
+                backend.
+              </p>
+            )}
+            {models?.live_key_set && (
+              <p className="hint">
+                Any OpenRouter model id works. Each run stops at the ${models.spend_cap_usd.toFixed(2)} spend cap.
+              </p>
+            )}
+          </>
+        )}
+        {draft.decider === 'none' ? (
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={draft.distanceRule}
+              onChange={(e) => update({ distanceRule: e.target.checked })}
+            />
+            Distance rule
+          </label>
+        ) : (
+          <details className="advanced">
+            <summary>Advanced</summary>
+            <label>
+              Activation
+              <select
+                value={draft.activation}
+                onChange={(e) => update({ activation: e.target.value as Activation })}
+              >
+                <option value="gated">Gated: only agents with a reason decide</option>
+                <option value="full">Full: every agent, every tick</option>
+              </select>
+            </label>
+            <label className="toggle">
+              <input type="checkbox" checked={draft.memory} onChange={(e) => update({ memory: e.target.checked })} />
+              Memory (recent events, memories and reflections in prompts)
+            </label>
+          </details>
+        )}
         <p className="hint">Ticks run four to a day: morning, midday, evening and night.</p>
       </section>
 
@@ -289,7 +393,7 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
             {error}
           </p>
         )}
-        <button type="submit" className="primary" disabled={submitting || !map}>
+        <button type="submit" className="primary" disabled={submitting || !map || liveBlocked}>
           {submitting ? 'Starting…' : 'Run'}
         </button>
       </section>

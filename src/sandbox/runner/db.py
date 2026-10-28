@@ -22,7 +22,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Literal
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BUSY_TIMEOUT_MS = 5000
 
@@ -96,6 +96,7 @@ class AgentTickRow:
     slow_steps: int = 0
     late: bool = False
     travelled: bool = False
+    d_decision: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +120,92 @@ class IndexRow:
 class Checkpoint:
     state_json: str
     fingerprint: str
+    mind_json: str | None = None
+    mind_fingerprint: str | None = None
+
+
+# Stage 3 rows. The tick is the tick the row is written in (a re-queued call is keyed by
+# the tick it is made at; origin_tick says which tick triggered it).
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionRow:
+    agent_id: int
+    call_kind: Literal["decide", "reflect"]
+    attempt: int
+    prompt_hash: str
+    prompt_version: str = ""
+    trigger_kind: str | None = None
+    origin_tick: int | None = None
+    disruption_id: int | None = None
+    burden_channel: bool = False
+    raw_reply: str | None = None
+    parsed_json: str | None = None
+    action: str | None = None
+    target: str | None = None
+    utterance: str | None = None
+    rationale: str | None = None
+    delta_raw: float | None = None
+    delta_clamped: float | None = None
+    delta_charged: float | None = None
+    rule_level: float | None = None
+    raw_increase: float | None = None
+    failure_reason: str | None = None
+    warnings_json: str | None = None
+    memory_ids_json: str | None = None
+    targets_json: str | None = None
+    action_top5_json: str | None = None
+    model: str | None = None
+    provider_served: str | None = None
+    output_mode: str | None = None
+    seed: int | None = None
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    latency_ms: int | None = None
+    cost: float | None = None
+    injected: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ReplayRow:
+    agent_id: int
+    call_kind: Literal["decide", "reflect"]
+    attempt: int
+    prompt_hash: str
+    reply: str | None
+    error_kind: str | None = None
+    prompt_blob: bytes | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TriggerRow:
+    agent_id: int
+    seq: int
+    kind: str
+    origin_tick: int
+    attempt: int = 1
+    disruption_id: int | None = None
+    source_agent: int | None = None
+    outcome: Literal["served", "dropped"] = "served"
+    reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryRow:
+    memory_id: int
+    agent_id: int
+    kind: str
+    content: str
+    importance: float | None = None
+    source_agent: int | None = None
+    disruption_id: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TrustRow:
+    truster: int
+    trustee: int
+    value: float
 
 
 def resolve_db_path(settings_path: Path | str) -> Path:
@@ -263,6 +350,26 @@ def set_run_status(
             raise KeyError(run_id)
 
 
+def set_run_stats(
+    conn: sqlite3.Connection,
+    run_id: str,
+    *,
+    lost_rate: float | None,
+    flags_json: str | None,
+    final_mind_fingerprint: str | None = None,
+) -> None:
+    """Record a run's Stage 3 statistics: the lost-decision rate, its flags and the mind's
+    final fingerprint."""
+    with transaction(conn):
+        cur = conn.execute(
+            "UPDATE runs SET lost_rate = ?, flags_json = ?,"
+            " final_mind_fingerprint = COALESCE(?, final_mind_fingerprint) WHERE run_id = ?",
+            (lost_rate, flags_json, final_mind_fingerprint, run_id),
+        )
+        if cur.rowcount != 1:
+            raise KeyError(run_id)
+
+
 def write_tick(
     conn: sqlite3.Connection,
     run_id: str,
@@ -272,11 +379,18 @@ def write_tick(
     index_rows: Iterable[IndexRow],
     frame_blob: bytes | None,
     checkpoint: Checkpoint,
+    *,
+    decision_rows: Iterable[DecisionRow] = (),
+    replay_rows: Iterable[ReplayRow] = (),
+    trigger_rows: Iterable[TriggerRow] = (),
+    memory_rows: Iterable[MemoryRow] = (),
+    trust_rows: Iterable[TrustRow] = (),
 ) -> None:
     """Write one tick's rows, frame and checkpoint and advance `runs.last_tick`, all in one
     transaction: either the whole tick is stored or none of it is. `frame_blob` is None on
-    night ticks. Raises `TickOrderError` if the run is missing or `tick` is not after its
-    last written tick."""
+    night ticks. The Stage 3 rows (decisions, replies, triggers, memories, trust) are
+    written in the same transaction. Raises `TickOrderError` if the run is missing or
+    `tick` is not after its last written tick."""
     with transaction(conn):
         cur = conn.execute(
             "UPDATE runs SET last_tick = ?"
@@ -294,4 +408,9 @@ def write_tick(
                 "INSERT INTO frames (run_id, tick, blob) VALUES (?, ?, ?)",
                 (run_id, tick, frame_blob),
             )
+        _insert(conn, "triggers", trigger_rows, scope)
+        _insert(conn, "decisions", decision_rows, scope)
+        _insert(conn, "replay_log", replay_rows, scope)
+        _insert(conn, "memories", memory_rows, scope)
+        _insert(conn, "trust", trust_rows, scope)
         _insert(conn, "checkpoints", [checkpoint], scope)

@@ -4,12 +4,33 @@ Each tick, in order: the world from the active disruptions; recovery; the distan
 on day ticks, movement along the routine; the traffic cost of lost steps (none for an
 agent that stayed, stranded or with no open destination); burden added and clamped; the
 index. Night ticks have no movement.
+
+Stage 3 splits the tick in two so decisions can sit between them: `perceive` (the world,
+recovery and each agent's stimulus) and `resolve` (decisions' effects, movement, burden,
+the index). The runner calls the model between the two; core stays pure. `step` is
+`resolve(perceive(...))` with no decisions, so a run without a model is exactly Stage 2.
+
+In decision mode "pipeline" (Stage 3) perceive finds every stimulus but charges nothing:
+the burden for an onset or change comes from the decision about it (`Decided`), held to
+the same bounds by `burden.clamp_level`. The distance rule's own value is kept beside it
+(`Lead.rule_level`) as the counterfactual for the model-vs-baseline comparison.
 """
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 
-from sandbox.core.effects import Charge, StimulusRecord, distance_charge, world_at
+from sandbox.core.effects import (
+    Charge,
+    StimulusKind,
+    StimulusRecord,
+    World,
+    distance_charge,
+    ended_stimulus,
+    leading_stimulus,
+    stimulus_record,
+    transition,
+    world_at,
+)
 from sandbox.core.index import IndexValue, tick_index
 from sandbox.core.state import AgentState, WorldConfig, WorldState
 from sandbox.core.traffic import (
@@ -27,10 +48,10 @@ from sandbox.domain.routine import Phase, destination_for, phase_of
 
 @dataclass(frozen=True)
 class AgentTick:
-    """One row of the `agent_ticks` table. d_distance and d_traffic are the increases the
-    rules produced this tick, before the burden is clamped to 1. `travelled` is True when
-    the agent made a trip this tick (its routine destination differed from its place),
-    including a trip that could not leave."""
+    """One row of the `agent_ticks` table. d_distance, d_traffic and d_decision are the
+    increases the rules and decisions produced this tick, before the burden is clamped to 1.
+    `travelled` is True when the agent made a trip this tick (its routine destination
+    differed from its place), including a trip that could not leave."""
 
     agent_id: int
     place_id: int
@@ -44,6 +65,7 @@ class AgentTick:
     slow_steps: int = 0
     late: bool = False
     travelled: bool = False
+    d_decision: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -61,6 +83,47 @@ class TickOutput:
     headings: tuple[tuple[int, ...], ...] | None = None
 
 
+@dataclass(frozen=True)
+class Lead:
+    """An agent's stimulus at a tick in pipeline mode: the transition `kind`, the leading
+    stimulus (the old leader for an ended one), and the distance rule's clamped and raw
+    values for it (both 0 for ended)."""
+
+    kind: StimulusKind
+    stimulus: burden.Stimulus
+    rule_level: float
+    raw_increase: float
+
+
+@dataclass(frozen=True)
+class Perceived:
+    """The first half of a tick, per agent in id order. `charges` holds the distance rule's
+    charges (decision mode "none") or the stimulus bookkeeping with nothing charged
+    (pipeline). `leads` is each agent's stimulus transition this tick (pipeline only, else
+    None) and `current` its leading stimulus now (pipeline only)."""
+
+    tick: int
+    world: World
+    recovered: tuple[float, ...]
+    charges: tuple[Charge, ...]
+    leads: tuple[Lead | None, ...]
+    current: tuple[burden.Stimulus | None, ...]
+
+
+@dataclass(frozen=True)
+class Decided:
+    """What this tick's decisions change, by agent id: burden added through the burden
+    channel (`delta`) with the charged record after it (`charged`), and the place this
+    tick's trip heads for when a decision overrides the routine (`targets`)."""
+
+    delta: Mapping[int, float] = field(default_factory=dict)
+    charged: Mapping[int, float] = field(default_factory=dict)
+    targets: Mapping[int, int] = field(default_factory=dict)
+
+
+NO_DECISIONS = Decided()
+
+
 def _check(cfg: WorldConfig, state: WorldState) -> None:
     if not 0 <= state.tick < cfg.n_ticks:
         raise ValueError(f"tick {state.tick} is outside the run's 0..{cfg.n_ticks - 1}")
@@ -71,14 +134,19 @@ def _check(cfg: WorldConfig, state: WorldState) -> None:
 Grid = tuple[tuple[int, ...], ...]
 
 
+def routine_target(cfg: WorldConfig, index: int, agent_id: int, tick: int) -> int | None:
+    """Where the agent at this position's routine sends it at `tick` (None at night)."""
+    return destination_for(cfg.destinations[index], agent_id, cfg.seed, tick)
+
+
 def _move(
-    cfg: WorldConfig, state: WorldState, roads: Roads
+    cfg: WorldConfig, state: WorldState, roads: Roads, targets: Mapping[int, int]
 ) -> tuple[dict[int, TripResult], Grid, Grid]:
     """Trip results by agent id, and positions and headings per step for every agent."""
     tick = state.tick
     trips = []
-    for a, d in zip(state.agents, cfg.destinations, strict=True):
-        target = destination_for(d, a.agent_id, cfg.seed, tick)
+    for i, a in enumerate(state.agents):
+        target = targets.get(a.agent_id, routine_target(cfg, i, a.agent_id, tick))
         if target is not None and target != a.place_id:
             trips.append(Trip(a.agent_id, a.place_id, target))
     movement: Movement = run_movement(cfg.city, trips, cfg.seed, tick, roads, cfg.router)
@@ -107,46 +175,111 @@ def _stats(trip: TripResult | None) -> tuple:
     return trip.lost, trip.waits, trip.blocks, trip.detour, trip.slow_steps, trip.late, True
 
 
-def step(cfg: WorldConfig, state: WorldState) -> tuple[WorldState, TickOutput]:
-    """Advance the world by one tick."""
+def _pipeline_lead(
+    cfg: WorldConfig, index: int, a: AgentState, tick: int
+) -> tuple[Charge, Lead | None, burden.Stimulus | None]:
+    """Pipeline mode: find the agent's stimulus without charging for it. The leader and its
+    record follow the distance rule exactly; the charged record changes only when a
+    decision charges (resolve) or when nothing reaches the agent any more (reset to 0)."""
+    persona, anchors = cfg.personas[index], cfg.anchors(index)
+    lead = leading_stimulus(cfg.city, anchors, cfg.disruptions, tick)
+    kind = transition(a.leader, lead)
+    if kind is None:
+        return Charge(0.0, a.charged if lead is not None else 0.0, a.leader), None, lead
+    if kind == "ended":
+        assert a.leader is not None
+        old = ended_stimulus(cfg.city, a.agent_id, anchors, cfg.disruptions, a.leader)
+        record = stimulus_record(a.agent_id, "ended", old, None, 0.0)
+        return Charge(0.0, 0.0, None, record), Lead("ended", old, 0.0, 0.0), None
+    assert lead is not None
+    rule = burden.onset_increase(persona, lead.severity, lead.distance)
+    raw = burden.raw_increase(persona, lead.severity, lead.distance)
+    record = stimulus_record(a.agent_id, kind, lead, persona, 0.0)
+    return Charge(0.0, a.charged, lead.disruption_id, record), Lead(kind, lead, rule, raw), lead
+
+
+def perceive(cfg: WorldConfig, state: WorldState) -> Perceived:
+    """The first half of a tick: the world from the active disruptions, recovery, and each
+    agent's stimulus (charged by the distance rule in decision mode "none")."""
     _check(cfg, state)
     tick = state.tick
     world = world_at(cfg.city, cfg.disruptions, tick)
+    pipeline = cfg.decision_mode == "pipeline"
 
-    recovered, charges, stimuli = [], [], []
+    recovered, charges, leads, current = [], [], [], []
     for i, a in enumerate(state.agents):
         persona = cfg.personas[i]
         recovered.append(burden.recover(a.burden, persona.tru))
-        anchors = cfg.anchors(i)
-        if cfg.distance_rule:
+        if pipeline:
+            charge, lead, now = _pipeline_lead(cfg, i, a, tick)
+        elif cfg.distance_rule:
             charge = distance_charge(
-                cfg.city, a.agent_id, persona, anchors, cfg.disruptions, tick, a.leader, a.charged
+                cfg.city,
+                a.agent_id,
+                persona,
+                cfg.anchors(i),
+                cfg.disruptions,
+                tick,
+                a.leader,
+                a.charged,
             )
+            lead = now = None
         else:
-            charge = Charge(0.0, 0.0, None)
+            charge, lead, now = Charge(0.0, 0.0, None), None, None
         charges.append(charge)
-        if charge.record is not None:
-            stimuli.append(charge.record)
+        leads.append(lead)
+        current.append(now)
+    return Perceived(tick, world, tuple(recovered), tuple(charges), tuple(leads), tuple(current))
+
+
+def resolve(
+    cfg: WorldConfig,
+    state: WorldState,
+    perceived: Perceived,
+    decided: Decided = NO_DECISIONS,
+) -> tuple[WorldState, TickOutput]:
+    """The second half of a tick: movement (with decisions' trip targets), traffic cost,
+    burden (rule, traffic and decision increases), the index."""
+    _check(cfg, state)
+    tick = state.tick
+    if perceived.tick != tick:
+        raise ValueError(f"perceived tick {perceived.tick} is not the state's tick {tick}")
 
     results: dict[int, TripResult] = {}
     positions = headings = None
     if phase_of(tick) != Phase.NIGHT:
-        results, positions, headings = _move(cfg, state, world.roads)
+        results, positions, headings = _move(cfg, state, perceived.world.roads, decided.targets)
 
-    agents, rows = [], []
+    agents, rows, stimuli = [], [], []
     for i, a in enumerate(state.agents):
-        persona, charge = cfg.personas[i], charges[i]
+        persona, charge = cfg.personas[i], perceived.charges[i]
         trip = results.get(a.agent_id)
         d_traffic = 0.0
         if trip is not None and not (trip.stranded or trip.no_destination):
             d_traffic = burden.traffic_cost(trip.lost, persona.pat)
-        b = burden.add(recovered[i], charge.delta + d_traffic)
+        d_decision = decided.delta.get(a.agent_id, 0.0)
+        charged = decided.charged.get(a.agent_id, charge.charged)
+        b = burden.add(perceived.recovered[i], charge.delta + d_traffic + d_decision)
         place = trip.place if trip is not None else a.place_id
-        agents.append(AgentState(a.agent_id, place, b, charge.charged, charge.leader))
-        rows.append(AgentTick(a.agent_id, place, b, charge.delta, d_traffic, *_stats(trip)))
+        agents.append(AgentState(a.agent_id, place, b, charged, charge.leader))
+        rows.append(
+            AgentTick(
+                a.agent_id, place, b, charge.delta, d_traffic, *_stats(trip), d_decision=d_decision
+            )
+        )
+        record = charge.record
+        if record is not None:
+            if a.agent_id in decided.delta and record.kind != "ended":
+                record = replace(record, delta_applied=d_decision)
+            stimuli.append(record)
 
     index = tick_index(
         [(s.agent_id, a.burden, s.zone) for s, a in zip(cfg.specs, agents, strict=True)]
     )
     new_state = WorldState(tick + 1, tuple(agents))
     return new_state, TickOutput(tick, tuple(rows), tuple(stimuli), index, positions, headings)
+
+
+def step(cfg: WorldConfig, state: WorldState) -> tuple[WorldState, TickOutput]:
+    """Advance the world by one tick with no decisions."""
+    return resolve(cfg, state, perceive(cfg, state))

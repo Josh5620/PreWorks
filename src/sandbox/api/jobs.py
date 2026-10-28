@@ -1,15 +1,22 @@
 """Runs started from the API: checked in the request, then run on a background thread.
 
 `check_request` does the runner's own setup checks (disruption placement, population gate)
-before anything is stored, so a bad request is refused with nothing created. `RunQueue`
-runs accepted runs one at a time (a lock serialises them; the database has one writer)
-and remembers each run until the runner has stored its row, so a queued run can be shown
-before it reaches the database. Shutting the queue down asks the running run to stop after
-its current tick (status `stopped`, resumable from the CLI).
+before anything is stored, so a bad request is refused with nothing created. A live run is
+also refused without an OpenRouter key (the message never holds a key) or with a malformed
+model id; its model defaults to SIM_MODEL, else the D1 default, and its spend cap to the
+configured one (U4). API runs use the synthetic respondents (the runner's default).
+
+`RunQueue` runs accepted runs one at a time (a lock serialises them; the database has one
+writer) and remembers each run until the runner has stored its row, so a queued run can be
+shown before it reaches the database. It passes the API's settings to the runner (the key,
+client settings and call log directory of a run with decisions). Shutting the queue down
+asks the running run to stop after its current tick (status `stopped`, resumable from the
+CLI).
 """
 
 import hashlib
 import logging
+import re
 import threading
 from dataclasses import dataclass
 from functools import lru_cache
@@ -22,16 +29,25 @@ from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementErro
 from sandbox.domain.population import sample_population
 from sandbox.runner import readers
 from sandbox.runner.db import RunStatus
-from sandbox.runner.run import RunConfig, config_dict, start_run, validate_placements
+from sandbox.runner.run import (
+    DEFAULT_MODEL,
+    RunConfig,
+    config_dict,
+    start_run,
+    validate_placements,
+)
+from sandbox.settings import Settings
 from sandbox.tables import load_respondents
 
 logger = logging.getLogger(__name__)
 SHUTDOWN_WAIT_S = 10.0
+# An OpenRouter model id: "provider/name", optionally with a ":variant" suffix.
+MODEL_ID = re.compile(r"[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(:[a-z0-9._-]+)?", re.I)
 
 
 class RequestError(ValueError):
     """A run request the runner would refuse. The message starts with the runner's failure
-    code: `"placement: ..."` or `"setup: ..."`."""
+    code: `"placement: ..."`, `"setup: ..."` or `"auth: ..."`."""
 
 
 @lru_cache(maxsize=16)
@@ -40,8 +56,14 @@ def city_for(map_seed: int) -> CityMap:
     return generate_map(map_seed)
 
 
-def run_config(body: RunRequest) -> RunConfig:
-    """The runner's configuration for a request; disruption ids follow the list order."""
+def default_model(settings: Settings) -> str:
+    """The model a live run calls when the request names none."""
+    return settings.sim_model or DEFAULT_MODEL
+
+
+def run_config(body: RunRequest, settings: Settings) -> RunConfig:
+    """The runner's configuration for a request; disruption ids follow the list order. A
+    live run gets the default model and spend cap when the request gives none."""
     try:
         disruptions = tuple(
             Disruption(
@@ -61,22 +83,50 @@ def run_config(body: RunRequest) -> RunConfig:
         city = city_for(body.map_seed)
     except MapError as e:
         raise RequestError(f"setup: {e}") from e
-    return RunConfig(
-        seed=body.seed,
-        n_agents=body.agents,
-        n_ticks=body.ticks,
-        map_seed=body.map_seed,
-        map_width=city.width,
-        map_height=city.height,
-        disruptions=disruptions,
-        distance_rule=body.distance_rule,
-    )
+    live = body.decider == "live"
+    if body.model is not None and not live:
+        raise RequestError("setup: a model is named only for an AI model (live) run")
+    model = (body.model or default_model(settings)) if live else None
+    if model is not None and not MODEL_ID.fullmatch(model):
+        raise RequestError(f"setup: {model!r} is not an OpenRouter model id (provider/name)")
+    spend_cap = body.spend_cap
+    if live and spend_cap is None:
+        spend_cap = settings.spend_cap_usd
+    try:
+        return RunConfig(
+            seed=body.seed,
+            n_agents=body.agents,
+            n_ticks=body.ticks,
+            map_seed=body.map_seed,
+            map_width=city.width,
+            map_height=city.height,
+            disruptions=disruptions,
+            distance_rule=body.distance_rule,
+            decider=body.decider,
+            model=model,
+            activation=body.activation,
+            memory=body.memory,
+            spend_cap=spend_cap,
+        )
+    except ValueError as e:
+        raise RequestError(f"setup: {e}") from e
 
 
-def check_request(body: RunRequest) -> RunConfig:
+def live_key_set(settings: Settings) -> bool:
+    key = settings.openrouter_api_key
+    return key is not None and bool(key.get_secret_value())
+
+
+def check_request(body: RunRequest, settings: Settings) -> RunConfig:
     """The request as a RunConfig, once its placements and population pass the same checks
-    `start_run` makes. Raises RequestError otherwise; stores nothing."""
-    config = run_config(body)
+    `start_run` makes and a live run has a key. Raises RequestError otherwise; stores
+    nothing."""
+    if body.decider == "live" and not live_key_set(settings):
+        raise RequestError(
+            "auth: no OpenRouter key is set; add OPENROUTER_API_KEY to .env and restart the"
+            " server to run an AI model"
+        )
+    config = run_config(body, settings)
     try:
         validate_placements(city_for(config.map_seed), config.disruptions)
     except PlacementError as e:
@@ -121,13 +171,16 @@ class RunQueue:
         self._jobs: dict[str, Job] = {}
         self._stopping = threading.Event()
 
-    def submit(self, db_path: Path, run_id: str, config: RunConfig) -> Job:
-        """Queue a checked run; returns at once."""
+    def submit(
+        self, db_path: Path, run_id: str, config: RunConfig, settings: Settings | None = None
+    ) -> Job:
+        """Queue a checked run; returns at once. `settings` (the API's) give a run with
+        decisions its key, client settings and call log directory."""
         job = Job(run_id, config.n_ticks, config_record(config))
         with self._jobs_lock:
             self._jobs[run_id] = job
         threading.Thread(
-            target=self._execute, args=(db_path, job, config), name=run_id, daemon=True
+            target=self._execute, args=(db_path, job, config, settings), name=run_id, daemon=True
         ).start()
         return job
 
@@ -144,14 +197,18 @@ class RunQueue:
     def _stop(self, _tick: int) -> bool:
         return self._stopping.is_set()
 
-    def _execute(self, db_path: Path, job: Job, config: RunConfig) -> None:
+    def _execute(
+        self, db_path: Path, job: Job, config: RunConfig, settings: Settings | None
+    ) -> None:
         failure = None
         with self._run_lock:
             if self._stopping.is_set():
                 failure = "stopped: the server shut down before the run started"
             else:
                 try:
-                    start_run(db_path, config, run_id=job.run_id, stop=self._stop)
+                    start_run(
+                        db_path, config, run_id=job.run_id, stop=self._stop, settings=settings
+                    )
                 except Exception as e:
                     logger.exception("run %s failed", job.run_id)
                     failure = f"error: {e}"

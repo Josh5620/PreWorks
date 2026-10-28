@@ -1,0 +1,14 @@
+{
+  "id": "gen-1761609603-e1f2a3",
+  "provider": "DeepInfra",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "object": "chat.completion",
+  "choices": [],
+  "error": {
+    "code": 502,
+    "message": "Upstream error from DeepInfra: connection reset",
+    "metadata": {
+      "provider_name": "DeepInfra"
+    }
+  }
+}
