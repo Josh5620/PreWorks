@@ -40,13 +40,20 @@ DEFAULT_CAPABILITIES = ModelCapabilities()
 # (FYPTesting/tools/run_pinned.py), fallbacks off so every reply comes from a known host.
 DEEPSEEK_V41_FLASH = "deepseek/deepseek-v4.1-flash"
 
+# Probe of 2026-10-29 (docs/stage3-probe.json): strict json_schema, reasoning off and the
+# seed are all accepted on DeepInfra (9 of 9 replies valid). Neither DeepInfra nor CoreWeave
+# returns token probabilities for this model, with strict schema or json_object, so they are
+# not asked for and `action_top5_json` stays NULL (the user's logprob requirement cannot be
+# met on this model and route; recorded in the vault).
 CAPABILITIES: dict[str, ModelCapabilities] = {
-    DEEPSEEK_V41_FLASH: ModelCapabilities(provider_order=("DeepInfra", "CoreWeave")),
+    DEEPSEEK_V41_FLASH: ModelCapabilities(
+        logprobs=False, provider_order=("DeepInfra", "CoreWeave")
+    ),
 }
 
-# Entries whose flags the probe has not confirmed yet (strict schema accepted, logprobs
-# returned under it). Remove a model from here once the probe has written its flags.
-PROVISIONAL: frozenset[str] = frozenset({DEEPSEEK_V41_FLASH})
+# Entries whose flags the probe has not confirmed yet. Remove a model from here once the
+# probe has written its flags.
+PROVISIONAL: frozenset[str] = frozenset()
 
 
 def capabilities_for(model: str) -> ModelCapabilities:

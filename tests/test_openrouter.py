@@ -123,10 +123,11 @@ def ticking(*values):
 # --- Request body -----------------------------------------------------------------------
 
 
-def test_body_has_thinking_off_pinned_providers_usage_logprobs_and_seed():
+def test_body_has_thinking_off_pinned_providers_usage_and_seed():
     """The pinned model's body: messages as role/content, max_tokens, temperature 1.0 and
-    top_p 0.9, the seed, strict json_schema, logprobs with top 5, providers DeepInfra then
-    CoreWeave with fallbacks off, reasoning effort none, and usage included."""
+    top_p 0.9, the seed, strict json_schema, providers DeepInfra then CoreWeave with
+    fallbacks off, reasoning effort none, and usage included; no logprobs (the probe found
+    neither provider returns them for this model)."""
     request = make_request()
     with make_provider(Script(respond("decide_ok.json"))) as provider:
         body = provider.body(request)
@@ -137,8 +138,7 @@ def test_body_has_thinking_off_pinned_providers_usage_logprobs_and_seed():
     assert body["temperature"] == 1.0
     assert body["top_p"] == 0.9
     assert body["seed"] == 7
-    assert body["logprobs"] is True
-    assert body["top_logprobs"] == 5
+    assert "logprobs" not in body and "top_logprobs" not in body
     assert body["provider"] == {"order": ["DeepInfra", "CoreWeave"], "allow_fallbacks": False}
     assert body["reasoning"] == {"effort": "none"}
     assert body["usage"] == {"include": True}
