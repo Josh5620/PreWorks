@@ -632,3 +632,35 @@ def test_logical_decisions_count_first_attempts(db_path, settings):
     )[0]
     with closing(db.connect_reader(db_path)) as conn:
         assert decision_stats(conn, "count")["decisions"] == first
+
+
+def test_the_models_level_is_held_only_to_the_distance_cap(db_path, settings):
+    """U8: every charged level is the model's own upset, capped only at 0.9 x DECAY for its
+    distance band; calm agents can exceed 0.25; expected: level == min(raw, cap) always."""
+    from sandbox.domain.burden import DECAY, ONSET_CAP
+
+    start_run(
+        db_path,
+        replace(BASE, decider="scripted"),
+        run_id="u8",
+        provider=scripted(
+            lambda r: {
+                "action": "do_nothing",
+                "target": None,
+                "utterance": None,
+                "upset": 0.8,
+                "rationale": "This bothers me a great deal and I keep thinking about it today.",
+            }
+        ),
+        settings=settings,
+    )
+    rows = query(
+        db_path,
+        "SELECT d.delta_raw, d.delta_clamped, s.band FROM decisions d JOIN stimuli s"
+        " ON s.run_id = d.run_id AND s.tick = d.tick AND s.agent_id = d.agent_id"
+        " AND s.kind = d.trigger_kind WHERE d.run_id = 'u8' AND d.burden_channel = 1",
+    )
+    assert rows
+    bands = {"street": 0, "nearby": 1, "area": 2}
+    for raw, level, band in rows:
+        assert level == min(raw, ONSET_CAP * DECAY[bands[band]])

@@ -51,6 +51,13 @@ Measures: E2 pattern P7 (docs/e2-patterns-preregistration.md) is the test. Descr
 mean index over ticks 8-119 per seed (memory-on minus memory-off) with its interval; action
 mix (total variation distance) on onset, change and delay decisions.
 
-## Addendum (to be dated and filled after the live gate, before the full arm runs)
+## Addendum (2026-10-29, after the live gate, before any full-arm call)
 
-- m = ____ index points (live gate mean |model - rule| index gap = ____, seeds 1-3).
+- Live gate: runs run-be4d0634b19a, run-85d30df83518, run-32a66500ad49 at commit 9eb32d2,
+  rule-based runs run-27e9c507436f, run-cf83509985b6, run-ad2e9b85b587 (docs/stage3-live-gate.json).
+- Mean |model - rule| index gap over ticks 8-119, seeds 1-3: 1.13 points. One third is 0.38,
+  under the floor, so **m = 1.00 index point**.
+- 2026-10-29, still before any full-arm call: the user decided U8 (the model's own number
+  counts; only the distance cap applies to it). The reference arm becomes the live gate
+  replayed under U8 (`u8-seed1`, `u8-seed2`, `u8-seed3`; every call reproduced). By the same
+  rule: mean gap 1.95, a third is 0.65, under the floor, so **m stays 1.00**.

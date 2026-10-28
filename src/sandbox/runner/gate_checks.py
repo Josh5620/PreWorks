@@ -179,8 +179,9 @@ def reflection_reached(conn: sqlite3.Connection, run_id: str) -> dict[str, Any] 
 
 
 def clamp_by_band(conn: sqlite3.Connection, run_id: str) -> dict[str, dict[str, Any]]:
-    """Per D16 band, how often the clamp changed the model's level on applied burden-channel
-    decisions. Above 30% in a band takes D16's 0.25 and 0.65 back to the user."""
+    """Per D16 band, how often the engine changed the model's level on applied burden-
+    channel decisions (the D16 bounds when they apply to the model, else only the distance
+    cap, U8). Above 30% in a band is flagged for review."""
     codes = dict(conn.execute("SELECT agent_id, code FROM agents WHERE run_id = ?", (run_id,)))
     counts: dict[str, list[int]] = {}
     for agent, raw, level in conn.execute(

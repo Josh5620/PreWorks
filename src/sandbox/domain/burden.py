@@ -161,6 +161,17 @@ def clamp_level(persona: Persona, level: float, severity: float, dband: int) -> 
     return min(value, ONSET_CAP * decay)
 
 
+def cap_level(level: float, dband: int) -> float:
+    """A model's level for a disruption with only the distance cap: within [0, 1] and at most
+    0.9 x DECAY (the same cap the rule meets). U8 (2026-10-29): the D16 calm and reactive
+    bounds are not applied to the model's number. The live gate showed them overriding the
+    model on 93-97% of calm and 67-70% of reactive decisions, so the model's own judgement
+    counts and the rule-based baseline keeps D16. Capping onset_increase's own result
+    changes nothing, so the rule through the pipeline still equals the Stage 2 rule.
+    """
+    return min(max(0.0, min(1.0, level)), ONSET_CAP * DECAY[dband])
+
+
 # --- Charging with several disruptions --------------------------------------------------
 
 

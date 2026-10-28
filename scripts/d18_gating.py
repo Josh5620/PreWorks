@@ -62,11 +62,22 @@ def run_arm(
     if git("status", "--porcelain"):
         raise SystemExit("error: commit or stash every change first (untracked files too)")
     gate_commit = live_gate_commit()
-    if gate_commit != git("rev-parse", "HEAD"):
-        raise SystemExit(f"error: not on the live gate's commit ({gate_commit or 'unknown'})")
+    if gate_commit is None:
+        raise SystemExit("error: no docs/stage3-live-gate.json; run the live gate first")
+    changed = git("diff", "--name-only", gate_commit, "HEAD", "--", "src")
+    if changed:
+        raise SystemExit(
+            f"error: code changed since the live gate's commit {gate_commit[:7]}: {changed}"
+        )
     made = []
     for record in records:
         base = run_config_from_record(record)
+        if base.decider == "replay":
+            # The reference arm may be the live gate replayed under the current rule (U8); its
+            # comparison arm calls the model live with the same setup.
+            base = replace(base, decider="live", replay_of=None, inject=())
+        if base.decider != "live" or not base.model:
+            raise SystemExit(f"error: run seed {record['seed']} is not a live model run")
         cfg = replace(base, activation="full") if arm == "full" else replace(base, memory=False)
         cap = spend_cap if spend_cap is not None else settings.spend_cap_usd
         run_id = new_run_id()

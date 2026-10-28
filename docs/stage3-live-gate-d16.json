@@ -1,0 +1,202 @@
+{
+  "checks": {
+    "a_reflection_reaches_a_later_prompt": true,
+    "decisions_at_least_500": true,
+    "lost_below_2pct_every_run": true,
+    "move_to_at_least_5pct": true,
+    "under_10pct_agents_at_limit_every_run": true,
+    "valid_lower_bound_at_least_97pct": true
+  },
+  "clamp_review_bands": [
+    "calm",
+    "reactive"
+  ],
+  "commit": "9eb32d2065125808ffeafcda8b9fff929681f0a3",
+  "d18_margin": {
+    "m": 1.0,
+    "mean_index_gap": 1.132901741928184
+  },
+  "decisions": 1304,
+  "model": "deepseek/deepseek-v4.1-flash",
+  "move_to_share": 0.1273006134969325,
+  "passed": true,
+  "rule_runs": [
+    "run-27e9c507436f",
+    "run-cf83509985b6",
+    "run-ad2e9b85b587"
+  ],
+  "runs": {
+    "run-32a66500ad49": {
+      "actions": {
+        "avoid": 37,
+        "do_nothing": 163,
+        "move_to": 67,
+        "share_news": 85,
+        "talk_to": 28
+      },
+      "agents_at_limit_share": 0.0,
+      "calls": 622,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 26,
+          "decisions": 28,
+          "review": true,
+          "share": 0.9285714285714286
+        },
+        "middle": {
+          "clamped": 8,
+          "decisions": 60,
+          "review": false,
+          "share": 0.13333333333333333
+        },
+        "reactive": {
+          "clamped": 15,
+          "decisions": 22,
+          "review": true,
+          "share": 0.6818181818181818
+        }
+      },
+      "cost": 0.0697593064,
+      "cost_per_decision": 0.00018357712210526316,
+      "decisions": 380,
+      "first_attempt_valid_share": 1.0,
+      "latency_median_ms": 1927,
+      "latency_p90_ms": 4600,
+      "lost": 0,
+      "lost_ok": true,
+      "lost_rate": 0.0,
+      "move_to_share": 0.1763157894736842,
+      "move_to_share_without_delay": 0.132,
+      "reflection_reached": {
+        "agent_id": 12,
+        "memory_id": 82,
+        "prompt_line": "- Day 4, night: you reflected: The roadblock three streets over is messing with our routine, and I've lost time in traffic twice now. I don't trust the authorities' explanations, but I can shift my days around, so it's more annoying than disastrous. For now I'll just stay home and keep an eye on social media.",
+        "reflection_tick": 15,
+        "tick": 17
+      },
+      "reflections": 242,
+      "reflections_lost": 0,
+      "suspected_garbled": 0,
+      "valid": 380,
+      "valid_share": 1.0
+    },
+    "run-85d30df83518": {
+      "actions": {
+        "avoid": 52,
+        "do_nothing": 191,
+        "move_to": 58,
+        "share_news": 117,
+        "talk_to": 39
+      },
+      "agents_at_limit_share": 0.0,
+      "calls": 724,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 27,
+          "decisions": 29,
+          "review": true,
+          "share": 0.9310344827586207
+        },
+        "middle": {
+          "clamped": 11,
+          "decisions": 54,
+          "review": false,
+          "share": 0.2037037037037037
+        },
+        "reactive": {
+          "clamped": 18,
+          "decisions": 27,
+          "review": true,
+          "share": 0.6666666666666666
+        }
+      },
+      "cost": 0.0853984152,
+      "cost_per_decision": 0.000186867429321663,
+      "decisions": 457,
+      "first_attempt_valid_share": 0.9978118161925602,
+      "latency_median_ms": 2173,
+      "latency_p90_ms": 3578,
+      "lost": 0,
+      "lost_ok": true,
+      "lost_rate": 0.0,
+      "move_to_share": 0.12691466083150985,
+      "move_to_share_without_delay": 0.09642857142857143,
+      "reflection_reached": {
+        "agent_id": 6,
+        "memory_id": 91,
+        "prompt_line": "- Day 4, night: you reflected: Day four and I'm already losing eight steps to traffic just getting around. I owe on this house, so any road mess that drags on worries me about access and value. A24 keeps saying it's a chance to find new routes, but I've seen these ten-day promises stretch before, and I just want our family routine back to normal.",
+        "reflection_tick": 15,
+        "tick": 16
+      },
+      "reflections": 266,
+      "reflections_lost": 0,
+      "suspected_garbled": 0,
+      "valid": 457,
+      "valid_share": 1.0
+    },
+    "run-be4d0634b19a": {
+      "actions": {
+        "avoid": 36,
+        "do_nothing": 124,
+        "move_to": 41,
+        "share_news": 224,
+        "talk_to": 42
+      },
+      "agents_at_limit_share": 0.0,
+      "calls": 715,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 30,
+          "decisions": 31,
+          "review": true,
+          "share": 0.967741935483871
+        },
+        "middle": {
+          "clamped": 7,
+          "decisions": 62,
+          "review": false,
+          "share": 0.11290322580645161
+        },
+        "reactive": {
+          "clamped": 16,
+          "decisions": 23,
+          "review": true,
+          "share": 0.6956521739130435
+        }
+      },
+      "cost": 0.096323836,
+      "cost_per_decision": 0.00020626089079229122,
+      "decisions": 467,
+      "first_attempt_valid_share": 1.0,
+      "latency_median_ms": 2494,
+      "latency_p90_ms": 3795,
+      "lost": 0,
+      "lost_ok": true,
+      "lost_rate": 0.0,
+      "move_to_share": 0.08779443254817987,
+      "move_to_share_without_delay": 0.06575342465753424,
+      "reflection_reached": {
+        "agent_id": 3,
+        "memory_id": 79,
+        "prompt_line": "- Day 4, night: you reflected: The roadblock a few streets over has cost me about six or seven steps on every trip these past two days, which is annoying but manageable since I'm not tied to a fixed schedule. I've been avoiding the civic area anyway, and honestly, as a renter with no job, I can just adjust my days or go out less. I'll keep an eye on the news, but it hasn't been bad enough to make me think about moving.",
+        "reflection_tick": 15,
+        "tick": 17
+      },
+      "reflections": 248,
+      "reflections_lost": 0,
+      "suspected_garbled": 0,
+      "valid": 467,
+      "valid_share": 1.0
+    }
+  },
+  "suspected_garbled": 0,
+  "valid": 1304,
+  "valid_share": 1.0,
+  "valid_wilson_lower_95": 0.9970627488563041,
+  "valid_wilson_lower_95_if_suspects_invalid": 0.9970627488563041,
+  "wall_clock_s": {
+    "run-32a66500ad49": 515.3,
+    "run-85d30df83518": 510.3,
+    "run-be4d0634b19a": 578.4
+  }
+}

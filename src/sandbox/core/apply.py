@@ -58,6 +58,9 @@ TALK_RADIUS = 5  # tiles: about one block
 MAX_NEIGHBOURS = 5
 MAX_NEWS_TARGETS = 8
 TOP_MEMORIES = 8
+# U8 (2026-10-29): the model's level is held only to the distance cap, not to D16's calm
+# and reactive bounds (see burden.cap_level). True restores the council's clamp.
+MODEL_BAND_LIMITS = False
 REFLECTION_MEMORIES = 15
 NEAREST_PARKS = 2
 NEAREST_CIVIC = 1
@@ -83,6 +86,7 @@ def decision_constants() -> tuple[tuple[str, float | int | str], ...]:
         ("event_reflect_gap", gating.EVENT_REFLECT_GAP),
         ("importance", ",".join(f"{k.value}:{v}" for k, v in sorted(memory.IMPORTANCE.items()))),
         ("max_neighbours", MAX_NEIGHBOURS),
+        ("model_band_limits", int(MODEL_BAND_LIMITS)),
         ("non_latin_max_share", validation.NON_LATIN_MAX_SHARE),
         ("rationale_max_words", validation.RATIONALE_MAX_WORDS),
         ("rationale_min_words", validation.RATIONALE_MIN_WORDS),
@@ -607,7 +611,10 @@ def apply_outcomes(
         ):
             dband = burden.distance_band(current.distance, current.severity)
             assert dband is not None
-            level = burden.clamp_level(cfg.personas[i], result.upset, current.severity, dband)
+            if MODEL_BAND_LIMITS:
+                level = burden.clamp_level(cfg.personas[i], result.upset, current.severity, dband)
+            else:
+                level = burden.cap_level(result.upset, dband)
             d, c = burden.charge(perceived.charges[i].charged, level)
             delta[aid], charged[aid] = d, c
             channels[aid] = Channel(level, d)

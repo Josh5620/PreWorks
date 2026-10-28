@@ -196,3 +196,39 @@ def test_clamp_level_bounds_scale_with_distance(who, level, severity, dband, exp
     at most 0.9 x DECAY and at least 0; expected: the listed level."""
     p = {"calm": CALM, "reactive": REACTIVE, "middle": MIDDLE}[who]
     assert burden.clamp_level(p, level, severity, dband) == expected
+
+
+@pytest.mark.expected("expected")
+@pytest.mark.parametrize(
+    "level, dband, expected",
+    [
+        (0.9, 0, 0.9),
+        (0.95, 0, 0.9),
+        (0.95, 1, 0.9 * 0.83),
+        (0.95, 2, 0.9 * 0.64),
+        (0.3, 2, 0.3),
+        (-0.2, 0, 0.0),
+        (1.4, 1, 0.9 * 0.83),
+    ],
+)
+def test_cap_level_keeps_only_the_distance_cap(level, dband, expected):
+    """U8: the model's level is held to [0, 1] and at most 0.9 x DECAY, with no calm or
+    reactive bound; expected: the listed level."""
+    assert burden.cap_level(level, dband) == expected
+
+
+@pytest.mark.parametrize("severity", SEVERITIES)
+def test_cap_level_leaves_the_rule_unchanged(severity):
+    """cap_level applied to onset_increase's own value returns it bit for bit, so the rule
+    through the pipeline still equals the Stage 2 rule; expected: no mismatch."""
+    for opt in range(5):
+        for chg in range(5):
+            for pat in range(5):
+                for tru in range(5):
+                    p = persona(opt, chg, pat, tru)
+                    for distance in range(31):
+                        dband = burden.distance_band(distance, severity)
+                        if dband is None:
+                            continue
+                        value = burden.onset_increase(p, severity, distance)
+                        assert burden.cap_level(value, dband) == value
