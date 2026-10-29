@@ -2,7 +2,7 @@
 
 Read [INSTRUCTIONS.md](INSTRUCTIONS.md) at the start of every session.
 
-The final deliverable of the FYP (due 16 Dec 2026). The planning vault is a separate repo at `C:\Users\User\Desktop\My Repos\FYProject`; its decisions are the spec.
+The final deliverable of the FYP (due 16 Dec 2026). The planning vault is a separate repo: `D:\FYProject` on the `joshu` PC, `C:\Users\User\Desktop\My Repos\FYProject` on the `User` PC. Its decisions are the spec.
 
 ## Git rules
 

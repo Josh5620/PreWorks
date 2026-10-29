@@ -4,7 +4,7 @@ The rebuilt simulation product and final deliverable of the FYP. Read this at th
 
 ## Source of truth
 
-The planning vault is `C:\Users\User\Desktop\My Repos\FYProject`. Its decisions are the spec; code in `FYPTesting` and `MVPTest` is a legacy prototype and never the source of truth.
+The planning vault is `D:\FYProject` on the `joshu` PC and `C:\Users\User\Desktop\My Repos\FYProject` on the `User` PC. Its decisions are the spec; code in `FYPTesting` and `MVPTest` is a legacy prototype and never the source of truth. `MVPTest` is archived: it is kept on GitHub, and local copies are being removed (the `joshu` PC's on 2026-10-29). All build work goes in this repo.
 
 - Build order and stage gates: `02-Architecture/build-pipeline.md`
 - Requirements (FR and NFR IDs): `mvp-requirements`
