@@ -2,12 +2,18 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ApiError,
   DECIDER_LABELS,
+  DEFAULT_MAP_HEIGHT,
+  DEFAULT_MAP_WIDTH,
+  KIND_LABELS,
   TILE_BUILDING,
   TILE_ROAD,
   ZONE_NAMES,
   createRun,
   fetchMap,
   fetchModels,
+  mapSeedOf,
+  plainError,
+  tickLabel,
   type Activation,
   type CityMap,
   type DisruptionKind,
@@ -15,6 +21,7 @@ import {
   type ModelList,
   type RequestDecider,
   type RunRequest,
+  type RunStatusResponse,
 } from '../api';
 import MapCanvas, { type MapMark } from './MapCanvas';
 
@@ -22,7 +29,8 @@ import MapCanvas, { type MapMark } from './MapCanvas';
 export interface DraftDisruption {
   key: number;
   kind: DisruptionKind;
-  tile: number;
+  /** Road tiles: one for a roadblock, a straight run for a closure, none for construction. */
+  tiles: number[];
   placeId: number | null;
   severity: string;
   startTick: string;
@@ -30,8 +38,11 @@ export interface DraftDisruption {
 }
 
 export interface SetupDraft {
+  name: string;
   seed: string;
   mapSeed: string;
+  mapWidth: number;
+  mapHeight: number;
   agents: string;
   ticks: string;
   distanceRule: boolean;
@@ -44,8 +55,11 @@ export interface SetupDraft {
 }
 
 export const DEFAULT_DRAFT: SetupDraft = {
+  name: '',
   seed: '1',
   mapSeed: '1',
+  mapWidth: DEFAULT_MAP_WIDTH,
+  mapHeight: DEFAULT_MAP_HEIGHT,
   agents: '40',
   ticks: '120',
   distanceRule: true,
@@ -56,18 +70,54 @@ export const DEFAULT_DRAFT: SetupDraft = {
   memory: true,
 };
 
-const DECIDERS: RequestDecider[] = ['none', 'rule', 'scripted', 'live'];
+/** A past run's settings as a new draft, ready to run again. */
+export function draftFromRun(run: RunStatusResponse): SetupDraft {
+  const c = run.config;
+  const decider: RequestDecider = run.decider === 'replay' ? 'none' : run.decider;
+  return {
+    name: '',
+    seed: String(c.seed ?? 1),
+    mapSeed: String(mapSeedOf(c)),
+    mapWidth: c.map?.width ?? DEFAULT_MAP_WIDTH,
+    mapHeight: c.map?.height ?? DEFAULT_MAP_HEIGHT,
+    agents: String(c.n_agents ?? 40),
+    ticks: String(c.n_ticks ?? run.n_ticks),
+    distanceRule: c.distance_rule ?? true,
+    disruptions: (c.disruptions ?? []).map((d, i) => ({
+      key: i + 1,
+      kind: d.kind,
+      tiles: d.tiles ?? [],
+      placeId: d.place_id ?? null,
+      severity: String(d.severity),
+      startTick: String(d.start_tick),
+      duration: String(d.duration),
+    })),
+    decider,
+    model: run.model ?? '',
+    activation: c.decision?.activation ?? 'gated',
+    memory: c.decision?.memory ?? true,
+  };
+}
 
-const KIND_LABELS: Record<DisruptionKind, string> = {
-  roadblock: 'Roadblock',
-  road_closure: 'Road closure',
-  construction: 'Construction',
-};
+const MAP_SIZES = [
+  { label: 'Small', width: 31, height: 21 },
+  { label: 'Standard', width: DEFAULT_MAP_WIDTH, height: DEFAULT_MAP_HEIGHT },
+  { label: 'Large', width: 51, height: 41 },
+];
+
+const NEW_DISRUPTION = { severity: '0.8', startTick: '8', duration: '40' };
+
+/** What the next click on the map does. */
+type Tool =
+  | { kind: 'place' }
+  | { kind: 'closure'; start: number | null; moving: number | null }
+  | { kind: 'move'; key: number };
 
 interface Props {
   draft: SetupDraft;
   onChange: (draft: SetupDraft) => void;
   onStarted: (runId: string) => void;
+  respondents: 'synthetic' | 'real' | null;
 }
 
 function toInt(value: string, field: string): number {
@@ -82,28 +132,47 @@ function toFloat(value: string, field: string): number {
   return n;
 }
 
-export default function SetupPanel({ draft, onChange, onStarted }: Props) {
+/** Road tiles of the straight run from one tile to another, or null if it is not a road. */
+function straightRun(map: CityMap, from: number, to: number): number[] | null {
+  const [ax, ay] = [from % map.width, Math.floor(from / map.width)];
+  const [bx, by] = [to % map.width, Math.floor(to / map.width)];
+  if (ax !== bx && ay !== by) return null;
+  const tiles: number[] = [];
+  const stepX = Math.sign(bx - ax);
+  const stepY = Math.sign(by - ay);
+  for (let x = ax, y = ay; ; x += stepX, y += stepY) {
+    const tile = y * map.width + x;
+    if (map.tiles[tile] !== TILE_ROAD) return null;
+    tiles.push(tile);
+    if (x === bx && y === by) return tiles;
+  }
+}
+
+export default function SetupPanel({ draft, onChange, onStarted, respondents }: Props) {
   const [map, setMap] = useState<CityMap | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [models, setModels] = useState<ModelList | null>(null);
   const [modelsError, setModelsError] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>({ kind: 'place' });
+  const [toolError, setToolError] = useState<string | null>(null);
+  const [developer, setDeveloper] = useState(draft.decider === 'rule' || draft.decider === 'scripted');
 
   const mapSeed = Number(draft.mapSeed);
-  const mapSeedValid = draft.mapSeed.trim() !== '' && Number.isInteger(mapSeed);
+  const mapSeedValid = draft.mapSeed.trim() !== '' && Number.isInteger(mapSeed) && mapSeed >= 0;
 
   useEffect(() => {
     if (!mapSeedValid) return;
     let cancelled = false;
     setMapError(null);
-    fetchMap(mapSeed)
+    fetchMap(mapSeed, draft.mapWidth, draft.mapHeight)
       .then((m) => !cancelled && setMap(m))
-      .catch((e: Error) => !cancelled && setMapError(e.message));
+      .catch((e: Error) => !cancelled && setMapError(plainError(e.message)));
     return () => {
       cancelled = true;
     };
-  }, [mapSeed, mapSeedValid]);
+  }, [mapSeed, mapSeedValid, draft.mapWidth, draft.mapHeight]);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,10 +199,20 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
     return out;
   }, [map]);
 
-  const marks: MapMark[] = useMemo(
-    () => draft.disruptions.map((d) => ({ kind: d.kind, tiles: [d.tile], active: true })),
-    [draft.disruptions],
-  );
+  /** The tiles a disruption occupies on the map. */
+  function tilesOf(d: DraftDisruption): number[] {
+    if (d.placeId === null) return d.tiles;
+    const building = map?.places.find((p) => p.place_id === d.placeId)?.building;
+    return building === undefined ? [] : [building];
+  }
+
+  const marks: MapMark[] = useMemo(() => {
+    const placed = draft.disruptions.map((d) => ({ kind: d.kind, tiles: tilesOf(d), active: true }));
+    if (tool.kind === 'closure' && tool.start !== null) {
+      placed.push({ kind: 'road_closure', tiles: [tool.start], active: false });
+    }
+    return placed;
+  }, [draft.disruptions, tool, map]);
 
   function update(patch: Partial<SetupDraft>) {
     onChange({ ...draft, ...patch });
@@ -147,9 +226,74 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
     update({ disruptions: draft.disruptions.filter((d) => d.key !== key) });
   }
 
+  function nextKey(): number {
+    return Math.max(0, ...draft.disruptions.map((d) => d.key)) + 1;
+  }
+
+  function placeClosure(tile: number, closure: Extract<Tool, { kind: 'closure' }>) {
+    if (!map) return;
+    if (map.tiles[tile] !== TILE_ROAD) {
+      setToolError('A road closure goes on a road. Click a road tile.');
+      return;
+    }
+    if (closure.start === null) {
+      setToolError(null);
+      setTool({ ...closure, start: tile });
+      return;
+    }
+    const tiles = straightRun(map, closure.start, tile);
+    if (!tiles || tiles.length < 2) {
+      setToolError('Click another tile on the same straight road, with only road between the two.');
+      return;
+    }
+    setToolError(null);
+    setTool({ kind: 'place' });
+    if (closure.moving !== null) {
+      updateDisruption(closure.moving, { tiles });
+    } else {
+      update({
+        disruptions: [
+          ...draft.disruptions,
+          { key: nextKey(), kind: 'road_closure', tiles, placeId: null, ...NEW_DISRUPTION },
+        ],
+      });
+    }
+  }
+
+  function moveTo(tile: number, key: number) {
+    if (!map) return;
+    const d = draft.disruptions.find((x) => x.key === key);
+    if (!d) return;
+    if (d.kind === 'construction') {
+      const placeId = placeByBuilding.get(tile);
+      if (placeId === undefined) {
+        setToolError('Construction goes on a building. Click a building.');
+        return;
+      }
+      updateDisruption(key, { placeId });
+    } else {
+      if (map.tiles[tile] !== TILE_ROAD) {
+        setToolError('A roadblock goes on a road. Click a road tile.');
+        return;
+      }
+      updateDisruption(key, { tiles: [tile] });
+    }
+    setToolError(null);
+    setTool({ kind: 'place' });
+  }
+
   function handleTileClick(tile: number) {
     if (!map) return;
-    const existing = draft.disruptions.find((d) => d.tile === tile);
+    if (tool.kind === 'closure') {
+      placeClosure(tile, tool);
+      return;
+    }
+    if (tool.kind === 'move') {
+      moveTo(tile, tool.key);
+      return;
+    }
+    setToolError(null);
+    const existing = draft.disruptions.find((d) => tilesOf(d).includes(tile));
     if (existing) {
       removeDisruption(existing.key);
       return;
@@ -158,26 +302,30 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
     if (kind !== TILE_ROAD && kind !== TILE_BUILDING) return;
     const placeId = kind === TILE_BUILDING ? (placeByBuilding.get(tile) ?? null) : null;
     if (kind === TILE_BUILDING && placeId === null) return;
-    const key = Math.max(0, ...draft.disruptions.map((d) => d.key)) + 1;
     update({
       disruptions: [
         ...draft.disruptions,
         {
-          key,
+          key: nextKey(),
           kind: kind === TILE_ROAD ? 'roadblock' : 'construction',
-          tile,
+          tiles: kind === TILE_ROAD ? [tile] : [],
           placeId,
-          severity: '0.8',
-          startTick: '8',
-          duration: '40',
+          ...NEW_DISRUPTION,
         },
       ],
     });
   }
 
-  function handleMapSeedChange(value: string) {
+  function startMove(d: DraftDisruption) {
+    setToolError(null);
+    setTool(d.kind === 'road_closure' ? { kind: 'closure', start: null, moving: d.key } : { kind: 'move', key: d.key });
+  }
+
+  function handleMapChange(patch: Partial<SetupDraft>) {
     // Disruptions name tiles and places of one map, so a new map clears them.
-    update({ mapSeed: value, disruptions: value === draft.mapSeed ? draft.disruptions : [] });
+    setTool({ kind: 'place' });
+    setToolError(null);
+    update({ ...patch, disruptions: [] });
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -186,9 +334,12 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
     let body: RunRequest;
     try {
       body = {
+        name: draft.name.trim() || null,
         seed: toInt(draft.seed, 'Seed'),
         map_seed: toInt(draft.mapSeed, 'Map seed'),
-        agents: toInt(draft.agents, 'Agents'),
+        map_width: draft.mapWidth,
+        map_height: draft.mapHeight,
+        agents: toInt(draft.agents, 'Residents'),
         ticks: toInt(draft.ticks, 'Ticks'),
         // The distance rule is the no-AI path; with a decider the decisions charge burden.
         distance_rule: draft.decider === 'none' ? draft.distanceRule : true,
@@ -208,7 +359,7 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
           };
           return d.kind === 'construction' && d.placeId !== null
             ? { ...base, place_id: d.placeId }
-            : { ...base, tiles: [d.tile] };
+            : { ...base, tiles: d.tiles };
         }),
       };
     } catch (e) {
@@ -220,53 +371,114 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
       const created = await createRun(body);
       onStarted(created.run_id);
     } catch (e) {
-      const prefix = e instanceof ApiError && e.status === 422 ? 'Invalid fields: ' : '';
-      setError(prefix + (e as Error).message);
+      const prefix = e instanceof ApiError && e.status === 422 ? 'Check these fields: ' : '';
+      setError(prefix + plainError((e as Error).message));
     } finally {
       setSubmitting(false);
     }
   }
 
-  function tileLabel(d: DraftDisruption): string {
-    if (!map) return `tile ${d.tile}`;
-    const x = d.tile % map.width;
-    const y = Math.floor(d.tile / map.width);
-    const zone = ZONE_NAMES[map.zones[d.tile]] ?? 'unknown zone';
-    const what = d.placeId !== null ? `building ${d.placeId}` : 'road';
-    return `${what} at (${x}, ${y}), ${zone.toLowerCase()}`;
+  function placeText(d: DraftDisruption): string {
+    if (!map) return '';
+    const tile = tilesOf(d)[0];
+    if (tile === undefined) return '';
+    const zone = ZONE_NAMES[map.zones[tile]] ?? 'unknown area';
+    if (d.kind === 'road_closure') return `${d.tiles.length} road tiles, ${zone.toLowerCase()}`;
+    return zone;
   }
+
+  function whenText(d: DraftDisruption): string {
+    const start = Number(d.startTick);
+    const duration = Number(d.duration);
+    if (d.startTick.trim() === '' || !Number.isInteger(start) || start < 0) return '';
+    if (d.duration.trim() === '' || !Number.isInteger(duration) || duration < 1) return tickLabel(start);
+    const days = duration / 4;
+    return `${tickLabel(start)}, for ${days === 1 ? '1 day' : `${days} days`}`;
+  }
+
+  const ticks = Number(draft.ticks);
+  const toolNote =
+    tool.kind === 'closure'
+      ? tool.start === null
+        ? 'Click where the closed stretch of road starts.'
+        : 'Now click where it ends, on the same straight road.'
+      : tool.kind === 'move'
+        ? 'Click the new place for this disruption.'
+        : null;
 
   return (
     <form className="setup" onSubmit={handleSubmit}>
       <section className="card setup-fields">
         <h2>Run setup</h2>
-        <div className="field-grid">
+        <label>
+          Name (optional)
+          <input
+            value={draft.name}
+            maxLength={80}
+            placeholder="For example, Scenario A"
+            onChange={(e) => update({ name: e.target.value })}
+          />
+        </label>
+        <div className="field-grid" style={{ marginTop: '0.6rem' }}>
           <label>
             Seed
             <input inputMode="numeric" value={draft.seed} onChange={(e) => update({ seed: e.target.value })} />
+            <span className="field-hint">Picks the residents. The same number gives the same residents.</span>
           </label>
           <label>
             Map seed
-            <input inputMode="numeric" value={draft.mapSeed} onChange={(e) => handleMapSeedChange(e.target.value)} />
+            <input inputMode="numeric" value={draft.mapSeed} onChange={(e) => handleMapChange({ mapSeed: e.target.value })} />
+            <span className="field-hint">Picks the town layout. The same number gives the same map.</span>
           </label>
           <label>
-            Agents
+            Residents
             <input inputMode="numeric" value={draft.agents} onChange={(e) => update({ agents: e.target.value })} />
+            <span className="field-hint">
+              {respondents === 'real'
+                ? 'How many live in the town, each copied from a survey response.'
+                : respondents === 'synthetic'
+                  ? 'How many live in the town. These are made-up test residents.'
+                  : 'How many live in the town.'}
+            </span>
           </label>
           <label>
             Ticks
             <input inputMode="numeric" value={draft.ticks} onChange={(e) => update({ ticks: e.target.value })} />
+            <span className="field-hint">
+              How long it runs. 4 ticks make a day
+              {Number.isInteger(ticks) && ticks > 0 ? `, so this is ${ticks / 4} days.` : '.'}
+            </span>
+          </label>
+          <label>
+            Map size
+            <select
+              value={`${draft.mapWidth}x${draft.mapHeight}`}
+              onChange={(e) => {
+                const [width, height] = e.target.value.split('x').map(Number);
+                handleMapChange({ mapWidth: width, mapHeight: height });
+              }}
+            >
+              {MAP_SIZES.map((s) => (
+                <option key={s.label} value={`${s.width}x${s.height}`}>
+                  {s.label} ({s.width} by {s.height})
+                </option>
+              ))}
+            </select>
+            <span className="field-hint">A new size or map seed clears the disruptions.</span>
           </label>
         </div>
         <label className="decider">
           Who decides
           <select value={draft.decider} onChange={(e) => update({ decider: e.target.value as RequestDecider })}>
-            {DECIDERS.map((d) => (
-              <option key={d} value={d}>
-                {DECIDER_LABELS[d]}
-              </option>
-            ))}
+            <option value="none">{DECIDER_LABELS.none}</option>
+            <option value="live">{DECIDER_LABELS.live}</option>
+            {(developer || draft.decider === 'rule') && <option value="rule">{DECIDER_LABELS.rule}</option>}
+            {(developer || draft.decider === 'scripted') && <option value="scripted">{DECIDER_LABELS.scripted}</option>}
           </select>
+          <span className="field-hint">
+            {draft.decider === 'none' && 'Residents get upset according to how close they are. Quick, and costs nothing.'}
+            {live && 'Each resident decides for themselves using the AI model. Slower, and each run costs money.'}
+          </span>
         </label>
         {live && (
           <>
@@ -292,50 +504,83 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
               </p>
             )}
             {models?.live_key_set && (
-              <p className="hint">
-                Any OpenRouter model id works. Each run stops at the ${models.spend_cap_usd.toFixed(2)} spend cap.
-              </p>
+              <p className="hint">Each run stops if it reaches the ${models.spend_cap_usd.toFixed(2)} spending limit.</p>
             )}
           </>
         )}
-        {draft.decider === 'none' ? (
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={draft.distanceRule}
-              onChange={(e) => update({ distanceRule: e.target.checked })}
-            />
-            Distance rule
-          </label>
-        ) : (
-          <details className="advanced">
-            <summary>Advanced</summary>
-            <label>
-              Activation
-              <select
-                value={draft.activation}
-                onChange={(e) => update({ activation: e.target.value as Activation })}
-              >
-                <option value="gated">Gated: only agents with a reason decide</option>
-                <option value="full">Full: every agent, every tick</option>
-              </select>
-            </label>
+        <details
+          className="advanced"
+          open={developer}
+          onToggle={(e) => setDeveloper((e.currentTarget as HTMLDetailsElement).open)}
+        >
+          <summary>Developer options</summary>
+          {draft.decider === 'none' ? (
             <label className="toggle">
-              <input type="checkbox" checked={draft.memory} onChange={(e) => update({ memory: e.target.checked })} />
-              Memory (recent events, memories and reflections in prompts)
+              <input
+                type="checkbox"
+                checked={draft.distanceRule}
+                onChange={(e) => update({ distanceRule: e.target.checked })}
+              />
+              Distance rule
             </label>
-          </details>
-        )}
-        <p className="hint">Ticks run four to a day: morning, midday, evening and night.</p>
+          ) : (
+            <>
+              <label>
+                Activation
+                <select
+                  value={draft.activation}
+                  onChange={(e) => update({ activation: e.target.value as Activation })}
+                >
+                  <option value="gated">Gated: only agents with a reason decide</option>
+                  <option value="full">Full: every agent, every tick</option>
+                </select>
+              </label>
+              <label className="toggle">
+                <input type="checkbox" checked={draft.memory} onChange={(e) => update({ memory: e.target.checked })} />
+                Memory (recent events, memories and reflections in prompts)
+              </label>
+            </>
+          )}
+        </details>
       </section>
 
       <section className="card setup-map">
         <h2>Map</h2>
         <p className="hint">
-          Click a road to add or remove a roadblock. Click a building to add or remove construction.
+          Click a road to add a roadblock. Click a building to add construction. Click either again to remove it.
         </p>
+        <div className="tool-row">
+          <button
+            type="button"
+            className={tool.kind === 'closure' ? 'small active' : 'small'}
+            onClick={() => {
+              setToolError(null);
+              setTool(tool.kind === 'closure' ? { kind: 'place' } : { kind: 'closure', start: null, moving: null });
+            }}
+          >
+            Close a stretch of road
+          </button>
+          {tool.kind !== 'place' && (
+            <button
+              type="button"
+              className="link small-text"
+              onClick={() => {
+                setToolError(null);
+                setTool({ kind: 'place' });
+              }}
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+        {toolNote && <p className="tool-note">{toolNote}</p>}
+        {toolError && (
+          <p className="bad small-text" role="alert">
+            {toolError}
+          </p>
+        )}
         {mapError && <p className="bad">Map not available: {mapError}</p>}
-        {!mapSeedValid && <p className="bad">Map seed must be a whole number.</p>}
+        {!mapSeedValid && <p className="bad">Map seed must be a whole number, 0 or more.</p>}
         {map ? (
           <>
             <MapCanvas map={map} marks={marks} onTileClick={handleTileClick} label="Town map for placing disruptions" />
@@ -348,16 +593,23 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
 
       <section className="card setup-list">
         <h2>Disruptions ({draft.disruptions.length})</h2>
-        {draft.disruptions.length === 0 && <p className="hint">None yet. Click the map to add one.</p>}
+        {draft.disruptions.length === 0 && (
+          <p className="hint">None yet. Click the map to add one, or press Run to see a town with no disruption.</p>
+        )}
         <ul className="disruption-list">
           {draft.disruptions.map((d) => (
             <li key={d.key}>
               <div className="disruption-head">
                 <strong>{KIND_LABELS[d.kind]}</strong>
-                <span className="muted">{tileLabel(d)}</span>
-                <button type="button" className="link" onClick={() => removeDisruption(d.key)}>
-                  Remove
-                </button>
+                <span className="muted">{placeText(d)}</span>
+                <span style={{ marginLeft: 'auto', display: 'flex', gap: '0.6rem' }}>
+                  <button type="button" className="link small-text" onClick={() => startMove(d)}>
+                    Move
+                  </button>
+                  <button type="button" className="link small-text" onClick={() => removeDisruption(d.key)}>
+                    Remove
+                  </button>
+                </span>
               </div>
               <div className="field-row">
                 <label>
@@ -367,6 +619,7 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
                     value={d.severity}
                     onChange={(e) => updateDisruption(d.key, { severity: e.target.value })}
                   />
+                  <span className="field-hint">0 is mild, 1 is severe</span>
                 </label>
                 <label>
                   Start tick
@@ -383,8 +636,10 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
                     value={d.duration}
                     onChange={(e) => updateDisruption(d.key, { duration: e.target.value })}
                   />
+                  <span className="field-hint">In ticks</span>
                 </label>
               </div>
+              <p className="hint">{whenText(d)}</p>
             </li>
           ))}
         </ul>
@@ -401,12 +656,16 @@ export default function SetupPanel({ draft, onChange, onStarted }: Props) {
   );
 }
 
-export function ZoneLegend() {
+export function ZoneLegend({ zones = true }: { zones?: boolean }) {
   return (
     <ul className="legend">
-      <li><span className="swatch zone-inner" />Inner city</li>
-      <li><span className="swatch zone-established" />Established suburbs</li>
-      <li><span className="swatch zone-outer" />Outer suburbs</li>
+      {zones && (
+        <>
+          <li><span className="swatch zone-inner" />Inner city</li>
+          <li><span className="swatch zone-established" />Established suburbs</li>
+          <li><span className="swatch zone-outer" />Outer suburbs</li>
+        </>
+      )}
       <li><span className="swatch mark-block" />Roadblock or closure</li>
       <li><span className="swatch mark-construction" />Construction</li>
     </ul>

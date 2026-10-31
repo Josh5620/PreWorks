@@ -32,7 +32,7 @@ ERD_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "gen_erd.py"
 TABLES = {
     "schema_meta", "runs", "agents", "places", "disruptions", "agent_ticks", "stimuli",
     "index_series", "frames", "checkpoints", "decisions", "replay_log", "memories", "trust",
-    "triggers",
+    "triggers", "run_names",
 }  # fmt: skip
 RUN_TABLES = sorted(TABLES - {"schema_meta", "runs"})
 
@@ -104,6 +104,7 @@ def last_tick(conn, run_id="r1"):
 
 
 def fill_stage3_tables(conn, run_id="r1"):
+    conn.execute("INSERT INTO run_names (run_id, name) VALUES (?, 'A name')", (run_id,))
     with transaction(conn):
         conn.execute(
             "INSERT INTO decisions (run_id, tick, agent_id, call_kind, prompt_hash, action,"

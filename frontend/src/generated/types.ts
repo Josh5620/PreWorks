@@ -141,8 +141,12 @@ export interface DisruptionRequest {
 
 /** `POST /api/runs`. The agent count's lower bound is the population gate's: too few agents for the seed is a 400, not a 422. So is a live run without an OpenRouter key or with a malformed model id, a model for another decider, and activation or memory changed on a run without a decider. */
 export interface RunRequest {
+  /** A name for the run list; never part of the run's configuration. */
+  name?: string | null;
   seed?: number;
   map_seed?: number;
+  map_width?: number;
+  map_height?: number;
   agents?: number;
   ticks?: number;
   distance_rule?: boolean;
@@ -168,6 +172,8 @@ export interface RunAccepted {
 /** `GET /api/runs` and `GET /api/runs/{run_id}`: a run's progress and stored config. */
 export interface RunInfo {
   run_id: string;
+  /** The name a person gave the run, if any. */
+  name: string | null;
   status: "pending" | "running" | "complete" | "failed" | "stopped";
   ticks_done: number;
   n_ticks: number;
@@ -266,6 +272,70 @@ export interface RunStats {
   cost: number;
   /** The model refused strict structured output; plain JSON mode was used. */
   output_fallback: boolean;
+}
+
+/** `PATCH /api/runs/{run_id}`: a new name, or null to clear it. */
+export interface RunRename {
+  name: string | null;
+}
+
+/** One trait of a resident, in words. */
+export interface ResidentTrait {
+  name: string;
+  value: string;
+}
+
+/** One of a resident's calls and the tick it was made at. */
+export interface ResidentDecision {
+  tick: number;
+  decision: DecisionEntry;
+}
+
+/** One memory a resident formed, as stored. */
+export interface ResidentMemory {
+  memory_id: number;
+  tick: number;
+  kind: string;
+  content: string;
+}
+
+/** `GET /api/runs/{run_id}/residents/{agent_id}`: one resident across a whole run. */
+export interface ResidentDetail {
+  agent_id: number;
+  zone: number;
+  traits: ResidentTrait[];
+  /** [tick, burden 0-1] in tick order. */
+  burden: [number, number][];
+  decisions: ResidentDecision[];
+  memories: ResidentMemory[];
+}
+
+/** One index series in four numbers. Higher is worse. */
+export interface ScopeSummary {
+  mean: number;
+  peak: number;
+  peak_tick: number;
+  final: number;
+}
+
+/** A summary for the whole town and each zone. */
+export interface IndexSummaries {
+  all: ScopeSummary;
+  inner: ScopeSummary;
+  established: ScopeSummary;
+  outer: ScopeSummary;
+}
+
+/** One compared run: its identity, full index series and summaries. */
+export interface CompareRun {
+  run: RunInfo;
+  index: IndexSeries;
+  summary: IndexSummaries;
+}
+
+/** `GET /api/compare`: the requested runs, in the order asked for. */
+export interface CompareResult {
+  runs: CompareRun[];
 }
 
 /** `GET /api/models`: the models a live run can name. Any other OpenRouter id is accepted too, with the default request flags. */

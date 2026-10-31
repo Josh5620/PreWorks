@@ -1,0 +1,388 @@
+"""Stage 4's API: naming and stopping a run, one resident across a run, comparing runs,
+exporting a run, map sizes, and the choice of respondent table. Each test states what it
+sends and what must come back. No test makes a model call."""
+
+import csv
+import io
+import json
+import sqlite3
+import time
+import zipfile
+from contextlib import closing
+
+import pytest
+from fastapi.testclient import TestClient
+
+from sandbox.api.app import create_app
+from sandbox.domain.citymap import generate_map
+from sandbox.runner import db
+from sandbox.settings import Settings, get_settings
+
+CITY = generate_map(1)
+ROADBLOCK = {
+    "kind": "roadblock",
+    "tiles": [CITY.tile(20, 15)],
+    "severity": 0.8,
+    "start_tick": 1,
+    "duration": 4,
+}
+CLOSURE = {
+    "kind": "road_closure",
+    "tiles": [CITY.tile(x, 15) for x in range(21, 24)],
+    "severity": 0.8,
+    "start_tick": 1,
+    "duration": 4,
+}
+SHORT = {"seed": 1, "agents": 40, "ticks": 8, "disruptions": [ROADBLOCK]}
+POLL_LIMIT_S = 60
+
+
+def make_client(db_path, **overrides):
+    app = create_app()
+    values = {
+        "database_path": db_path,
+        "call_log_dir": db_path.parent / "calls",
+        "openrouter_api_key": None,
+        "sim_model": None,
+        "respondents": "synthetic",
+        **overrides,
+    }
+    settings = Settings(_env_file=None, **values)
+    app.dependency_overrides[get_settings] = lambda: settings
+    return TestClient(app)
+
+
+def wait_for(client, run_id):
+    deadline = time.monotonic() + POLL_LIMIT_S
+    while True:
+        body = client.get(f"/api/runs/{run_id}").json()
+        if body["status"] not in ("pending", "running") or time.monotonic() > deadline:
+            return body
+        time.sleep(0.02)
+
+
+def start(client, **extra):
+    response = client.post("/api/runs", json={**SHORT, **extra})
+    assert response.status_code == 202, response.text
+    return response.json()["run_id"]
+
+
+@pytest.fixture(scope="module")
+def two_runs(tmp_path_factory):
+    db_path = tmp_path_factory.mktemp("product") / "sandbox.db"
+    with make_client(db_path) as client:
+        first = start(client, name="Scenario A")
+        second = start(client, seed=2, decider="scripted")
+        assert wait_for(client, first)["status"] == "complete"
+        assert wait_for(client, second)["status"] == "complete"
+        yield client, first, second
+
+
+@pytest.fixture
+def client(tmp_path):
+    with make_client(tmp_path / "sandbox.db") as c:
+        yield c
+
+
+def test_a_name_given_at_the_start_is_kept_and_listed(two_runs):
+    """A run started with a name reports it, in its own record and in the list; an unnamed
+    run reports null. The name is not part of the stored configuration."""
+    client, first, second = two_runs
+    body = client.get(f"/api/runs/{first}").json()
+    assert body["name"] == "Scenario A"
+    assert "name" not in body["config"]
+    assert {r["run_id"]: r["name"] for r in client.get("/api/runs").json()} == {
+        first: "Scenario A",
+        second: None,
+    }
+
+
+def test_a_stored_run_can_be_renamed_and_cleared(two_runs):
+    """PATCH sets a name on a finished run and null clears it; an unknown run is 404."""
+    client, _, second = two_runs
+    assert client.patch(f"/api/runs/{second}", json={"name": "B"}).json()["name"] == "B"
+    assert client.get(f"/api/runs/{second}").json()["name"] == "B"
+    assert client.patch(f"/api/runs/{second}", json={"name": None}).json()["name"] is None
+    assert client.patch("/api/runs/nope", json={"name": "B"}).status_code == 404
+    assert client.patch(f"/api/runs/{second}", json={"name": ""}).status_code == 422
+
+
+def test_stopping_a_run_lists_it_as_stopped_never_complete(client):
+    """POST stop on a run in progress is accepted; the run ends stopped with fewer ticks than
+    asked for and a reason. Stopping it again is 409, and so is an unknown run 404."""
+    run_id = start(client, ticks=480)
+    assert client.post(f"/api/runs/{run_id}/stop").status_code == 202
+    body = wait_for(client, run_id)
+    assert body["status"] == "stopped"
+    assert body["ticks_done"] < 480
+    assert body["failure_reason"]
+    assert client.post(f"/api/runs/{run_id}/stop").status_code == 409
+    assert client.post("/api/runs/nope/stop").status_code == 404
+    listed = {r["run_id"]: r["status"] for r in client.get("/api/runs").json()}
+    assert listed[run_id] == "stopped"
+
+
+def test_a_finished_run_cannot_be_stopped(two_runs):
+    """POST stop on a complete run is 409, and the run stays complete."""
+    client, first, _ = two_runs
+    assert client.post(f"/api/runs/{first}/stop").status_code == 409
+    assert client.get(f"/api/runs/{first}").json()["status"] == "complete"
+
+
+def test_stopping_one_run_leaves_the_next_one_running(client):
+    """Two runs queued at once: stopping the first does not touch the second, which
+    completes."""
+    long_run = start(client, ticks=480)
+    next_run = start(client, ticks=4)
+    client.post(f"/api/runs/{long_run}/stop")
+    assert wait_for(client, long_run)["status"] == "stopped"
+    assert wait_for(client, next_run)["status"] == "complete"
+
+
+def test_a_resident_is_described_across_the_whole_run(two_runs):
+    """A run with decisions: one burden value per tick, traits in words with no zone or
+    respondent id, and every decision and memory that agent's own, in tick order."""
+    client, _, second = two_runs
+    agents = client.get(f"/api/runs/{second}/agents/0").json()
+    body = client.get(f"/api/runs/{second}/residents/{agents[0]['agent_id']}").json()
+    assert [tick for tick, _ in body["burden"]] == list(range(8))
+    assert all(0 <= burden <= 1 for _, burden in body["burden"])
+    names = {t["name"] for t in body["traits"]}
+    assert "Age" in names and "Zone" not in names
+    assert all(not t["value"].isdigit() for t in body["traits"])
+    assert "respondent_id" not in json.dumps(body)
+    assert body["zone"] == agents[0]["zone"]
+    ticks = [d["tick"] for d in body["decisions"]]
+    assert ticks == sorted(ticks)
+    assert all(d["decision"]["agent_id"] == body["agent_id"] for d in body["decisions"])
+
+
+def test_a_resident_of_a_run_without_decisions_has_none(two_runs):
+    """A distance-rule run: burden per tick, no decisions, no memories. An unknown resident
+    or run is 404."""
+    client, first, _ = two_runs
+    body = client.get(f"/api/runs/{first}/residents/0").json()
+    assert len(body["burden"]) == 8
+    assert body["decisions"] == []
+    assert body["memories"] == []
+    assert client.get(f"/api/runs/{first}/residents/9999").status_code == 404
+    assert client.get("/api/runs/nope/residents/0").status_code == 404
+
+
+def test_compare_returns_series_and_summaries_for_each_run(two_runs):
+    """Two finished runs, in the order asked: each has its index in all four scopes, and a
+    summary whose mean, peak and final agree with that series."""
+    client, first, second = two_runs
+    response = client.get("/api/compare", params={"runs": [second, first]})
+    assert response.status_code == 200
+    runs = response.json()["runs"]
+    assert [r["run"]["run_id"] for r in runs] == [second, first]
+    for entry in runs:
+        for scope in ("all", "inner", "established", "outer"):
+            values = [v for _, v in entry["index"][scope]]
+            summary = entry["summary"][scope]
+            assert summary["mean"] == pytest.approx(sum(values) / len(values))
+            assert summary["peak"] == max(values)
+            assert entry["index"][scope][summary["peak_tick"]][1] == summary["peak"]
+            assert summary["final"] == values[-1]
+
+
+@pytest.mark.parametrize(
+    ("params", "status"),
+    [
+        ({"runs": ["only-one"]}, 422),
+        ({}, 422),
+        ({"runs": ["same", "same"]}, 400),
+        ({"runs": [f"r{i}" for i in range(7)]}, 400),
+        ({"runs": ["nope", "neither"]}, 404),
+    ],
+)
+def test_compare_refuses_a_bad_list(client, params, status):
+    """Fewer than two runs, a repeat, more than six, or unknown runs are refused."""
+    assert client.get("/api/compare", params=params).status_code == status
+
+
+def test_compare_refuses_a_run_cut_short(client):
+    """A stopped run cannot be compared: it covers fewer ticks than a finished one."""
+    stopped = start(client, ticks=480)
+    client.post(f"/api/runs/{stopped}/stop")
+    wait_for(client, stopped)
+    finished = start(client)
+    wait_for(client, finished)
+    response = client.get("/api/compare", params={"runs": [finished, stopped]})
+    assert response.status_code == 400
+    assert "stopped" in response.json()["detail"]
+
+
+def test_compare_keeps_out_an_invalid_run(two_runs, monkeypatch):
+    """A run marked invalid (D7) is refused, as RunInfo says it is left out of comparisons."""
+    client, first, second = two_runs
+    db_path = client.app.dependency_overrides[get_settings]().database_path
+    with closing(sqlite3.connect(db_path)) as conn, conn:
+        conn.execute(
+            "UPDATE runs SET flags_json = ? WHERE run_id = ?",
+            (json.dumps({"invalid": True}), second),
+        )
+    try:
+        assert client.get("/api/compare", params={"runs": [first, second]}).status_code == 400
+    finally:
+        with closing(sqlite3.connect(db_path)) as conn, conn:
+            conn.execute("UPDATE runs SET flags_json = NULL WHERE run_id = ?", (second,))
+
+
+def read_zip(response):
+    return zipfile.ZipFile(io.BytesIO(response.content))
+
+
+def test_export_is_a_zip_a_person_can_open(two_runs):
+    """A finished run's export is a zip named after the run, holding its configuration and
+    CSV files: the index has four rows per tick, the agents file one row per agent per tick."""
+    client, first, _ = two_runs
+    response = client.get(f"/api/runs/{first}/export")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/zip"
+    assert 'filename="Scenario-A.zip"' in response.headers["content-disposition"]
+    archive = read_zip(response)
+    assert set(archive.namelist()) == {
+        "run.json",
+        "index.csv",
+        "agents.csv",
+        "disruptions.csv",
+        "decisions.csv",
+        "memories.csv",
+    }
+    about = json.loads(archive.read("run.json"))
+    assert about["name"] == "Scenario A" and about["status"] == "complete"
+    index = list(csv.DictReader(io.StringIO(archive.read("index.csv").decode())))
+    assert len(index) == 8 * 4
+    agents = list(csv.DictReader(io.StringIO(archive.read("agents.csv").decode())))
+    assert len(agents) == 8 * 40
+    disruptions = list(csv.DictReader(io.StringIO(archive.read("disruptions.csv").decode())))
+    assert disruptions[0]["kind"] == "roadblock"
+
+
+def test_export_leaves_out_prompts_and_trait_codes(two_runs):
+    """NFR-10: nothing in a run with decisions exports its raw replies, prompts, trait codes
+    or respondent ids."""
+    client, _, second = two_runs
+    archive = read_zip(client.get(f"/api/runs/{second}/export"))
+    header = archive.read("decisions.csv").decode().splitlines()[0].split(",")
+    assert "action" in header
+    for private in ("raw_reply", "prompt_hash", "parsed_json"):
+        assert private not in header
+    everything = "".join(archive.read(n).decode() for n in archive.namelist())
+    assert "respondent_id" not in everything
+
+
+def test_export_of_a_stopped_run_says_it_was_stopped(client):
+    """A stopped run exports what it wrote, labelled stopped."""
+    run_id = start(client, ticks=480)
+    client.post(f"/api/runs/{run_id}/stop")
+    body = wait_for(client, run_id)
+    archive = read_zip(client.get(f"/api/runs/{run_id}/export"))
+    about = json.loads(archive.read("run.json"))
+    assert about["status"] == "stopped"
+    assert about["ticks_done"] == body["ticks_done"]
+
+
+def test_export_of_an_unknown_run_is_404(client):
+    assert client.get("/api/runs/nope/export").status_code == 404
+
+
+def test_a_road_closure_runs_through_the_api(client):
+    """A straight stretch of road is accepted as a closure and stored with all its tiles; a
+    bent one is refused with nothing created."""
+    run_id = start(client, disruptions=[CLOSURE])
+    body = wait_for(client, run_id)
+    assert body["status"] == "complete", body["failure_reason"]
+    assert body["config"]["disruptions"][0]["tiles"] == CLOSURE["tiles"]
+    bent = {**CLOSURE, "tiles": [CITY.tile(21, 15), CITY.tile(22, 16)]}
+    response = client.post("/api/runs", json={**SHORT, "disruptions": [bent]})
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize(("width", "height"), [(31, 21), (51, 41)])
+def test_a_map_size_reaches_the_map_and_the_run(client, width, height):
+    """GET /api/map and a run both take the size; the run records it."""
+    body = client.get("/api/map", params={"seed": 1, "width": width, "height": height}).json()
+    assert (body["width"], body["height"]) == (width, height)
+    assert len(body["tiles"]) == width * height
+    run_id = start(client, disruptions=[], map_width=width, map_height=height, ticks=4)
+    run = wait_for(client, run_id)
+    assert run["status"] == "complete", run["failure_reason"]
+    assert (run["config"]["map"]["width"], run["config"]["map"]["height"]) == (width, height)
+
+
+def test_a_map_size_the_grid_cannot_make_is_refused(client):
+    """Width - 1 must be a multiple of the block size: 33 is a 400, with nothing created."""
+    assert client.get("/api/map", params={"width": 33}).status_code == 400
+    response = client.post("/api/runs", json={**SHORT, "disruptions": [], "map_width": 33})
+    assert response.status_code == 400
+    assert client.get("/api/runs").json() == []
+
+
+def test_the_real_table_is_used_when_the_settings_say_so(tmp_path, monkeypatch):
+    """RESPONDENTS=real points a run at survey/respondents.csv and the run records it; a
+    missing file is a 400, not a silent fallback to the made-up table."""
+    from sandbox.api import jobs
+
+    real = tmp_path / "respondents.csv"
+    monkeypatch.setattr(jobs, "REAL_PATH", real)
+    with make_client(tmp_path / "sandbox.db", respondents="real") as client:
+        response = client.post("/api/runs", json=SHORT)
+        assert response.status_code == 400
+        assert "respondents.csv is missing" in response.json()["detail"]
+        real.write_bytes(jobs.SYNTHETIC_PATH.read_bytes())
+        run = wait_for(client, start(client, ticks=4))
+    assert run["status"] == "complete", run["failure_reason"]
+    assert run["config"]["respondents"]["name"] == "respondents.csv"
+
+
+def test_the_synthetic_table_is_the_default(two_runs):
+    """With no setting, an API run records the synthetic table."""
+    client, first, _ = two_runs
+    config = client.get(f"/api/runs/{first}").json()["config"]
+    assert config["respondents"]["name"] == "respondents.synthetic.csv"
+
+
+def test_the_tick_pause_slows_a_run_without_changing_its_result(tmp_path):
+    """TICK_PAUSE_S makes a run take at least the pauses, is not in its configuration, and
+    gives the same final state as a run at full speed. Stopping does not wait it out."""
+    with make_client(tmp_path / "fast.db") as client:
+        fast = wait_for(client, start(client, ticks=4))
+    with make_client(tmp_path / "slow.db", tick_pause_s=0.1) as client:
+        began = time.monotonic()
+        slow = wait_for(client, start(client, ticks=4))
+        assert time.monotonic() - began >= 0.3
+        long_run = start(client, ticks=480)
+        client.post(f"/api/runs/{long_run}/stop")
+        assert wait_for(client, long_run)["status"] == "stopped"
+    assert "tick_pause_s" not in json.dumps(slow["config"])
+    assert slow["config"] == fast["config"]
+    fingerprints = []
+    for name, body in (("fast.db", fast), ("slow.db", slow)):
+        with closing(sqlite3.connect(tmp_path / name)) as conn:
+            row = conn.execute(
+                "SELECT final_fingerprint FROM runs WHERE run_id = ?", (body["run_id"],)
+            ).fetchone()
+        fingerprints.append(row[0])
+    assert fingerprints[0] and fingerprints[0] == fingerprints[1]
+
+
+def test_a_version_3_file_is_upgraded_and_keeps_its_runs(tmp_path):
+    """A database from before run names: a reader can still read it, and a writer adds the
+    new table and version without touching the runs already stored."""
+    path = tmp_path / "old.db"
+    with closing(db.connect_writer(path)) as conn:
+        conn.execute("DROP TABLE run_names")
+        conn.execute("UPDATE schema_meta SET version = 3")
+        conn.execute(
+            "INSERT INTO runs (run_id, config_json, config_hash, seed, map_seed,"
+            " map_fingerprint, code_version) VALUES ('old', '{}', 'h', 1, 1, 'f', 'v')"
+        )
+    with closing(db.connect_reader(path)) as reader:
+        assert db.schema_version(reader) == 3
+    with closing(db.connect_writer(path)) as conn:
+        assert db.schema_version(conn) == db.SCHEMA_VERSION
+        assert conn.execute("SELECT run_id FROM runs").fetchall() == [("old",)]
+        conn.execute("INSERT INTO run_names VALUES ('old', 'kept')")

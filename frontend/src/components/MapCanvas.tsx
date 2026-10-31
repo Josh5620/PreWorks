@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type MouseEvent } from 'react';
-import { TILE_BUILDING, TILE_ROAD, type CityMap, type DisruptionKind } from '../api';
+import { TILE_BUILDING, TILE_ROAD, ZONE_NAMES, type CityMap, type DisruptionKind } from '../api';
 
 /** A disruption to draw: road tiles for roadblocks and closures, a building for construction. */
 export interface MapMark {
@@ -22,14 +22,26 @@ interface Props {
   dots?: MapDot[];
   /** The id of a dot to ring and draw on top of the others. */
   highlight?: number | null;
+  /** The index (0-100) of each zone, to shade zones by how upset they are. */
+  zoneValues?: number[] | null;
   onTileClick?: (tile: number) => void;
+  onDotClick?: (id: number) => void;
   label: string;
 }
 
 const CELL = 16;
+const DOT_HIT = CELL * 0.9;
+// The index at which a zone's shade is at its darkest.
+const SHADE_FULL_AT = 50;
 
 function cssVar(el: Element, name: string): string {
   return getComputedStyle(el).getPropertyValue(name).trim();
+}
+
+/** The zones' shade for an index value: the same scale as the legend's ramp. */
+function shade(heat: string, value: number): string {
+  const alpha = 0.05 + 0.5 * Math.max(0, Math.min(1, value / SHADE_FULL_AT));
+  return `rgba(${heat}, ${alpha.toFixed(3)})`;
 }
 
 // Offsets inside a tile so agents sharing a tile stay visible (up to nine distinct spots).
@@ -38,8 +50,18 @@ const SPOTS: [number, number][] = [
   [0.5, 0.22], [0.5, 0.78], [0.22, 0.5], [0.78, 0.5],
 ];
 
-export default function MapCanvas({ map, marks = [], dots = [], highlight = null, onTileClick, label }: Props) {
+export default function MapCanvas({
+  map,
+  marks = [],
+  dots = [],
+  highlight = null,
+  zoneValues = null,
+  onTileClick,
+  onDotClick,
+  label,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawnDots = useRef<{ id: number; x: number; y: number }[]>([]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -53,13 +75,18 @@ export default function MapCanvas({ map, marks = [], dots = [], highlight = null
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const zoneColors = [cssVar(canvas, '--zone-inner'), cssVar(canvas, '--zone-established'), cssVar(canvas, '--zone-outer')];
+    const heat = cssVar(canvas, '--heat');
+    const zoneColors = zoneValues
+      ? zoneValues.map((v) => shade(heat, v))
+      : [cssVar(canvas, '--zone-inner'), cssVar(canvas, '--zone-established'), cssVar(canvas, '--zone-outer')];
     const road = cssVar(canvas, '--map-road');
     const building = cssVar(canvas, '--map-building');
     const blockColor = cssVar(canvas, '--mark-block');
     const buildColor = cssVar(canvas, '--mark-construction');
     const surface = cssVar(canvas, '--map-surface');
     const accent = cssVar(canvas, '--accent');
+    const text = cssVar(canvas, '--text');
+    const muted = cssVar(canvas, '--muted');
 
     ctx.fillStyle = surface;
     ctx.fillRect(0, 0, w, h);
@@ -75,6 +102,34 @@ export default function MapCanvas({ map, marks = [], dots = [], highlight = null
       } else if (map.tiles[i] === TILE_BUILDING) {
         ctx.fillStyle = building;
         ctx.fillRect(x + 3, y + 3, CELL - 6, CELL - 6);
+      }
+    }
+
+    if (zoneValues) {
+      // Outline the zones, the most upset one strongly, so its shape reads at a glance.
+      const strongest = zoneValues.indexOf(Math.max(...zoneValues));
+      const hasLead = zoneValues.some((v) => v !== zoneValues[strongest]);
+      for (const lead of [false, true]) {
+        ctx.beginPath();
+        for (let i = 0; i < map.tiles.length; i++) {
+          const zone = map.zones[i];
+          const px = i % map.width;
+          const py = Math.floor(i / map.width);
+          const right = px + 1 < map.width ? map.zones[i + 1] : zone;
+          const below = py + 1 < map.height ? map.zones[i + map.width] : zone;
+          const isLead = (other: number) => hasLead && (zone === strongest || other === strongest);
+          if (right !== zone && isLead(right) === lead) {
+            ctx.moveTo((px + 1) * CELL, py * CELL);
+            ctx.lineTo((px + 1) * CELL, (py + 1) * CELL);
+          }
+          if (below !== zone && isLead(below) === lead) {
+            ctx.moveTo(px * CELL, (py + 1) * CELL);
+            ctx.lineTo((px + 1) * CELL, (py + 1) * CELL);
+          }
+        }
+        ctx.lineWidth = lead ? 2.5 : 1;
+        ctx.strokeStyle = lead ? accent : muted;
+        ctx.stroke();
       }
     }
 
@@ -107,6 +162,7 @@ export default function MapCanvas({ map, marks = [], dots = [], highlight = null
     ctx.globalAlpha = 1;
 
     const seen = new Map<number, number>();
+    const positions: { id: number; x: number; y: number }[] = [];
     let ringed: { x: number; y: number; color: string } | null = null;
     for (const dot of dots) {
       const n = seen.get(dot.tile) ?? 0;
@@ -114,6 +170,7 @@ export default function MapCanvas({ map, marks = [], dots = [], highlight = null
       const [ox, oy] = SPOTS[n % SPOTS.length];
       const x = (dot.tile % map.width) * CELL + ox * CELL;
       const y = Math.floor(dot.tile / map.width) * CELL + oy * CELL;
+      if (dot.id !== undefined) positions.push({ id: dot.id, x, y });
       if (highlight !== null && dot.id === highlight) ringed = { x, y, color: dot.color };
       ctx.beginPath();
       ctx.arc(x, y, 3.2, 0, Math.PI * 2);
@@ -123,6 +180,7 @@ export default function MapCanvas({ map, marks = [], dots = [], highlight = null
       ctx.strokeStyle = surface;
       ctx.stroke();
     }
+    drawnDots.current = positions;
     if (ringed) {
       ctx.beginPath();
       ctx.arc(ringed.x, ringed.y, 4.5, 0, Math.PI * 2);
@@ -137,7 +195,32 @@ export default function MapCanvas({ map, marks = [], dots = [], highlight = null
       ctx.strokeStyle = accent;
       ctx.stroke();
     }
-  }, [map, marks, dots, highlight]);
+
+    if (zoneValues) {
+      // Each zone's name and value, at the top of the zone.
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      zoneValues.forEach((value, zone) => {
+        const first = map.zones.indexOf(zone);
+        if (first < 0) return;
+        const row = Math.floor(first / map.width);
+        let lastX = first % map.width;
+        const firstX = lastX;
+        for (let px = firstX; px < map.width && map.zones[row * map.width + px] === zone; px++) lastX = px;
+        const name = ZONE_NAMES[zone] ?? '';
+        const lx = ((firstX + lastX + 1) / 2) * CELL;
+        const ly = row * CELL + CELL * 0.9;
+        const words = `${name}: ${value.toFixed(0)}`;
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = surface;
+        ctx.strokeText(words, lx, ly);
+        ctx.fillStyle = text;
+        ctx.fillText(words, lx, ly);
+      });
+    }
+  }, [map, marks, dots, highlight, zoneValues]);
 
   useEffect(() => {
     draw();
@@ -151,18 +234,32 @@ export default function MapCanvas({ map, marks = [], dots = [], highlight = null
   }, [draw]);
 
   function handleClick(event: MouseEvent<HTMLCanvasElement>) {
-    if (!onTileClick) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.floor(((event.clientX - rect.left) / rect.width) * map.width);
-    const y = Math.floor(((event.clientY - rect.top) / rect.height) * map.height);
+    const fx = (event.clientX - rect.left) / rect.width;
+    const fy = (event.clientY - rect.top) / rect.height;
+    if (onDotClick) {
+      const px = fx * map.width * CELL;
+      const py = fy * map.height * CELL;
+      let nearest: { id: number; distance: number } | null = null;
+      for (const dot of drawnDots.current) {
+        const distance = Math.hypot(dot.x - px, dot.y - py);
+        if (distance <= DOT_HIT && (!nearest || distance < nearest.distance)) nearest = { id: dot.id, distance };
+      }
+      if (nearest) onDotClick(nearest.id);
+    }
+    if (!onTileClick) return;
+    const x = Math.floor(fx * map.width);
+    const y = Math.floor(fy * map.height);
     if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
     onTileClick(y * map.width + x);
   }
 
+  const className = onTileClick ? 'map-canvas clickable' : onDotClick ? 'map-canvas dots' : 'map-canvas';
+
   return (
     <canvas
       ref={canvasRef}
-      className={onTileClick ? 'map-canvas clickable' : 'map-canvas'}
+      className={className}
       style={{ aspectRatio: `${map.width} / ${map.height}` }}
       onClick={handleClick}
       role="img"

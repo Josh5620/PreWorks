@@ -22,7 +22,10 @@ from importlib import resources
 from pathlib import Path
 from typing import Literal
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+# Version 4 only adds `run_names`. A writer upgrades a version 3 file in place, and readers
+# (which never write) can still read one, so results already recorded stay usable.
+UPGRADABLE_VERSIONS = frozenset({3})
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BUSY_TIMEOUT_MS = 5000
 
@@ -244,9 +247,18 @@ def schema_version(conn: sqlite3.Connection) -> int | None:
     return None if row is None else row[0]
 
 
-def _check_version(conn: sqlite3.Connection, path: Path) -> None:
+def _upgrade(conn: sqlite3.Connection) -> None:
+    """Bring an older file that differs only by added tables up to this version."""
+    if schema_version(conn) in UPGRADABLE_VERSIONS:
+        apply_schema(conn)
+        conn.execute("UPDATE schema_meta SET version = ?", (SCHEMA_VERSION,))
+
+
+def _check_version(
+    conn: sqlite3.Connection, path: Path, also: frozenset[int] = frozenset()
+) -> None:
     found = schema_version(conn)
-    if found != SCHEMA_VERSION:
+    if found != SCHEMA_VERSION and found not in also:
         raise SchemaVersionError(f"{path} has schema version {found}, expected {SCHEMA_VERSION}")
 
 
@@ -265,6 +277,7 @@ def connect_writer(path: Path) -> sqlite3.Connection:
         conn.execute("PRAGMA foreign_keys = ON")
         if schema_version(conn) is None:
             apply_schema(conn)
+        _upgrade(conn)
         _check_version(conn, path)
     except BaseException:
         conn.close()
@@ -282,7 +295,7 @@ def connect_reader(path: Path) -> sqlite3.Connection:
     try:
         conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         conn.execute("PRAGMA query_only = ON")
-        _check_version(conn, path)
+        _check_version(conn, path, also=UPGRADABLE_VERSIONS)
     except BaseException:
         conn.close()
         raise
@@ -348,6 +361,18 @@ def set_run_status(
         )
         if cur.rowcount != 1:
             raise KeyError(run_id)
+
+
+def set_run_name(conn: sqlite3.Connection, run_id: str, name: str | None) -> None:
+    """Name a stored run, or clear its name with None."""
+    if name is None:
+        conn.execute("DELETE FROM run_names WHERE run_id = ?", (run_id,))
+    else:
+        conn.execute(
+            "INSERT INTO run_names (run_id, name) VALUES (?, ?)"
+            " ON CONFLICT (run_id) DO UPDATE SET name = excluded.name",
+            (run_id, name),
+        )
 
 
 def set_run_stats(

@@ -10,6 +10,7 @@ operational: they never enter a run's config hash (Stage 3 plan section 3, "Conf
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +27,11 @@ class Settings(BaseSettings):
     sim_model: str | None = None
     judge_model: str = "google/gemini-3.1-flash-lite"
     database_path: Path = Path("data/sandbox.db")
+    # Which table API runs copy residents from. "real" needs survey/respondents.csv (U3).
+    respondents: Literal["synthetic", "real"] = "synthetic"
+    # Seconds between ticks of a run without a live model started from the API, so a person
+    # can watch and stop it. Operational: a no-AI run otherwise ends in about a second.
+    tick_pause_s: float = 0.0
 
     # Live client (Stage 3 plan section 4 "Client"; U4: a $2 spend cap per run).
     openrouter_concurrency: int = 8

@@ -64,7 +64,9 @@ cd frontend
 npm run dev
 ```
 
-Open <http://localhost:5173>. The page shows the backend's status and whether each key is set.
+Open <http://localhost:5173>. Set `RESPONDENTS=real` in `.env` to use the survey table once it is built (see "The survey data"), and `TICK_PAUSE_S` to give a person time to watch a no-AI run.
+
+`npm run e2e` in `frontend/` walks the acceptance-test task sheet in Edge against the real backend, using a throwaway database and free scripted residents. It writes one screenshot per screen to `docs/screens/`.
 
 ## Configuration
 

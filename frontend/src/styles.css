@@ -33,6 +33,7 @@
   --grid: #e6e5e0;
   --window: rgba(192, 58, 58, 0.1);
   --cursor: #52514e;
+  --heat: 192, 58, 58;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -63,6 +64,7 @@
     --grid: #2c2b28;
     --window: rgba(236, 107, 107, 0.14);
     --cursor: #c3c2b7;
+    --heat: 236, 107, 107;
   }
 }
 
@@ -93,6 +95,7 @@
   --grid: #2c2b28;
   --window: rgba(236, 107, 107, 0.14);
   --cursor: #c3c2b7;
+  --heat: 236, 107, 107;
 }
 
 * {
@@ -766,4 +769,319 @@ details.advanced > label:first-of-type {
 
 .reflection {
   color: var(--text-2);
+}
+
+/* Stage 4 */
+
+a.button {
+  display: inline-block;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.35rem 0.8rem;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+a.button:hover,
+button:hover:not(:disabled) {
+  border-color: var(--text-2);
+}
+
+button:focus-visible,
+a.button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.run-list-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.run-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.field-hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tool-note {
+  margin: 0 0 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border-left: 3px solid var(--accent);
+  font-size: 0.875rem;
+}
+
+.map-canvas.dots {
+  cursor: pointer;
+}
+
+/* Viewer: heading, actions and area view */
+
+.viewer-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.viewer-title h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.rename {
+  display: flex;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 12rem;
+}
+
+.rename input {
+  flex: 1;
+}
+
+.viewer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.run-notice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--warn);
+  border-radius: 6px;
+  color: var(--warn);
+  font-size: 0.875rem;
+}
+
+.run-details {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+
+.run-details summary {
+  cursor: pointer;
+  color: var(--text-2);
+}
+
+.details-grid,
+.traits {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.1rem 0.75rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+.details-grid dt,
+.traits dt {
+  color: var(--muted);
+}
+
+.details-grid dd,
+.traits dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.area-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.area-strip li {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.area-strip li.strongest {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.area-strip .num {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.area-ramp {
+  width: 6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  background: linear-gradient(to right, rgba(var(--heat), 0.05), rgba(var(--heat), 0.55));
+  border: 1px solid var(--border);
+}
+
+label.toggle.compact {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+/* Resident */
+
+.resident-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.resident h3 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 0.9rem;
+}
+
+.resident-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  font-size: 0.875rem;
+}
+
+.resident-list li {
+  padding: 0.35rem 0;
+}
+
+.resident-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.resident-list li.later {
+  color: var(--muted);
+}
+
+.resident-why {
+  display: block;
+  color: var(--text-2);
+}
+
+/* Compare */
+
+.compare {
+  display: grid;
+  gap: 1rem;
+}
+
+.compare-picker ul {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.compare-picker label {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  color: var(--text);
+}
+
+.compare-verdict {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 0.4rem 0.6rem;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.compare-table thead th {
+  border-top: none;
+  font-weight: 600;
+}
+
+.compare-table .num {
+  display: block;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-table td.worst .num {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.compare-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .compare-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .area-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Keep the map in view while reading a long resident panel. The map is at the top of its card,
+   so on a short screen only the legend below it waits for the end of the page. */
+@media (min-width: 1101px) and (min-height: 600px) {
+  .viewer-map {
+    position: sticky;
+    top: 0.5rem;
+  }
 }

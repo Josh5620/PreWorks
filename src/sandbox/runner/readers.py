@@ -165,6 +165,16 @@ def list_runs(conn: sqlite3.Connection, *, newest_first: bool = False) -> list[s
     return [r[0] for r in rows]
 
 
+def run_names(conn: sqlite3.Connection) -> dict[str, str]:
+    """Every named run's name. Empty on a version 3 file, which has no names yet."""
+    conn = _read_only(conn)
+    if not conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'run_names'"
+    ).fetchone():
+        return {}
+    return dict(conn.execute("SELECT run_id, name FROM run_names"))
+
+
 def run_summary(conn: sqlite3.Connection, run_id: str) -> RunSummary | None:
     """A run's status and configuration, or None if there is no such run."""
     row = (
@@ -360,3 +370,85 @@ def tick_decisions(conn: sqlite3.Connection, run_id: str, tick: int) -> list[Tic
             )
         )
     return out
+
+
+@dataclass(frozen=True)
+class AgentProfile:
+    agent_id: int
+    code: str
+    zone: int
+
+
+@dataclass(frozen=True)
+class AgentMemory:
+    memory_id: int
+    tick: int
+    kind: str
+    content: str
+
+
+@dataclass(frozen=True)
+class ScopeSummary:
+    """One index series in four numbers. Higher is worse."""
+
+    mean: float
+    peak: float
+    peak_tick: int
+    final: float
+
+
+def agent_profile(conn: sqlite3.Connection, run_id: str, agent_id: int) -> AgentProfile | None:
+    """An agent's trait code and home zone, or None if the run has no such agent."""
+    row = (
+        _read_only(conn)
+        .execute(
+            "SELECT agent_id, code, zone FROM agents WHERE run_id = ? AND agent_id = ?",
+            (run_id, agent_id),
+        )
+        .fetchone()
+    )
+    return None if row is None else AgentProfile(*row)
+
+
+def agent_burden(conn: sqlite3.Connection, run_id: str, agent_id: int) -> list[tuple[int, float]]:
+    """(tick, burden) for one agent, in tick order."""
+    rows = _read_only(conn).execute(
+        "SELECT tick, burden FROM agent_ticks WHERE run_id = ? AND agent_id = ? ORDER BY tick",
+        (run_id, agent_id),
+    )
+    return [(r[0], r[1]) for r in rows]
+
+
+def agent_decisions(
+    conn: sqlite3.Connection, run_id: str, agent_id: int
+) -> list[tuple[int, TickDecision]]:
+    """(tick, call) for every call one agent made, in tick order."""
+    ticks = _read_only(conn).execute(
+        "SELECT DISTINCT tick FROM decisions WHERE run_id = ? AND agent_id = ? ORDER BY tick",
+        (run_id, agent_id),
+    )
+    return [
+        (tick, d)
+        for (tick,) in ticks.fetchall()
+        for d in tick_decisions(conn, run_id, tick)
+        if d.agent_id == agent_id
+    ]
+
+
+def agent_memories(conn: sqlite3.Connection, run_id: str, agent_id: int) -> list[AgentMemory]:
+    """One agent's memories, in the order they were formed."""
+    rows = _read_only(conn).execute(
+        "SELECT memory_id, tick, kind, content FROM memories WHERE run_id = ? AND agent_id = ?"
+        " ORDER BY tick, memory_id",
+        (run_id, agent_id),
+    )
+    return [AgentMemory(*r) for r in rows]
+
+
+def summarise_index(points: list[IndexPoint]) -> ScopeSummary:
+    """The mean, the peak and its first tick, and the last value of one series."""
+    if not points:
+        return ScopeSummary(0.0, 0.0, 0, 0.0)
+    peak = max(points, key=lambda p: p.value)
+    mean = sum(p.value for p in points) / len(points)
+    return ScopeSummary(mean, peak.value, peak.tick, points[-1].value)

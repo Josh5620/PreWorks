@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  DEFAULT_MAP_HEIGHT,
+  DEFAULT_MAP_WIDTH,
+  KIND_LABELS,
+  ZONE_NAMES,
   dayOf,
   deciderLabel,
+  exportUrl,
   fetchAgents,
   fetchDecisions,
   fetchFrame,
@@ -11,6 +16,11 @@ import {
   isNight,
   mapSeedOf,
   phaseOf,
+  plainError,
+  renameRun,
+  residentsLabel,
+  runLabel,
+  tickLabel,
   type AgentState,
   type CityMap,
   type DecisionEntry,
@@ -22,13 +32,18 @@ import {
 import DecisionList from './DecisionList';
 import IndexChart, { type ChartWindow } from './IndexChart';
 import MapCanvas, { type MapDot, type MapMark } from './MapCanvas';
+import ResidentPanel from './ResidentPanel';
 import { ZoneLegend } from './SetupPanel';
 
 interface Props {
   run: RunStatusResponse;
+  onReuse: (run: RunStatusResponse) => void;
+  onCompare: () => void;
+  onRenamed: (run: RunStatusResponse) => void;
 }
 
 const SPEEDS = [1, 2, 4, 8, 16];
+const ZONE_SCOPES = ['inner', 'established', 'outer'] as const;
 
 /** Blue (calm) to red at burden 0.5 and above. */
 export function burdenColor(burden: number): string {
@@ -43,28 +58,136 @@ interface TickData {
   decisions: DecisionEntry[];
 }
 
-function RunHeader({ run, stats }: { run: RunStatusResponse; stats: RunStats | null }) {
+function RunHeader({ run, onReuse, onCompare, onRenamed }: Props) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(run.name ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    try {
+      const updated = await renameRun(run.run_id, name.trim() || null);
+      setEditing(false);
+      onRenamed({ ...run, name: updated.name });
+    } catch (e) {
+      setError(plainError((e as Error).message));
+    }
+  }
+
   return (
     <header className="viewer-head">
-      <h2 className="run-id">{run.run_id}</h2>
-      <span className="badge">{deciderLabel(run)}</span>
-      {run.invalid && (
-        <span className="badge badge-bad" title="More than 2% of its decisions were lost (D7)">
-          invalid
-        </span>
-      )}
-      {stats && run.decider !== 'none' && (
-        <span className="muted small-text">
-          {stats.decisions} decisions · {(stats.lost_rate * 100).toFixed(1)}% lost · {stats.reflections}{' '}
-          reflections · {stats.calls} calls · ${stats.cost.toFixed(4)}
-          {stats.output_fallback ? ' · JSON-mode fallback' : ''}
-        </span>
-      )}
+      <div className="viewer-title">
+        {editing ? (
+          <form className="rename" onSubmit={save}>
+            <input
+              aria-label="Run name"
+              value={name}
+              maxLength={80}
+              placeholder="Name this run, for example Scenario A"
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+            />
+            <button type="submit" className="primary small">
+              Save name
+            </button>
+            <button type="button" className="small" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <>
+            <h2>{runLabel(run)}</h2>
+            <button
+              type="button"
+              className="link small-text"
+              onClick={() => {
+                setName(run.name ?? '');
+                setEditing(true);
+              }}
+            >
+              {run.name ? 'Rename' : 'Name this run'}
+            </button>
+            <span className="badge">{deciderLabel(run)}</span>
+          </>
+        )}
+        {run.invalid && (
+          <span className="badge badge-bad" title="More than 2% of its AI replies were lost">
+            invalid
+          </span>
+        )}
+      </div>
+      {error && <p className="bad small-text">{error}</p>}
+      <div className="viewer-actions">
+        <button type="button" onClick={() => onReuse(run)}>
+          Reuse settings
+        </button>
+        <button type="button" onClick={onCompare}>
+          Compare runs
+        </button>
+        <a className="button" href={exportUrl(run.run_id)} download>
+          Export data
+        </a>
+      </div>
     </header>
   );
 }
 
-export default function Viewer({ run }: Props) {
+function RunDetails({ run, stats }: { run: RunStatusResponse; stats: RunStats | null }) {
+  const disruptions = run.config.disruptions ?? [];
+  const decision = run.config.decision;
+  return (
+    <details className="run-details">
+      <summary>Run details</summary>
+      <dl className="details-grid">
+        <dt>Residents</dt>
+        <dd>
+          {run.config.n_agents}. {residentsLabel(run.config)}
+        </dd>
+        <dt>Seed, map seed</dt>
+        <dd>
+          {run.config.seed}, {mapSeedOf(run.config)}
+        </dd>
+        <dt>Length</dt>
+        <dd>
+          {run.n_ticks} ticks ({Math.ceil(run.n_ticks / 4)} days)
+        </dd>
+        <dt>Disruptions</dt>
+        <dd>
+          {disruptions.length === 0
+            ? 'None'
+            : disruptions
+                .map(
+                  (d) =>
+                    `${KIND_LABELS[d.kind]}, severity ${d.severity}, from ${tickLabel(d.start_tick).toLowerCase()} for ${d.duration} ticks`,
+                )
+                .join('; ')}
+        </dd>
+        <dt>Who decided</dt>
+        <dd>
+          {run.model ?? deciderLabel(run)}
+          {decision?.activation === 'full' ? ', every resident every tick' : ''}
+          {decision?.memory === false ? ', memory off' : ''}
+        </dd>
+        {stats && run.decider !== 'none' && (
+          <>
+            <dt>AI replies</dt>
+            <dd>
+              {stats.decisions} decisions, {(stats.lost_rate * 100).toFixed(1)}% lost, {stats.reflections} reflections,{' '}
+              {stats.calls} calls, ${stats.cost.toFixed(4)}
+              {stats.output_fallback ? ', plain JSON fallback' : ''}
+            </dd>
+          </>
+        )}
+        <dt>Run ID</dt>
+        <dd>{run.run_id}</dd>
+      </dl>
+    </details>
+  );
+}
+
+export default function Viewer(props: Props) {
+  const { run } = props;
   const nTicks = run.status === 'complete' ? run.n_ticks : run.ticks_done;
   const [map, setMap] = useState<CityMap | null>(null);
   const [index, setIndex] = useState<IndexSeries | null>(null);
@@ -75,6 +198,7 @@ export default function Viewer({ run }: Props) {
   const [speed, setSpeed] = useState(4);
   const [stats, setStats] = useState<RunStats | null>(null);
   const [highlight, setHighlight] = useState<number | null>(null);
+  const [showAreas, setShowAreas] = useState(true);
   const hasDecisions = run.decider !== 'none';
 
   // Per-tick cache of frames and agent states, filled lazily. `version` re-renders on arrival.
@@ -83,6 +207,8 @@ export default function Viewer({ run }: Props) {
   const [version, setVersion] = useState(0);
   const currentRun = useRef(run.run_id);
   const mapSeed = mapSeedOf(run.config);
+  const mapWidth = run.config.map?.width ?? DEFAULT_MAP_WIDTH;
+  const mapHeight = run.config.map?.height ?? DEFAULT_MAP_HEIGHT;
 
   useEffect(() => {
     let cancelled = false;
@@ -102,7 +228,7 @@ export default function Viewer({ run }: Props) {
         .then((s) => !cancelled && setStats(s))
         .catch((e: Error) => !cancelled && setError(`Stats: ${e.message}`));
     }
-    fetchMap(mapSeed)
+    fetchMap(mapSeed, mapWidth, mapHeight)
       .then((m) => !cancelled && setMap(m))
       .catch((e: Error) => !cancelled && setError(`Map: ${e.message}`));
     fetchIndex(run.run_id)
@@ -111,7 +237,7 @@ export default function Viewer({ run }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [run.run_id, mapSeed, hasDecisions]);
+  }, [run.run_id, mapSeed, mapWidth, mapHeight, hasDecisions]);
 
   const ensure = useCallback(
     (t: number) => {
@@ -168,6 +294,11 @@ export default function Viewer({ run }: Props) {
     }
   }
 
+  function seek(t: number) {
+    setTick(t);
+    setStep(0);
+  }
+
   // Playback: advance one step per interval, waiting while the next tick is still loading.
   useEffect(() => {
     if (!playing) return;
@@ -205,11 +336,16 @@ export default function Viewer({ run }: Props) {
     });
   }, [map, data, step]);
 
-  const windows: ChartWindow[] = disruptions.map((d) => ({ start: d.start_tick, end: d.start_tick + d.duration }));
+  // Each zone's index at this tick, for the area view.
+  const zoneValues = useMemo(() => {
+    if (!index) return null;
+    const values = ZONE_SCOPES.map((scope) => index[scope].find(([t]) => t === tick)?.[1]);
+    return values.every((v): v is number => v !== undefined) ? values : null;
+  }, [index, tick]);
+  const strongest = zoneValues ? zoneValues.indexOf(Math.max(...zoneValues)) : -1;
+  const hasStrongest = zoneValues !== null && zoneValues.some((v) => v !== zoneValues[strongest]);
 
-  const meanBurden = data && data.agents.length
-    ? data.agents.reduce((sum, a) => sum + a.burden, 0) / data.agents.length
-    : null;
+  const windows: ChartWindow[] = disruptions.map((d) => ({ start: d.start_tick, end: d.start_tick + d.duration }));
   const travelling = data ? data.agents.filter((a) => a.travelled).length : null;
 
   if (nTicks < 1) {
@@ -218,12 +354,19 @@ export default function Viewer({ run }: Props) {
 
   return (
     <div className="viewer">
-      <RunHeader run={run} stats={stats} />
+      <RunHeader {...props} />
+      {run.status === 'stopped' && (
+        <p className="run-notice">
+          This run was stopped after {run.ticks_done} of {run.n_ticks} ticks, so it is not complete. You can replay what
+          it finished, but it cannot be compared.
+        </p>
+      )}
+      <RunDetails run={run} stats={stats} />
       <section className="card viewer-map">
         <div className="viewer-status" aria-live="polite">
-          <span><strong>Day {dayOf(tick)}</strong> · {phaseOf(tick)}</span>
+          <span><strong>Day {dayOf(tick)}</strong>, {phaseOf(tick).toLowerCase()}</span>
           <span>Tick {tick} of {nTicks - 1}</span>
-          <span>{night ? 'Night: agents at home, no movement' : `Step ${step + 1} of ${nSteps}`}</span>
+          <span>{night ? 'Night: residents stay home' : `Step ${step + 1} of ${nSteps}`}</span>
         </div>
         {error && <p className="bad">{error}</p>}
         {map ? (
@@ -232,6 +375,8 @@ export default function Viewer({ run }: Props) {
             marks={marks}
             dots={dots}
             highlight={highlight}
+            zoneValues={showAreas ? zoneValues : null}
+            onDotClick={setHighlight}
             label={`Town map at tick ${tick}, step ${step + 1}`}
           />
         ) : (
@@ -252,7 +397,7 @@ export default function Viewer({ run }: Props) {
             Speed
             <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
               {SPEEDS.map((s) => (
-                <option key={s} value={s}>{s} steps/s</option>
+                <option key={s} value={s}>{s} steps a second</option>
               ))}
             </select>
           </label>
@@ -264,38 +409,75 @@ export default function Viewer({ run }: Props) {
             min={0}
             max={nTicks - 1}
             value={tick}
-            onChange={(e) => {
-              setTick(Number(e.target.value));
-              setStep(0);
-            }}
+            onChange={(e) => seek(Number(e.target.value))}
           />
         </label>
-        <ZoneLegend />
+        {showAreas && zoneValues && (
+          <ul className="area-strip" aria-label="How upset each area is at this moment">
+            {zoneValues.map((value, zone) => (
+              <li key={zone} className={hasStrongest && zone === strongest ? 'strongest' : undefined}>
+                {ZONE_NAMES[zone]}
+                <span className="num">{value.toFixed(1)}</span>
+                {hasStrongest && zone === strongest ? 'Most upset now' : ' '}
+              </li>
+            ))}
+          </ul>
+        )}
+        <label className="toggle compact">
+          <input type="checkbox" checked={showAreas} onChange={(e) => setShowAreas(e.target.checked)} />
+          Shade each area by how upset it is
+        </label>
+        {showAreas ? (
+          <>
+            <ZoneLegend zones={false} />
+            <div className="burden-scale">
+              <span>Area: calm</span>
+              <span className="area-ramp" />
+              <span>very upset</span>
+            </div>
+          </>
+        ) : (
+          <ZoneLegend />
+        )}
         <div className="burden-scale">
-          <span>Calm</span>
+          <span>Resident: calm</span>
           <span className="burden-ramp" />
-          <span>Burden 0.5 or more</span>
+          <span>very upset</span>
         </div>
         {data && (
           <p className="hint">
-            Mean burden {meanBurden === null ? '–' : meanBurden.toFixed(2)} · {travelling} of {data.agents.length} agents
-            travelled this tick
+            {travelling} of {data.agents.length} residents made a trip at this moment. Click a resident on the map to see
+            their history.
           </p>
         )}
       </section>
       <div className="viewer-side">
         <section className="card viewer-chart">
           {index ? (
-            <IndexChart series={index} nTicks={nTicks} tick={tick} windows={windows} onSeek={(t) => { setTick(t); setStep(0); }} />
+            <IndexChart series={index} nTicks={nTicks} tick={tick} windows={windows} onSeek={seek} />
           ) : (
             !error && <p>Loading index…</p>
           )}
         </section>
+        {highlight !== null && (
+          <ResidentPanel
+            key={highlight}
+            runId={run.run_id}
+            agentId={highlight}
+            tick={tick}
+            nTicks={nTicks}
+            windows={windows}
+            map={map}
+            onSeek={seek}
+            onClose={() => setHighlight(null)}
+          />
+        )}
         <DecisionList
           decisions={data ? data.decisions : null}
           hasDecisions={hasDecisions}
           selected={highlight}
           onSelect={setHighlight}
+          map={map}
         />
       </div>
     </div>

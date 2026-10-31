@@ -1,6 +1,8 @@
 // Typed client for the sandbox API. Vite proxies /api to the backend on port 8000.
 import type {
   AgentState,
+  CompareResult,
+  CompareRun,
   DecisionEntry,
   DisruptionRequest,
   FramePositions,
@@ -8,13 +10,28 @@ import type {
   MapPlace,
   MapView,
   ModelList,
+  ResidentDecision,
+  ResidentDetail,
+  ResidentMemory,
   RunAccepted,
   RunInfo,
   RunRequest as GeneratedRunRequest,
   RunStats,
 } from './generated/types';
 
-export type { AgentState, DecisionEntry, DisruptionRequest, IndexSeries, ModelList, RunStats };
+export type {
+  AgentState,
+  CompareResult,
+  CompareRun,
+  DecisionEntry,
+  DisruptionRequest,
+  IndexSeries,
+  ModelList,
+  ResidentDecision,
+  ResidentDetail,
+  ResidentMemory,
+  RunStats,
+};
 
 export interface Health {
   status: string;
@@ -22,6 +39,7 @@ export interface Health {
   sim_model: string | null;
   openrouter_key_set: boolean;
   gemini_key_set: boolean;
+  respondents: 'synthetic' | 'real';
 }
 
 export type DisruptionKind = DisruptionRequest['kind'];
@@ -68,6 +86,13 @@ export interface RunConfig {
   map?: { seed?: number; width?: number; height?: number };
   distance_rule?: boolean;
   disruptions?: ConfigDisruption[];
+  respondents?: { name?: string };
+  decision?: {
+    decider?: Decider;
+    model?: string | null;
+    activation?: Activation;
+    memory?: boolean;
+  };
   [key: string]: unknown;
 }
 
@@ -126,8 +151,8 @@ export function fetchHealth(): Promise<Health> {
   return request<Health>('/api/health');
 }
 
-export function fetchMap(seed: number): Promise<CityMap> {
-  return request<CityMap>(`/api/map?seed=${encodeURIComponent(seed)}`);
+export function fetchMap(seed: number, width = DEFAULT_MAP_WIDTH, height = DEFAULT_MAP_HEIGHT): Promise<CityMap> {
+  return request<CityMap>(`/api/map?seed=${encodeURIComponent(seed)}&width=${width}&height=${height}`);
 }
 
 export function createRun(body: RunRequest): Promise<RunAccepted> {
@@ -178,6 +203,32 @@ export function fetchModels(): Promise<ModelList> {
   return request<ModelList>('/api/models');
 }
 
+export function stopRun(runId: string): Promise<RunStatusResponse> {
+  return request<RunStatusResponse>(`/api/runs/${encodeURIComponent(runId)}/stop`, { method: 'POST' });
+}
+
+export function renameRun(runId: string, name: string | null): Promise<RunStatusResponse> {
+  return request<RunStatusResponse>(`/api/runs/${encodeURIComponent(runId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function fetchResident(runId: string, agentId: number): Promise<ResidentDetail> {
+  return request<ResidentDetail>(`/api/runs/${encodeURIComponent(runId)}/residents/${agentId}`);
+}
+
+export function compareRuns(runIds: string[]): Promise<CompareResult> {
+  const query = runIds.map((id) => `runs=${encodeURIComponent(id)}`).join('&');
+  return request<CompareResult>(`/api/compare?${query}`);
+}
+
+/** Where the browser downloads a run's data from. */
+export function exportUrl(runId: string): string {
+  return `/api/runs/${encodeURIComponent(runId)}/export`;
+}
+
 /** How each decider is named in the UI. */
 export const DECIDER_LABELS: Record<Decider, string> = {
   none: 'Distance rule (no AI)',
@@ -187,15 +238,81 @@ export const DECIDER_LABELS: Record<Decider, string> = {
   replay: 'Replay',
 };
 
-/** A short label for a run's decider: the model for a live run. */
-export function deciderLabel(run: { decider: Decider; model: string | null }): string {
-  return run.decider === 'live' && run.model ? run.model : DECIDER_LABELS[run.decider];
+/** A short label for a run's decider. */
+export function deciderLabel(run: { decider: Decider }): string {
+  return DECIDER_LABELS[run.decider];
+}
+
+export const KIND_LABELS: Record<DisruptionKind, string> = {
+  roadblock: 'Roadblock',
+  road_closure: 'Road closure',
+  construction: 'Construction',
+};
+
+export const STATUS_LABELS: Record<RunStatus, string> = {
+  pending: 'Waiting',
+  running: 'Running',
+  complete: 'Complete',
+  failed: 'Failed',
+  stopped: 'Stopped',
+};
+
+/** What a run's setup comes to, for a run nobody has named. */
+export function describeRun(run: { decider: Decider; config: RunConfig }): string {
+  const kinds = (run.config.disruptions ?? []).map((d) => KIND_LABELS[d.kind]);
+  const what = kinds.length === 0 ? 'No disruption' : kinds.length === 1 ? kinds[0] : `${kinds.length} disruptions`;
+  const who = run.decider === 'none' ? 'no AI' : run.decider === 'live' ? 'AI model' : DECIDER_LABELS[run.decider];
+  return `${what}, ${who}, seed ${run.config.seed ?? '?'}`;
+}
+
+/** The name people see: the one it was given, else what its setup comes to. */
+export function runLabel(run: { name?: string | null; decider: Decider; config: RunConfig }): string {
+  return run.name ?? describeRun(run);
+}
+
+/** Whose answers a run's residents were copied from. */
+export function residentsLabel(config: RunConfig): string {
+  return config.respondents?.name === 'respondents.csv'
+    ? 'Residents copied from real survey responses'
+    : 'Made-up test residents';
+}
+
+/** A backend message without its failure code ("placement: ..."), for reading. */
+export function plainError(message: string): string {
+  if (/best of \d+ sets for \d+ agents/.test(message)) {
+    return 'That is too few residents to match the survey with this seed. Try 40, or another seed.';
+  }
+  const text = message.replace(/^(placement|setup|auth|error|stopped):\s*/, '');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const PLACE_KINDS: Record<Place['kind'], string> = {
+  home: 'a home',
+  work: 'a workplace',
+  shop: 'a shop',
+  civic: 'a public building',
+  park: 'a park',
+};
+
+export function placeLabel(map: CityMap | null, placeId: number): string {
+  const place = map?.places.find((p) => p.place_id === placeId);
+  if (!place) return `place ${placeId}`;
+  return `${PLACE_KINDS[place.kind]} in the ${ZONE_NAMES[place.zone].toLowerCase()}`;
+}
+
+/** Stored text with the model's ids ("A12", "P301") written out for a reader. */
+export function plainRefs(text: string, map: CityMap | null): string {
+  return text
+    .replace(/\bA(\d+)\b/g, 'Resident $1')
+    .replace(/\bP(\d+)\b/g, (_, id: string) => placeLabel(map, Number(id)));
 }
 
 // ---- Time helpers -------------------------------------------------------------------
 
 export const TICKS_PER_DAY = 4;
 export const PHASES = ['Morning', 'Midday', 'Evening', 'Night'] as const;
+export const DEFAULT_MAP_WIDTH = 41;
+export const DEFAULT_MAP_HEIGHT = 31;
 
 export function isNight(tick: number): boolean {
   return tick % TICKS_PER_DAY === TICKS_PER_DAY - 1;
@@ -207,6 +324,11 @@ export function dayOf(tick: number): number {
 
 export function phaseOf(tick: number): string {
   return PHASES[tick % TICKS_PER_DAY];
+}
+
+/** "Day 3, morning". */
+export function tickLabel(tick: number): string {
+  return `Day ${dayOf(tick)}, ${phaseOf(tick).toLowerCase()}`;
 }
 
 /** The map seed a run used, wherever the config keeps it. */

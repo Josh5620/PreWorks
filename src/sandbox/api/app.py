@@ -1,20 +1,22 @@
 """The HTTP API for the viewer: the map, starting runs, and reading a run's progress, index,
 movement frames and agent rows; for Stage 3, the decisions made at a tick, a run's decision
-stats and the models a live run can name. Request and response bodies are in `api.schemas`.
+stats and the models a live run can name; for Stage 4, stopping and naming a run, one
+resident across a run, comparing runs and exporting one. Bodies are in `api.schemas`.
 
 Runs execute on a background thread (`api.jobs.RunQueue`) and write to the configured
 database (`Settings.database_path`, resolved from the repo root). Every read opens its own
 read-only connection and closes it, so reads go on while a run is being written.
 """
 
+import re
 import sqlite3
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager, closing, contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi import Path as PathParam
 from pydantic import BaseModel
 
@@ -22,21 +24,31 @@ from sandbox import __version__
 from sandbox.api import jobs
 from sandbox.api.schemas import (
     AgentState,
+    CompareResult,
+    CompareRun,
     DecisionEntry,
     FramePositions,
     IndexSeries,
+    IndexSummaries,
     MapPlace,
     MapView,
     ModelList,
+    ResidentDecision,
+    ResidentDetail,
+    ResidentMemory,
+    ResidentTrait,
     RunAccepted,
     RunInfo,
+    RunRename,
     RunRequest,
     RunStats,
+    ScopeSummary,
 )
 from sandbox.domain.citymap import MapError
+from sandbox.domain.persona import TRAITS, decode
 from sandbox.providers.models import CAPABILITIES
-from sandbox.runner import readers
-from sandbox.runner.db import connect_writer, resolve_db_path
+from sandbox.runner import export, readers
+from sandbox.runner.db import connect_writer, resolve_db_path, set_run_name
 from sandbox.runner.frames import InPlace, OnRoad, Position
 from sandbox.runner.run import new_run_id
 from sandbox.settings import Settings, get_settings
@@ -44,6 +56,8 @@ from sandbox.settings import Settings, get_settings
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 Tick = Annotated[int, PathParam(ge=0)]
 NO_STATS = readers.DecisionStats(0, 0, 0.0, 0, 0, 0, 0.0)  # a run not stored yet
+ACTIVE_STATUSES = ("pending", "running")
+MAX_COMPARED = 6
 
 
 class Health(BaseModel):
@@ -52,6 +66,7 @@ class Health(BaseModel):
     sim_model: str | None
     openrouter_key_set: bool
     gemini_key_set: bool
+    respondents: str
 
 
 def _db_path(settings: Settings) -> Path:
@@ -70,9 +85,10 @@ def _reader(settings: Settings) -> Iterator[sqlite3.Connection | None]:
         yield conn
 
 
-def _info(summary: readers.RunSummary) -> RunInfo:
+def _info(summary: readers.RunSummary, name: str | None = None) -> RunInfo:
     return RunInfo(
         run_id=summary.run_id,
+        name=name,
         status=summary.status,
         ticks_done=summary.ticks_done,
         n_ticks=summary.n_ticks,
@@ -89,6 +105,7 @@ def _job_info(job: jobs.Job) -> RunInfo:
     decision = job.config.get("decision") or {}
     return RunInfo(
         run_id=job.run_id,
+        name=job.name,
         status=job.status,
         ticks_done=0,
         n_ticks=job.n_ticks,
@@ -155,7 +172,8 @@ def create_app() -> FastAPI:
         job = queue.job(run_id)
         summary = None if conn is None else readers.run_summary(conn, run_id)
         if summary is not None:
-            return _info(summary)
+            name = job.name if job is not None else readers.run_names(conn).get(run_id)
+            return _info(summary, name)
         if job is not None:
             return _job_info(job)
         raise HTTPException(404, f"no run {run_id}")
@@ -169,12 +187,17 @@ def create_app() -> FastAPI:
             sim_model=settings.sim_model,
             openrouter_key_set=settings.openrouter_api_key is not None,
             gemini_key_set=settings.gemini_api_key is not None,
+            respondents=settings.respondents,
         )
 
     @app.get("/api/map", response_model=MapView)
-    def get_map(seed: Annotated[int, Query(ge=0)] = 1) -> MapView:
+    def get_map(
+        seed: Annotated[int, Query(ge=0)] = 1,
+        width: Annotated[int, Query(ge=11, le=101)] = 41,
+        height: Annotated[int, Query(ge=11, le=101)] = 31,
+    ) -> MapView:
         try:
-            city = jobs.city_for(seed)
+            city = jobs.city_for(seed, width, height)
         except MapError as e:
             raise HTTPException(400, f"setup: {e}") from e
         return MapView(
@@ -210,7 +233,7 @@ def create_app() -> FastAPI:
             config = jobs.check_request(body, settings)
         except jobs.RequestError as e:
             raise HTTPException(400, str(e)) from e
-        job = queue.submit(_db_path(settings), new_run_id(), config, settings)
+        job = queue.submit(_db_path(settings), new_run_id(), config, settings, body.name)
         return RunAccepted(run_id=job.run_id, status=job.status)
 
     @app.get("/api/runs", response_model=list[RunInfo])
@@ -218,17 +241,38 @@ def create_app() -> FastAPI:
         queued = queue.jobs()
         with _reader(settings) as conn:
             stored = [] if conn is None else readers.list_runs(conn, newest_first=True)
+            names = {} if conn is None else readers.run_names(conn)
+            names |= {j.run_id: j.name for j in queued}
             out = [_job_info(j) for j in queued if j.run_id not in stored]
             for run_id in stored:
                 summary = readers.run_summary(conn, run_id)
                 if summary is not None:
-                    out.append(_info(summary))
+                    out.append(_info(summary, names.get(run_id)))
         return out
 
     @app.get("/api/runs/{run_id}", response_model=RunInfo)
     def get_run(run_id: str, settings: SettingsDep) -> RunInfo:
         with _reader(settings) as conn:
             return find_run(conn, run_id)
+
+    @app.patch("/api/runs/{run_id}", response_model=RunInfo)
+    def rename_run(run_id: str, body: RunRename, settings: SettingsDep) -> RunInfo:
+        with _reader(settings) as conn:
+            find_run(conn, run_id)
+        if not queue.rename(run_id, body.name):
+            with closing(connect_writer(_db_path(settings))) as writer:
+                set_run_name(writer, run_id, body.name)
+        with _reader(settings) as conn:
+            return find_run(conn, run_id)
+
+    @app.post("/api/runs/{run_id}/stop", response_model=RunInfo, status_code=202)
+    def stop_run(run_id: str, settings: SettingsDep) -> RunInfo:
+        """Ask a run to stop after its current tick; it is then listed as stopped."""
+        with _reader(settings) as conn:
+            info = find_run(conn, run_id)
+            if not queue.stop(run_id):
+                raise HTTPException(409, f"run {run_id} is {info.status}, not running here")
+            return info
 
     @app.get("/api/runs/{run_id}/index", response_model=IndexSeries)
     def get_index(run_id: str, settings: SettingsDep) -> IndexSeries:
@@ -276,6 +320,88 @@ def create_app() -> FastAPI:
             calls = readers.tick_decisions(conn, run_id, tick)
             zones = readers.agent_zones(conn, run_id) if calls else []
         return [_entry(d, zones[d.agent_id]) for d in calls]
+
+    @app.get("/api/runs/{run_id}/residents/{agent_id}", response_model=ResidentDetail)
+    def get_resident(run_id: str, agent_id: Tick, settings: SettingsDep) -> ResidentDetail:
+        with _reader(settings) as conn:
+            profile = None if conn is None else readers.agent_profile(conn, run_id, agent_id)
+            if profile is None:
+                raise HTTPException(404, f"run {run_id} has no resident {agent_id}")
+            burden = readers.agent_burden(conn, run_id, agent_id)
+            calls = readers.agent_decisions(conn, run_id, agent_id)
+            memories = readers.agent_memories(conn, run_id, agent_id)
+        persona = decode(profile.code)
+        return ResidentDetail(
+            agent_id=agent_id,
+            zone=profile.zone,
+            traits=[
+                ResidentTrait(name=t.name, value=persona.label(t.key))
+                for t in TRAITS
+                if t.key != "zone"
+            ],
+            burden=burden,
+            decisions=[
+                ResidentDecision(tick=tick, decision=_entry(d, profile.zone)) for tick, d in calls
+            ],
+            memories=[
+                ResidentMemory(memory_id=m.memory_id, tick=m.tick, kind=m.kind, content=m.content)
+                for m in memories
+            ],
+        )
+
+    @app.get("/api/runs/{run_id}/export")
+    def export_run(run_id: str, settings: SettingsDep) -> Response:
+        """The run's data as a zip of CSV files and its configuration."""
+        with _reader(settings) as conn:
+            info = find_run(conn, run_id)
+            if info.status in ACTIVE_STATUSES or conn is None:
+                raise HTTPException(409, f"run {run_id} is {info.status}; export it when it ends")
+            summary = readers.run_summary(conn, run_id)
+            if summary is None:
+                raise HTTPException(409, f"run {run_id} never started, so it has no data")
+            body = export.run_zip(conn, summary, info.name)
+        stem = re.sub(r"[^A-Za-z0-9_-]+", "-", info.name or run_id).strip("-") or run_id
+        return Response(
+            body,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{stem}.zip"'},
+        )
+
+    @app.get("/api/compare", response_model=CompareResult)
+    def compare_runs(
+        settings: SettingsDep, runs: Annotated[list[str], Query(min_length=2)]
+    ) -> CompareResult:
+        """Two or more finished runs. A run cut short or marked invalid (D7) is refused: it
+        would be compared over different ticks, or on too few decisions."""
+        if len(set(runs)) != len(runs):
+            raise HTTPException(400, "a run is listed twice")
+        if len(runs) > MAX_COMPARED:
+            raise HTTPException(400, f"compare at most {MAX_COMPARED} runs at a time")
+        out = []
+        with _reader(settings) as conn:
+            for run_id in runs:
+                info = find_run(conn, run_id)
+                if info.status != "complete":
+                    raise HTTPException(400, f"run {run_id} is {info.status}, not complete")
+                if info.invalid:
+                    raise HTTPException(400, f"run {run_id} is invalid: too many lost decisions")
+                table = readers.index_table(conn, run_id)
+                series = {s: table.get(s, []) for s in readers.SCOPES}
+                out.append(
+                    CompareRun(
+                        run=info,
+                        index=IndexSeries(
+                            **{s: [(p.tick, p.value) for p in pts] for s, pts in series.items()}
+                        ),
+                        summary=IndexSummaries(
+                            **{
+                                s: ScopeSummary(**asdict(readers.summarise_index(pts)))
+                                for s, pts in series.items()
+                            }
+                        ),
+                    )
+                )
+        return CompareResult(runs=out)
 
     @app.get("/api/runs/{run_id}/stats", response_model=RunStats)
     def get_stats(run_id: str, settings: SettingsDep) -> RunStats:

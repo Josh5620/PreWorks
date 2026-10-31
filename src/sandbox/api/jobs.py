@@ -4,21 +4,24 @@
 before anything is stored, so a bad request is refused with nothing created. A live run is
 also refused without an OpenRouter key (the message never holds a key) or with a malformed
 model id; its model defaults to SIM_MODEL, else the D1 default, and its spend cap to the
-configured one (U4). API runs use the synthetic respondents (the runner's default).
+configured one (U4). API runs use the respondent table the settings name, synthetic by
+default; each run records which one in its configuration.
 
 `RunQueue` runs accepted runs one at a time (a lock serialises them; the database has one
 writer) and remembers each run until the runner has stored its row, so a queued run can be
 shown before it reaches the database. It passes the API's settings to the runner (the key,
-client settings and call log directory of a run with decisions). Shutting the queue down
-asks the running run to stop after its current tick (status `stopped`, resumable from the
-CLI).
+client settings and call log directory of a run with decisions). Stopping one run, or
+shutting the queue down, asks the running run to stop after its current tick (status
+`stopped`, resumable from the CLI). A run's name waits on its job and is stored once the
+runner is done with the database.
 """
 
 import hashlib
 import logging
 import re
 import threading
-from dataclasses import dataclass
+from contextlib import closing
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -28,7 +31,7 @@ from sandbox.domain.citymap import CityMap, MapError, generate_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
 from sandbox.runner import readers
-from sandbox.runner.db import RunStatus
+from sandbox.runner.db import RunStatus, connect_writer, set_run_name
 from sandbox.runner.run import (
     DEFAULT_MODEL,
     RunConfig,
@@ -37,7 +40,7 @@ from sandbox.runner.run import (
     validate_placements,
 )
 from sandbox.settings import Settings
-from sandbox.tables import load_respondents
+from sandbox.tables import REAL_PATH, SYNTHETIC_PATH, load_respondents
 
 logger = logging.getLogger(__name__)
 SHUTDOWN_WAIT_S = 10.0
@@ -51,9 +54,9 @@ class RequestError(ValueError):
 
 
 @lru_cache(maxsize=16)
-def city_for(map_seed: int) -> CityMap:
-    """The map for a seed at the default size (cached; maps are immutable)."""
-    return generate_map(map_seed)
+def city_for(map_seed: int, width: int = 41, height: int = 31) -> CityMap:
+    """The map for a seed and size (cached; maps are immutable)."""
+    return generate_map(map_seed, width=width, height=height)
 
 
 def default_model(settings: Settings) -> str:
@@ -80,7 +83,7 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
     except PlacementError as e:
         raise RequestError(f"placement: {e}") from e
     try:
-        city = city_for(body.map_seed)
+        city = city_for(body.map_seed, body.map_width, body.map_height)
     except MapError as e:
         raise RequestError(f"setup: {e}") from e
     live = body.decider == "live"
@@ -101,6 +104,7 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
             map_width=city.width,
             map_height=city.height,
             disruptions=disruptions,
+            respondents_path=REAL_PATH if settings.respondents == "real" else SYNTHETIC_PATH,
             distance_rule=body.distance_rule,
             decider=body.decider,
             model=model,
@@ -127,8 +131,14 @@ def check_request(body: RunRequest, settings: Settings) -> RunConfig:
             " server to run an AI model"
         )
     config = run_config(body, settings)
+    if not config.respondents_path.is_file():
+        raise RequestError(
+            f"setup: {config.respondents_path.name} is missing; build it with"
+            " scripts/build_respondents.py or set RESPONDENTS=synthetic"
+        )
     try:
-        validate_placements(city_for(config.map_seed), config.disruptions)
+        city = city_for(config.map_seed, config.map_width, config.map_height)
+        validate_placements(city, config.disruptions)
     except PlacementError as e:
         raise RequestError(f"placement: {e}") from e
     try:
@@ -152,8 +162,10 @@ class Job:
     run_id: str
     n_ticks: int
     config: dict[str, Any]
+    name: str | None = None
     status: RunStatus = "pending"
     failure_reason: str | None = None
+    stop: threading.Event = field(default_factory=threading.Event)
 
 
 def _stored(db_path: Path, run_id: str) -> bool:
@@ -172,11 +184,16 @@ class RunQueue:
         self._stopping = threading.Event()
 
     def submit(
-        self, db_path: Path, run_id: str, config: RunConfig, settings: Settings | None = None
+        self,
+        db_path: Path,
+        run_id: str,
+        config: RunConfig,
+        settings: Settings | None = None,
+        name: str | None = None,
     ) -> Job:
         """Queue a checked run; returns at once. `settings` (the API's) give a run with
         decisions its key, client settings and call log directory."""
-        job = Job(run_id, config.n_ticks, config_record(config))
+        job = Job(run_id, config.n_ticks, config_record(config), name)
         with self._jobs_lock:
             self._jobs[run_id] = job
         threading.Thread(
@@ -194,8 +211,24 @@ class RunQueue:
         with self._jobs_lock:
             return list(reversed(self._jobs.values()))
 
-    def _stop(self, _tick: int) -> bool:
-        return self._stopping.is_set()
+    def stop(self, run_id: str) -> bool:
+        """Ask one queued or running run to stop; False if the queue no longer holds it."""
+        with self._jobs_lock:
+            job = self._jobs.get(run_id)
+            if job is None or job.status not in ("pending", "running"):
+                return False
+            job.stop.set()
+            return True
+
+    def rename(self, run_id: str, name: str | None) -> bool:
+        """Name a run the queue holds; False if it no longer does (the name is then the
+        caller's to store)."""
+        with self._jobs_lock:
+            job = self._jobs.get(run_id)
+            if job is None:
+                return False
+            job.name = name
+            return True
 
     def _execute(
         self, db_path: Path, job: Job, config: RunConfig, settings: Settings | None
@@ -204,16 +237,30 @@ class RunQueue:
         with self._run_lock:
             if self._stopping.is_set():
                 failure = "stopped: the server shut down before the run started"
+            elif job.stop.is_set():
+                failure = "stopped: stopped before the run started"
             else:
+                # A pause between ticks so a person can follow a fast run and stop it. It is
+                # outside the core and the config, so it cannot change a result.
+                live = settings is None or config.decider == "live"
+                pause = 0.0 if live else settings.tick_pause_s
+
+                def stop(_tick: int) -> bool:
+                    if pause:
+                        job.stop.wait(pause)
+                    return self._stopping.is_set() or job.stop.is_set()
+
                 try:
-                    start_run(
-                        db_path, config, run_id=job.run_id, stop=self._stop, settings=settings
-                    )
+                    start_run(db_path, config, run_id=job.run_id, stop=stop, settings=settings)
                 except Exception as e:
                     logger.exception("run %s failed", job.run_id)
                     failure = f"error: {e}"
         with self._jobs_lock:
-            if failure is None or _stored(db_path, job.run_id):
+            stored = failure is None or _stored(db_path, job.run_id)
+            if stored and job.name is not None:
+                with closing(connect_writer(db_path)) as conn:
+                    set_run_name(conn, job.run_id, job.name)
+            if stored:
                 del self._jobs[job.run_id]
             else:
                 job.status = "stopped" if failure.startswith("stopped") else "failed"

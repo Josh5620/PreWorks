@@ -1,48 +1,62 @@
 import { useEffect, useState } from 'react';
-import { fetchHealth, type RunStatusResponse } from './api';
+import { fetchHealth, type Health, type RunStatusResponse } from './api';
+import Compare from './components/Compare';
 import RunList from './components/RunList';
 import RunProgress from './components/RunProgress';
-import SetupPanel, { DEFAULT_DRAFT, type SetupDraft } from './components/SetupPanel';
+import SetupPanel, { DEFAULT_DRAFT, draftFromRun, type SetupDraft } from './components/SetupPanel';
 import Viewer from './components/Viewer';
 
 type Screen =
   | { kind: 'setup' }
   | { kind: 'progress'; runId: string }
-  | { kind: 'viewer'; run: RunStatusResponse };
+  | { kind: 'viewer'; run: RunStatusResponse }
+  | { kind: 'compare'; initial: string[] };
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'setup' });
   const [draft, setDraft] = useState<SetupDraft>(DEFAULT_DRAFT);
   const [runsKey, setRunsKey] = useState(0);
-  const [backend, setBackend] = useState<'checking' | 'up' | 'down'>('checking');
+  const [health, setHealth] = useState<Health | 'checking' | 'down'>('checking');
 
   useEffect(() => {
     fetchHealth()
-      .then(() => setBackend('up'))
-      .catch(() => setBackend('down'));
+      .then(setHealth)
+      .catch(() => setHealth('down'));
   }, []);
 
   const selected = screen.kind === 'progress' ? screen.runId : screen.kind === 'viewer' ? screen.run.run_id : null;
   const refreshRuns = () => setRunsKey((k) => k + 1);
+  const openRun = (runId: string) => setScreen({ kind: 'progress', runId });
+
+  function reuse(run: RunStatusResponse) {
+    setDraft(draftFromRun(run));
+    setScreen({ kind: 'setup' });
+  }
 
   return (
     <div className="app">
       <header className="app-header">
         <div>
           <h1>Agent sandbox</h1>
-          <p className="subtitle">Urban disruption sentiment simulation</p>
+          <p className="subtitle">Try out disruptions in a simulated Kuala Lumpur neighbourhood and see how residents react</p>
         </div>
-        <span className={`backend backend-${backend}`}>
-          {backend === 'checking' ? 'Checking backend…' : backend === 'up' ? 'Backend connected' : 'Backend not reachable on port 8000'}
-        </span>
+        {health === 'down' && (
+          <span className="backend backend-down" role="alert">
+            The simulation is not running. Start the backend on port 8000, then reload this page.
+          </span>
+        )}
       </header>
       <div className="layout">
         <aside className="sidebar">
           <RunList
             selected={selected}
             refreshKey={runsKey}
-            onOpen={(runId) => setScreen({ kind: 'progress', runId })}
-            onNew={() => setScreen({ kind: 'setup' })}
+            onOpen={openRun}
+            onNew={() => {
+              setDraft(DEFAULT_DRAFT);
+              setScreen({ kind: 'setup' });
+            }}
+            onCompare={() => setScreen({ kind: 'compare', initial: [] })}
           />
         </aside>
         <main className="main">
@@ -50,9 +64,10 @@ export default function App() {
             <SetupPanel
               draft={draft}
               onChange={setDraft}
+              respondents={typeof health === 'object' ? health.respondents : null}
               onStarted={(runId) => {
                 refreshRuns();
-                setScreen({ kind: 'progress', runId });
+                openRun(runId);
               }}
             />
           )}
@@ -62,9 +77,21 @@ export default function App() {
               runId={screen.runId}
               onSettled={refreshRuns}
               onReady={(run) => setScreen({ kind: 'viewer', run })}
+              onReuse={reuse}
             />
           )}
-          {screen.kind === 'viewer' && <Viewer run={screen.run} />}
+          {screen.kind === 'viewer' && (
+            <Viewer
+              run={screen.run}
+              onReuse={reuse}
+              onCompare={() => setScreen({ kind: 'compare', initial: [] })}
+              onRenamed={(run) => {
+                setScreen({ kind: 'viewer', run });
+                refreshRuns();
+              }}
+            />
+          )}
+          {screen.kind === 'compare' && <Compare initial={screen.initial} onOpen={openRun} />}
         </main>
       </div>
     </div>

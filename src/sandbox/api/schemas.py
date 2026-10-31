@@ -198,8 +198,16 @@ class RunRequest(_Model):
     with a malformed model id, a model for another decider, and activation or memory changed
     on a run without a decider."""
 
+    name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=80,
+        description="A name for the run list; never part of the run's configuration.",
+    )
     seed: int = Field(default=1, ge=0)
     map_seed: int = Field(default=1, ge=0)
+    map_width: int = Field(default=41, ge=11, le=101)
+    map_height: int = Field(default=31, ge=11, le=101)
     agents: int = Field(default=40, ge=1, le=200)
     ticks: int = Field(default=120, ge=1, le=480)
     distance_rule: bool = True
@@ -240,6 +248,7 @@ class RunInfo(_Model):
     """`GET /api/runs` and `GET /api/runs/{run_id}`: a run's progress and stored config."""
 
     run_id: str
+    name: str | None = Field(description="The name a person gave the run, if any.")
     status: RunStatus
     ticks_done: int = Field(ge=0)
     n_ticks: int = Field(ge=0)
@@ -339,6 +348,78 @@ class RunStats(_Model):
     )
 
 
+class RunRename(_Model):
+    """`PATCH /api/runs/{run_id}`: a new name, or null to clear it."""
+
+    name: str | None = Field(min_length=1, max_length=80)
+
+
+class ResidentTrait(_Model):
+    """One trait of a resident, in words."""
+
+    name: str
+    value: str
+
+
+class ResidentDecision(_Model):
+    """One of a resident's calls and the tick it was made at."""
+
+    tick: int = Field(ge=0)
+    decision: DecisionEntry
+
+
+class ResidentMemory(_Model):
+    """One memory a resident formed, as stored."""
+
+    memory_id: int = Field(ge=0)
+    tick: int = Field(ge=0)
+    kind: str
+    content: str
+
+
+class ResidentDetail(_Model):
+    """`GET /api/runs/{run_id}/residents/{agent_id}`: one resident across a whole run."""
+
+    agent_id: int = Field(ge=0)
+    zone: int = Field(ge=0, le=2)
+    traits: list[ResidentTrait]
+    burden: list[tuple[int, float]] = Field(description="[tick, burden 0-1] in tick order.")
+    decisions: list[ResidentDecision]
+    memories: list[ResidentMemory]
+
+
+class ScopeSummary(_Model):
+    """One index series in four numbers. Higher is worse."""
+
+    mean: float
+    peak: float
+    peak_tick: int = Field(ge=0)
+    final: float
+
+
+class IndexSummaries(_Model):
+    """A summary for the whole town and each zone."""
+
+    all: ScopeSummary
+    inner: ScopeSummary
+    established: ScopeSummary
+    outer: ScopeSummary
+
+
+class CompareRun(_Model):
+    """One compared run: its identity, full index series and summaries."""
+
+    run: RunInfo
+    index: IndexSeries
+    summary: IndexSummaries
+
+
+class CompareResult(_Model):
+    """`GET /api/compare`: the requested runs, in the order asked for."""
+
+    runs: list[CompareRun]
+
+
 class ModelList(_Model):
     """`GET /api/models`: the models a live run can name. Any other OpenRouter id is
     accepted too, with the default request flags."""
@@ -372,5 +453,14 @@ EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     AgentState,
     DecisionEntry,
     RunStats,
+    RunRename,
+    ResidentTrait,
+    ResidentDecision,
+    ResidentMemory,
+    ResidentDetail,
+    ScopeSummary,
+    IndexSummaries,
+    CompareRun,
+    CompareResult,
     ModelList,
 )

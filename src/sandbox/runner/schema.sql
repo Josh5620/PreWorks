@@ -276,6 +276,12 @@ CREATE TABLE IF NOT EXISTS trust (
     FOREIGN KEY (run_id, trustee) REFERENCES agents (run_id, agent_id) ON DELETE CASCADE
 );
 
+-- A name a person gave a run, for the interface only: never part of its config or hash.
+CREATE TABLE IF NOT EXISTS run_names (
+    run_id TEXT NOT NULL PRIMARY KEY REFERENCES runs (run_id) ON DELETE CASCADE,
+    name   TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80)
+);
+
 -- Reads by (run_id, tick) are served by the primary keys above, which start with
 -- (run_id, tick) on every per-tick table. These cover the other common lookups.
 CREATE INDEX IF NOT EXISTS idx_agent_ticks_agent ON agent_ticks (run_id, agent_id, tick);
