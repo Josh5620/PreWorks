@@ -139,6 +139,76 @@ def test_stopping_one_run_leaves_the_next_one_running(client):
     assert wait_for(client, next_run)["status"] == "complete"
 
 
+def test_stopping_a_waiting_run_lists_it_as_stopped_at_once(client):
+    """A run waiting behind another: stop takes effect without waiting for its turn, so it
+    reads stopped straight away, and it never runs once the first run has gone."""
+    long_run = start(client, ticks=480)
+    deadline = time.monotonic() + POLL_LIMIT_S
+    while client.get(f"/api/runs/{long_run}").json()["status"] != "running":
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    waiting = start(client, ticks=4)
+    assert client.get(f"/api/runs/{waiting}").json()["status"] == "pending"
+    assert client.post(f"/api/runs/{waiting}/stop").status_code == 202
+    body = client.get(f"/api/runs/{waiting}").json()
+    assert body["status"] == "stopped"
+    assert body["failure_reason"] == "stopped: stopped before the run started"
+    client.post(f"/api/runs/{long_run}/stop")
+    assert wait_for(client, long_run)["status"] == "stopped"
+    assert wait_for(client, waiting)["ticks_done"] == 0
+
+
+@pytest.mark.parametrize("start_tick", [8, 500])
+def test_a_disruption_that_could_never_happen_is_refused(client, start_tick):
+    """A disruption starting at or after the end of an 8-tick run; expected: 400 naming the
+    last tick, and no run stored or queued."""
+    late = {**ROADBLOCK, "start_tick": start_tick}
+    response = client.post("/api/runs", json={**SHORT, "disruptions": [late]})
+    assert response.status_code == 400
+    assert "ends at tick 7" in response.json()["detail"]
+    assert client.get("/api/runs").json() == []
+
+
+def test_a_disruption_on_the_last_tick_is_allowed(client):
+    """Starting on the last tick still happens, even with a duration past the end; expected:
+    the run completes."""
+    last = {**ROADBLOCK, "start_tick": 7, "duration": 40}
+    response = client.post("/api/runs", json={**SHORT, "disruptions": [last]})
+    assert response.status_code == 202
+    assert wait_for(client, response.json()["run_id"])["status"] == "complete"
+
+
+def test_a_run_left_running_by_a_crash_is_listed_stopped_on_the_next_start(tmp_path):
+    """A stored run still marked running when the server starts: no process is writing it, so
+    it reads stopped with a reason, not running forever. A complete run is left alone."""
+    path = tmp_path / "r.db"
+    with make_client(path) as client:
+        first, second = start(client, ticks=4), start(client, ticks=4)
+        wait_for(client, first), wait_for(client, second)
+    with closing(db.connect_writer(path)) as conn:
+        conn.execute("UPDATE runs SET status = 'running' WHERE run_id = ?", (first,))
+    with make_client(path) as client:
+        crashed = client.get(f"/api/runs/{first}").json()
+        assert crashed["status"] == "stopped"
+        assert crashed["failure_reason"] == db.INTERRUPTED
+        assert client.get(f"/api/runs/{second}").json()["status"] == "complete"
+
+
+def test_a_run_name_is_saved_while_the_run_is_going(client, tmp_path):
+    """A named run mid-way: its name is already in the database, so a crash cannot lose it."""
+    run_id = client.post("/api/runs", json={**SHORT, "ticks": 480, "name": "Kept"}).json()["run_id"]
+    deadline = time.monotonic() + POLL_LIMIT_S
+    while client.get(f"/api/runs/{run_id}").json()["ticks_done"] < 2:
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    with closing(db.connect_reader(tmp_path / "sandbox.db")) as conn:
+        assert conn.execute(
+            "SELECT name FROM run_names WHERE run_id = ?", (run_id,)
+        ).fetchone() == ("Kept",)
+    client.post(f"/api/runs/{run_id}/stop")
+    assert wait_for(client, run_id)["name"] == "Kept"
+
+
 def test_a_resident_is_described_across_the_whole_run(two_runs):
     """A run with decisions: one burden value per tick, traits in words with no zone or
     respondent id, and every decision and memory that agent's own, in tick order."""

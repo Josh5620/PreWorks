@@ -6,6 +6,7 @@ the council required: clustering on 3-5 seeds alone has 10-126 distinct resample
 under-covers. 10,000 resamples, generator seed 2026, percentile intervals.
 """
 
+import json
 import random
 import sqlite3
 from collections import defaultdict
@@ -49,6 +50,49 @@ def cluster_bootstrap(
     low = stats[int(tail * resamples)]
     high = stats[min(resamples - 1, int((1 - tail) * resamples))]
     return sum(pooled) / len(pooled), low, high
+
+
+def difference_bootstrap(
+    a: Mapping[Cluster, Sequence[float]],
+    b: Mapping[Cluster, Sequence[float]],
+    level: float = 0.95,
+    *,
+    resamples: int = RESAMPLES,
+    seed: int = BOOT_SEED,
+) -> tuple[float, float, float, int]:
+    """(mean a - mean b, low, high, empty): the difference and its percentile interval at
+    `level`. Agents are resampled within each seed from those with a value in either cell,
+    so an agent in both cells moves together. `empty` counts resamples that left a cell
+    empty; they have no difference and are left out of the interval."""
+    pooled_a = [v for vs in a.values() for v in vs]
+    pooled_b = [v for vs in b.values() for v in vs]
+    if not pooled_a or not pooled_b:
+        raise ValueError("no values to bootstrap")
+    by_seed: dict[int, list[tuple[float, int, float, int]]] = defaultdict(list)
+    for key in sorted(a.keys() | b.keys()):
+        va, vb = a.get(key, ()), b.get(key, ())
+        by_seed[key[0]].append((sum(va), len(va), sum(vb), len(vb)))
+    rng = random.Random(seed)
+    stats = []
+    empty = 0
+    for _ in range(resamples):
+        sum_a, n_a, sum_b, n_b = 0.0, 0, 0.0, 0
+        for clusters in by_seed.values():
+            for _ in clusters:
+                pick = clusters[rng.randrange(len(clusters))]
+                sum_a += pick[0]
+                n_a += pick[1]
+                sum_b += pick[2]
+                n_b += pick[3]
+        if n_a and n_b:
+            stats.append(sum_a / n_a - sum_b / n_b)
+        else:
+            empty += 1
+    stats.sort()
+    tail = (1 - level) / 2
+    low = stats[int(tail * len(stats))]
+    high = stats[min(len(stats) - 1, int((1 - tail) * len(stats)))]
+    return sum(pooled_a) / len(pooled_a) - sum(pooled_b) / len(pooled_b), low, high, empty
 
 
 def equivalence(low: float, high: float, margin: float) -> str:
@@ -201,3 +245,61 @@ def action_tvd(conn: sqlite3.Connection, a: Sequence[str], b: Sequence[str]) -> 
 
     ma, mb = mix(a), mix(b)
     return 0.5 * sum(abs(ma.get(k, 0.0) - mb.get(k, 0.0)) for k in ma.keys() | mb.keys())
+
+
+def _source_run(conn: sqlite3.Connection, run_id: str) -> str:
+    """The run whose model calls these were: a replay's recorded run, if it is in this file.
+    A replay spends nothing and waits for nothing, so its cost and latency are the source's."""
+    record = json.loads(
+        conn.execute("SELECT config_json FROM runs WHERE run_id = ?", (run_id,)).fetchone()[0]
+    )
+    source = (record.get("decision") or {}).get("replay_of")
+    if source is None:
+        return run_id
+    found = conn.execute("SELECT 1 FROM runs WHERE run_id = ?", (source,)).fetchone()
+    return source if found else run_id
+
+
+def arm_measures(conn: sqlite3.Connection, run_ids: Sequence[str]) -> dict[str, Any]:
+    """D18's descriptive measures for one arm: calls per agent-tick, lost rate, first-attempt
+    latency and cost. Latency and cost are None when no call recorded them."""
+    decide_calls, agent_ticks, lost, cost = 0, 0, [], 0.0
+    latencies: list[int] = []
+    for run_id in run_ids:
+        decide_calls += conn.execute(
+            "SELECT COUNT(*) FROM decisions WHERE run_id = ? AND call_kind = 'decide'", (run_id,)
+        ).fetchone()[0]
+        agent_ticks += conn.execute(
+            "SELECT COUNT(*) FROM agent_ticks WHERE run_id = ?", (run_id,)
+        ).fetchone()[0]
+        lost.append(
+            conn.execute("SELECT lost_rate FROM runs WHERE run_id = ?", (run_id,)).fetchone()[0]
+        )
+        source = _source_run(conn, run_id)
+        cost += conn.execute(
+            "SELECT COALESCE(SUM(cost), 0) FROM decisions WHERE run_id = ?", (source,)
+        ).fetchone()[0]
+        latencies += [
+            ms
+            for (ms,) in conn.execute(
+                "SELECT latency_ms FROM decisions WHERE run_id = ? AND attempt = 1"
+                " AND latency_ms IS NOT NULL",
+                (source,),
+            )
+        ]
+    latencies.sort()
+    rates = [r for r in lost if r is not None]
+    return {
+        "decide_calls": decide_calls,
+        "calls_per_agent_tick": decide_calls / agent_ticks if agent_ticks else None,
+        "lost_rate": sum(rates) / len(rates) if rates else None,
+        "first_attempt_latency_ms": (
+            {
+                "median": latencies[len(latencies) // 2],
+                "p95": latencies[int(0.95 * len(latencies))],
+            }
+            if latencies
+            else None
+        ),
+        "cost": cost or None,
+    }

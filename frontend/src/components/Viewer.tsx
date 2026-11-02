@@ -343,7 +343,9 @@ export default function Viewer(props: Props) {
     return values.every((v): v is number => v !== undefined) ? values : null;
   }, [index, tick]);
   const strongest = zoneValues ? zoneValues.indexOf(Math.max(...zoneValues)) : -1;
-  const hasStrongest = zoneValues !== null && zoneValues.some((v) => v !== zoneValues[strongest]);
+  // Compared as shown, so an area is only named most upset when its number alone reads highest.
+  const hasStrongest =
+    zoneValues !== null && zoneValues.filter((v) => v.toFixed(1) === zoneValues[strongest].toFixed(1)).length === 1;
 
   const windows: ChartWindow[] = disruptions.map((d) => ({ start: d.start_tick, end: d.start_tick + d.duration }));
   const travelling = data ? data.agents.filter((a) => a.travelled).length : null;
@@ -397,7 +399,7 @@ export default function Viewer(props: Props) {
             Speed
             <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
               {SPEEDS.map((s) => (
-                <option key={s} value={s}>{s} steps a second</option>
+                <option key={s} value={s}>{s} {s === 1 ? 'step' : 'steps'} a second</option>
               ))}
             </select>
           </label>

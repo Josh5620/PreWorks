@@ -1077,10 +1077,12 @@ label.toggle.compact {
   }
 }
 
-/* Keep the map in view while reading a long resident panel. The map is at the top of its card,
+/* Keep the map in view while reading a long resident panel, or while pressing Move far down a
+   long list of disruptions. The map is at the top of its card,
    so on a short screen only the legend below it waits for the end of the page. */
 @media (min-width: 1101px) and (min-height: 600px) {
-  .viewer-map {
+  .viewer-map,
+  .setup-map {
     position: sticky;
     top: 0.5rem;
   }

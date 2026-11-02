@@ -65,3 +65,34 @@ pattern says otherwise, the decisions are those on **onset and change** triggers
   **untestable**, reported as inconclusive with the counts.
 - All seven are reported, with counts per cell and per seed. No pattern is added, dropped
   or redefined after the first live run; any later analysis is labelled exploratory.
+
+## Addendum (2026-11-02, while writing the analysis code)
+
+Live runs existed by now (the live gate, D18 and memory-off, on the `User` PC), but P1-P6
+had never been computed on any of them. These details were left open above. They are fixed
+here, before any P1-P6 number exists, and change no pattern, cell or threshold.
+
+- **Applied attempt:** a `decide` row with no failure, or whose failure is `out_of_range`
+  (the decision stands). Each call has one.
+- **Differences:** each resample draws agents within each seed from all agents with a value
+  in either cell, and recomputes both means, so an agent in both cells (P1, P5) moves
+  together. A resample that leaves a cell empty is left out, and the number left out is
+  reported.
+- **P1, P3 and P5 cells:** the band comes from the `stimuli` row with the decision's agent,
+  origin tick, disruption and trigger kind. P3's severity is that disruption's.
+- **P3:** "also where no floor applies" makes both comparisons part of the pattern.
+  Reproduced needs both intervals above 0, contradicted needs either entirely below 0, and a
+  thin cell in either makes it untestable.
+- **P6 upsets:** the listener's previous raw upset is its last applied decision before the
+  decision's tick; a speaker's last raw upset is its last applied decision at or before the
+  tick it spoke, of any trigger kind. A decision with no previous upset is left out and
+  counted.
+- **P6 null:** drawn per decision from the other agents in that run with an upset by then,
+  excluding the listener and everyone who spoke to it that tick.
+- **P6 sign agreement:** counted over decisions where the listener's upset changed and the
+  speaker's differed from it; the null share is the mean over the permutations.
+- **P6 contradicted:** the observed mean falls below the 5th percentile of the null, the
+  mirror of the rule for reproduced.
+- **Which runs count:** complete and valid (D7) runs of the pinned scenario, seeds 1-5, with
+  the items under *Data* above. Anything else can only be run as exploratory, and is written
+  to the git-ignored `reports/` folder and labelled as such.

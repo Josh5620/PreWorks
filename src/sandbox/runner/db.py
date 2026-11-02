@@ -22,6 +22,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Literal
 
+INTERRUPTED = "stopped: the server stopped before this run finished"
 SCHEMA_VERSION = 4
 # Version 4 only adds `run_names`. A writer upgrades a version 3 file in place, and readers
 # (which never write) can still read one, so results already recorded stay usable.
@@ -361,6 +362,18 @@ def set_run_status(
         )
         if cur.rowcount != 1:
             raise KeyError(run_id)
+
+
+def stop_interrupted_runs(conn: sqlite3.Connection) -> int:
+    """List runs left running by a crash as stopped, so nothing shows as running forever.
+    Their checkpoints stay, so they can still be resumed. Call this before starting any run
+    in this process; a run another process is writing would be listed stopped until it ends.
+    Returns how many runs were changed."""
+    return conn.execute(
+        "UPDATE runs SET status = 'stopped', failure_reason = ?"
+        " WHERE status IN ('pending', 'running')",
+        (INTERRUPTED,),
+    ).rowcount
 
 
 def set_run_name(conn: sqlite3.Connection, run_id: str, name: str | None) -> None:

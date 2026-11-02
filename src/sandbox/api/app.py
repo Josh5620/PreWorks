@@ -48,7 +48,12 @@ from sandbox.domain.citymap import MapError
 from sandbox.domain.persona import TRAITS, decode
 from sandbox.providers.models import CAPABILITIES
 from sandbox.runner import export, readers
-from sandbox.runner.db import connect_writer, resolve_db_path, set_run_name
+from sandbox.runner.db import (
+    connect_writer,
+    resolve_db_path,
+    set_run_name,
+    stop_interrupted_runs,
+)
 from sandbox.runner.frames import InPlace, OnRoad, Position
 from sandbox.runner.run import new_run_id
 from sandbox.settings import Settings, get_settings
@@ -159,7 +164,8 @@ def create_app() -> FastAPI:
         # Create the database and its schema before serving, so a reader never meets a file
         # the first run's writer has created but not yet given a schema.
         settings = app.dependency_overrides.get(get_settings, get_settings)()
-        connect_writer(_db_path(settings)).close()
+        with closing(connect_writer(_db_path(settings))) as conn:
+            stop_interrupted_runs(conn)
         yield
         queue.shutdown()
 

@@ -16,6 +16,7 @@ only activation or memory. Writes docs/stage3-d18.md and .json.
 
 import argparse
 import json
+import sqlite3
 import subprocess
 import sys
 from contextlib import closing
@@ -25,12 +26,13 @@ from pathlib import Path
 from sandbox.runner import db
 from sandbox.runner.analysis import (
     action_tvd,
+    arm_measures,
     check_pairs,
     equivalence,
     index_difference,
-    later_disruption_difference,
     matched_upset_difference,
 )
+from sandbox.runner.e2 import load_patterns, p7
 from sandbox.runner.run import new_run_id, run_config_from_record, start_run
 from sandbox.settings import get_settings
 
@@ -93,6 +95,17 @@ def verdict(summary: dict, margin: float) -> str:
     return equivalence(summary["low"], summary["high"], margin)
 
 
+def e2_agreement(conn: sqlite3.Connection, gated: list[str], full: list[str]) -> dict:
+    """D18 secondary: whether P1-P6 reach the same outcome on the two arms (descriptive)."""
+    arms = [{p["id"]: p["outcome"] for p in load_patterns(conn, runs)} for runs in (gated, full)]
+    return {
+        "gated": arms[0],
+        "full": arms[1],
+        "agree": sum(arms[0][k] == arms[1][k] for k in arms[0]),
+        "of": len(arms[0]),
+    }
+
+
 def live_gate_commit() -> str | None:
     path = ROOT / "docs" / "stage3-live-gate.json"
     if not path.is_file():
@@ -127,17 +140,18 @@ def analyse(path: Path, args: argparse.Namespace) -> dict:
                 "verdicts": verdicts,
                 "outcome": outcome,
                 "action_tvd": action_tvd(conn, args.gated, args.full),
+                "secondary": {
+                    "gated": arm_measures(conn, args.gated),
+                    "full": arm_measures(conn, args.full),
+                    "e2_verdicts": e2_agreement(conn, args.gated, args.full),
+                },
             }
         if args.memory_off:
             pairs = list(zip(args.memory_off, args.gated, strict=True))
             check_pairs(conn, pairs)
-            p7 = later_disruption_difference(conn, pairs)
-            if p7.get("outcome") != "untestable":
-                p7["direction"] = "on > off" if p7["mean"] > 0 else "on < off"
-                p7["outcome"] = "reproduced" if p7["low"] > 0 or p7["high"] < 0 else "inconclusive"
             result["memory_off"] = {
                 "runs": args.memory_off,
-                "p7_memory_on_minus_off": p7,
+                "p7_memory_on_minus_off": p7(conn, pairs),
                 "index_on_minus_off": index_difference(conn, pairs, level=0.95),
                 "action_tvd": action_tvd(conn, args.gated, args.memory_off),
             }

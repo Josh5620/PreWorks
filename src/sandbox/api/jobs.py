@@ -131,6 +131,13 @@ def check_request(body: RunRequest, settings: Settings) -> RunConfig:
             " server to run an AI model"
         )
     config = run_config(body, settings)
+    for d in config.disruptions:
+        if d.start_tick >= config.n_ticks:
+            raise RequestError(
+                f"placement: a disruption starts at tick {d.start_tick}, but this run ends at"
+                f" tick {config.n_ticks - 1}, so it would never happen. Start it earlier or make"
+                " the run longer."
+            )
     if not config.respondents_path.is_file():
         raise RequestError(
             f"setup: {config.respondents_path.name} is missing; build it with"
@@ -166,6 +173,7 @@ class Job:
     status: RunStatus = "pending"
     failure_reason: str | None = None
     stop: threading.Event = field(default_factory=threading.Event)
+    started: bool = False
 
 
 def _stored(db_path: Path, run_id: str) -> bool:
@@ -174,6 +182,9 @@ def _stored(db_path: Path, run_id: str) -> bool:
             return readers.run_summary(conn, run_id) is not None
     except FileNotFoundError:
         return False
+
+
+STOPPED_WAITING = "stopped: stopped before the run started"
 
 
 class RunQueue:
@@ -218,6 +229,10 @@ class RunQueue:
             if job is None or job.status not in ("pending", "running"):
                 return False
             job.stop.set()
+            if not job.started:
+                # Still waiting its turn behind another run, so nothing has to finish first.
+                job.status = "stopped"
+                job.failure_reason = STOPPED_WAITING
             return True
 
     def rename(self, run_id: str, name: str | None) -> bool:
@@ -237,15 +252,26 @@ class RunQueue:
         with self._run_lock:
             if self._stopping.is_set():
                 failure = "stopped: the server shut down before the run started"
-            elif job.stop.is_set():
-                failure = "stopped: stopped before the run started"
             else:
+                with self._jobs_lock:
+                    job.started = not job.stop.is_set()
+                if not job.started:
+                    failure = STOPPED_WAITING
+            if failure is None:
                 # A pause between ticks so a person can follow a fast run and stop it. It is
                 # outside the core and the config, so it cannot change a result.
                 live = settings is None or config.decider == "live"
                 pause = 0.0 if live else settings.tick_pause_s
 
+                saved_name = None
+
                 def stop(_tick: int) -> bool:
+                    # Saved as soon as the run has a row, so a crash does not lose the name.
+                    nonlocal saved_name
+                    if job.name is not None and job.name != saved_name:
+                        saved_name = job.name
+                        with closing(connect_writer(db_path)) as conn:
+                            set_run_name(conn, job.run_id, saved_name)
                     if pause:
                         job.stop.wait(pause)
                     return self._stopping.is_set() or job.stop.is_set()
