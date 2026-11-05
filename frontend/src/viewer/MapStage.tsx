@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { isNight, type AgentState, type CityMap, type ConfigDisruption, type Frame } from '../api';
-import { dotColour, magentaStep, token } from '../lib/colour';
-import { board, diamond, numberTag, roundel, signLabel, type SignState } from '../lib/draw';
-import { BLOCK, isActive, placesById, slowTiles, xyOf } from '../lib/geometry';
+import { dotColour } from '../lib/colour';
+import { signLabel, type SignState } from '../lib/draw';
+import { BLOCK, isActive, placesById, xyOf } from '../lib/geometry';
+import { drawAreas, drawSigns, drawTown, fitView, palette, type Insets } from '../lib/town';
 
+export type { Insets };
 export interface WorstBlock {
   bx: number;
   by: number;
   label: string;
 }
 
-export interface Insets {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
 
 interface Props {
   map: CityMap;
@@ -74,120 +70,25 @@ export default function MapStage(props: Props) {
     if (canvas.height !== Math.round(size.h * dpr)) canvas.height = Math.round(size.h * dpr);
     const ctx = canvas.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const W = map.width;
-    const H = map.height;
-    const aw = size.w - insets.left - insets.right;
-    const ah = size.h - insets.top - insets.bottom;
-    const ts = Math.max(6, Math.min(aw / W, ah / H));
-    const ox = insets.left + (aw - ts * W) / 2;
-    const oy = insets.top + (ah - ts * H) / 2;
-    view.current = { ox, oy, ts };
+    const v = fitView(map, size.w, size.h, insets);
+    const { ox, oy, ts } = v;
+    view.current = v;
     const X = (x: number) => ox + (x + 0.5) * ts;
     const Y = (y: number) => oy + (y + 0.5) * ts;
-    const C = {
-      ground: token('--ground'),
-      road: token('--road'),
-      lane: token('--lane'),
-      navy: token('--navy'),
-      ink: token('--ink'),
-      orange: token('--orange'),
-      yellow: token('--yellow'),
-      red: token('--red'),
-      tree: token('--b-tree'),
-      kind: {
-        home: token('--b-home'),
-        work: token('--b-work'),
-        shop: token('--b-shop'),
-        civic: token('--b-civic'),
-        park: token('--b-park'),
-      } as Record<string, string>,
-    };
-
-    ctx.fillStyle = C.ground;
-    ctx.fillRect(0, 0, size.w, size.h);
-    // roads and lane markings
-    ctx.fillStyle = C.road;
-    for (let y = 0; y < H; y += BLOCK) ctx.fillRect(ox, oy + y * ts, W * ts, ts);
-    for (let x = 0; x < W; x += BLOCK) ctx.fillRect(ox + x * ts, oy, ts, H * ts);
-    ctx.save();
-    ctx.strokeStyle = C.lane;
-    ctx.globalAlpha = 0.9;
-    ctx.lineWidth = Math.max(1, ts * 0.06);
-    ctx.setLineDash([ts * 0.34, ts * 0.3]);
-    ctx.beginPath();
-    for (let y = 0; y < H; y += BLOCK) {
-      ctx.moveTo(ox + ts * 0.2, oy + (y + 0.5) * ts);
-      ctx.lineTo(ox + (W - 0.2) * ts, oy + (y + 0.5) * ts);
-    }
-    for (let x = 0; x < W; x += BLOCK) {
-      ctx.moveTo(ox + (x + 0.5) * ts, oy + ts * 0.2);
-      ctx.lineTo(ox + (x + 0.5) * ts, oy + (H - 0.2) * ts);
-    }
-    ctx.stroke();
-    ctx.restore();
+    const C = palette();
 
     // buildings; homes shaded in clear steps by the most upset person living there
     const burdenOf = new Map((agents ?? []).map((a) => [a.agent_id, a.burden]));
     const homeUpset = new Map<number, number>();
     if (homes) for (const [id, pid] of homes) homeUpset.set(pid, Math.max(homeUpset.get(pid) ?? 0, burdenOf.get(id) ?? 0));
-    const g = ts * 0.07;
-    for (const p of map.places) {
-      const [x0, y0] = xyOf(map, p.building);
-      const x = ox + x0 * ts + g;
-      const y = oy + y0 * ts + g;
-      const s = ts - g * 2;
-      ctx.fillStyle = C.kind[p.kind] ?? C.kind.home;
-      ctx.fillRect(x, y, s, s);
-      const v = homeUpset.get(p.place_id);
-      if (v !== undefined && v >= 1 / 7) {
-        const { colour, step: k } = magentaStep(v);
-        ctx.save();
-        ctx.globalAlpha = 0.35 + k * 0.1;
-        ctx.fillStyle = colour;
-        ctx.fillRect(x, y, s, s);
-        ctx.restore();
-      }
-      if (p.kind === 'park') {
-        ctx.fillStyle = C.tree;
-        ctx.beginPath();
-        ctx.arc(x + s / 2, y + s / 2, s * 0.22, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
+    drawTown(ctx, map, v, size.w, size.h, C, (pid) => homeUpset.get(pid));
     // disruption areas under the residents
-    for (const d of disruptions) {
-      if (!isActive(d, tick)) continue;
-      if (d.kind === 'construction') {
-        const p = d.place_id != null ? places.get(d.place_id) : undefined;
-        if (!p) continue;
-        ctx.save();
-        ctx.globalAlpha = 0.18;
-        ctx.fillStyle = C.orange;
-        for (const t of slowTiles(map, p.building, d.severity)) {
-          const [x, y] = xyOf(map, t);
-          ctx.fillRect(ox + x * ts, oy + y * ts, ts, ts);
-        }
-        const [bx, by] = xyOf(map, p.building);
-        ctx.globalAlpha = 0.4;
-        ctx.fillRect(ox + bx * ts + g, oy + by * ts + g, ts - 2 * g, ts - 2 * g);
-        ctx.restore();
-      } else if (d.kind === 'road_closure') {
-        ctx.save();
-        for (const t of d.tiles ?? []) {
-          const [x, y] = xyOf(map, t);
-          ctx.globalAlpha = 0.38;
-          ctx.fillStyle = C.yellow;
-          ctx.fillRect(ox + x * ts, oy + y * ts, ts, ts);
-        }
-        ctx.restore();
-      }
-    }
+    drawAreas(ctx, map, v, C, disruptions.filter((d) => isActive(d, tick)), places);
     if (isNight(tick)) {
       ctx.save();
       ctx.globalAlpha = 0.09;
       ctx.fillStyle = C.navy;
-      ctx.fillRect(ox, oy, W * ts, H * ts);
+      ctx.fillRect(ox, oy, map.width * ts, map.height * ts);
       ctx.restore();
     }
 
@@ -331,36 +232,7 @@ export default function MapStage(props: Props) {
     }
 
     // signs on top
-    disruptions.forEach((d, idx) => {
-      const st = stateOf(d, tick);
-      let at: [number, number] | null = null;
-      if (d.kind === 'construction') {
-        const p = d.place_id != null ? places.get(d.place_id) : undefined;
-        if (!p) return;
-        at = xyOf(map, p.building);
-        diamond(ctx, X(at[0]), Y(at[1]), ts * 1.05, st);
-      } else if (d.kind === 'roadblock') {
-        const t = d.tiles?.[0];
-        if (t === undefined) return;
-        at = xyOf(map, t);
-        board(ctx, X(at[0]), Y(at[1]), ts * 1.6, ts * 0.72, ['#ffffff', C.red], st);
-      } else {
-        const tiles = d.tiles ?? [];
-        if (tiles.length < 2) return;
-        const a = xyOf(map, tiles[0]);
-        const b = xyOf(map, tiles[tiles.length - 1]);
-        const across = a[1] === b[1];
-        const bw = across ? ts * 0.42 : ts * 0.95;
-        const bh = across ? ts * 0.95 : ts * 0.42;
-        const sx = Math.sign(b[0] - a[0]) || 0;
-        const sy = Math.sign(b[1] - a[1]) || 0;
-        board(ctx, X(a[0]) - sx * ts * 0.4, Y(a[1]) - sy * ts * 0.4, bw, bh, [C.yellow, C.ink], st);
-        board(ctx, X(b[0]) + sx * ts * 0.4, Y(b[1]) + sy * ts * 0.4, bw, bh, [C.yellow, C.ink], st);
-        at = xyOf(map, tiles[Math.floor(tiles.length / 2)]);
-        roundel(ctx, X(at[0]), Y(at[1]), ts * 0.52, st);
-      }
-      if (numbered && at) numberTag(ctx, X(at[0]) + ts * 0.75, Y(at[1]) - ts * 0.75, idx + 1);
-    });
+    drawSigns(ctx, map, v, C, disruptions, places, (d) => stateOf(d, tick), !!numbered);
 
     // labels last so nothing paints over them
     if (worst) {

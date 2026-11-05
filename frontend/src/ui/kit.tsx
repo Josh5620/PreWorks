@@ -3,6 +3,17 @@ import { STATUS_LABELS, type RunStatus } from '../api';
 import { Icon } from './Icons';
 
 /** A labelled field with a hint or an ink error under it. */
+/** An error message: what went wrong in bold, then how to fix it in plain text. */
+export function ErrText({ what, fix, children }: { what: ReactNode; fix?: ReactNode; children?: ReactNode }) {
+  return (
+    <>
+      {what}
+      {fix && <span className="fix"> {fix}</span>}
+      {children && <> {children}</>}
+    </>
+  );
+}
+
 export function Field({
   label,
   htmlFor,

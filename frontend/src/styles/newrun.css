@@ -1,0 +1,231 @@
+/* New run: the map editor fills the stage; the tool sign and hint float above it, the settings sit on the right. */
+.newrun .toprow {
+  right: calc(var(--panel-w) + 32px);
+  align-items: center;
+}
+.newrun .mapcanvas:focus-visible {
+  outline: none;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 12px;
+  flex: none;
+}
+.tools .lab {
+  font: 600 13px/1 var(--ui);
+  white-space: nowrap;
+}
+.toolseg {
+  display: flex;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.toolseg button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 13px/1 var(--ui);
+  padding: 8px 11px;
+  border-left: 1.5px solid var(--ink);
+  min-height: 34px;
+  white-space: nowrap;
+}
+.toolseg button:first-child {
+  border-left: 0;
+}
+.toolseg button:hover {
+  background: var(--wash);
+}
+.toolseg button svg.sign-icon,
+.toolseg button svg.i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.toolseg button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.hintsign {
+  font: 400 13px/1.4 var(--ui);
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 8px;
+  padding: 9px 12px;
+  box-shadow: var(--edge);
+  max-width: 520px;
+  min-width: 0;
+}
+.hintsign b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.hintsign.bad {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: #fff;
+  color: var(--ink);
+}
+.tip.wide {
+  max-width: 340px;
+}
+
+/* the settings panel */
+.side {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  bottom: 16px;
+  width: var(--panel-w);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: var(--edge), var(--lift);
+  display: flex;
+  flex-direction: column;
+  z-index: 6;
+  overflow: hidden;
+}
+.side > header {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--hair);
+}
+.side h1 {
+  font: 650 17px/1.25 var(--ui);
+}
+.side header .sub {
+  font: 400 13px/1.4 var(--ui);
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+.side .scroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 18px 20px;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.sec {
+  display: grid;
+  gap: 12px;
+}
+.sec > h2 {
+  font: 650 14px/1.2 var(--ui);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.sec > h2 span {
+  font: 400 12px var(--mono);
+  color: var(--ink-3);
+}
+.side footer {
+  border-top: 1px solid var(--hair);
+  padding: 12px 18px 16px;
+  display: grid;
+  gap: 10px;
+  background: #fff;
+}
+.side .summary {
+  font: 400 12px/1.4 var(--mono);
+  color: var(--ink-2);
+}
+.side footer .btn.primary {
+  width: 100%;
+  min-height: 46px;
+  font-size: 15px;
+  justify-content: center;
+}
+.offbar {
+  margin: 12px 18px 0;
+}
+.devopts {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+/* the disruption list */
+.dislist {
+  display: grid;
+  gap: 8px;
+}
+.dis {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--field);
+  overflow: hidden;
+}
+.dis.sel {
+  box-shadow: inset 0 0 0 2px var(--navy);
+}
+.dis.bad {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.dis > button.head {
+  display: grid;
+  grid-template-columns: 22px 26px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+}
+.dis > button.head:hover {
+  background: var(--wash-soft);
+}
+.dis .no {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--navy);
+  color: #fff;
+  font: 500 12px/22px var(--mono);
+  text-align: center;
+}
+.dis .head svg.sign-icon {
+  width: 24px;
+  height: 22px;
+}
+.dis .head b {
+  font: 600 14px/1.2 var(--ui);
+  display: block;
+}
+.dis .head .when {
+  font: 400 12px/1.35 var(--ui);
+  color: var(--ink-2);
+  display: block;
+  margin-top: 2px;
+}
+.dis .head .sev {
+  font: 400 11px/1 var(--mono);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.dis .head .sev svg {
+  color: var(--ink);
+}
+.dis .edit {
+  padding: 12px 12px 14px;
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid var(--divider);
+}
+.dis .edit .acts {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+.emptydis {
+  font: 400 14px/1.5 var(--ui);
+  color: var(--ink-2);
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--wash-soft);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.sec > .err {
+  margin-top: -4px;
+}
