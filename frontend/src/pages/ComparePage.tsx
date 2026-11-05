@@ -1,4 +1,324 @@
-/** Placeholder until this screen is built in its own step. */
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DECIDER_LABELS,
+  compareRuns,
+  listRuns,
+  mapSeedOf,
+  plainError,
+  residentsLabel,
+  runLabel,
+  tickLabel,
+  type CompareRun,
+  type ConfigDisruption,
+  type RunListItem,
+  type RunStatusResponse,
+} from '../api';
+import { href } from '../router';
+import { RUN_SLOTS, token } from '../lib/colour';
+import { useHealth } from '../lib/health';
+import { Icon } from '../ui/Icons';
+import { Note } from '../ui/kit';
+import { useToast } from '../ui/toast';
+import CompareChart from '../compare/CompareChart';
+import '../styles/compare.css';
+
+const MAX = RUN_SLOTS.length;
+/** Averages closer than this read the same at one decimal place. */
+const TIE = 0.05;
+
+/** Why a run can't be compared, or null if it can. */
+function whyNot(r: RunListItem): string | null {
+  if (r.status === 'running' || r.status === 'pending') return 'Still running.';
+  if (r.status === 'stopped') return 'Stopped early, so it can’t be compared.';
+  if (r.status === 'failed') return 'It failed, so it can’t be compared.';
+  if (r.invalid) return 'More than 2% of AI replies were lost.';
+  return null;
+}
+
+const asRun = (c: CompareRun) => c.run as RunStatusResponse;
+const deciderWord = (r: RunStatusResponse) => (r.decider === 'none' ? 'Distance rule' : DECIDER_LABELS[r.decider]);
+
+function LineKey({ slot }: { slot: number }) {
+  const s = RUN_SLOTS[slot];
+  return (
+    <span className="key" aria-hidden="true">
+      <svg viewBox="0 0 34 12">
+        <line x1="1" y1="6" x2="33" y2="6" stroke={token(s.colour)} strokeWidth="2.5" strokeDasharray={s.dash || undefined} strokeLinecap="round" />
+      </svg>
+    </span>
+  );
+}
+
+/** One sentence: which run was worse, by its average index. */
+function verdict(runs: CompareRun[]): string {
+  const order = [...runs].sort((a, b) => b.summary.all.mean - a.summary.all.mean);
+  const hi = order[0];
+  const lo = order[order.length - 1];
+  const m = (c: CompareRun) => c.summary.all.mean.toFixed(1);
+  if (runs.length === 2) {
+    if (hi.summary.all.mean - lo.summary.all.mean < TIE) return `Overall, the two runs were about the same, both averaging ${m(hi)}.`;
+    return `Overall, ${runLabel(asRun(hi))} was worse, averaging ${m(hi)} against ${m(lo)}.`;
+  }
+  return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}. ${runLabel(asRun(lo))} was the calmest, at ${m(lo)}.`;
+}
+
+/** What else differs between the runs, besides their disruptions. */
+function differences(runs: CompareRun[]): string[] {
+  const rs = runs.map(asRun);
+  const uniq = <T,>(f: (r: RunStatusResponse) => T) => [...new Set(rs.map(f))];
+  const out: string[] = [];
+  const seeds = uniq((r) => r.config.seed);
+  if (seeds.length > 1) out.push(`different residents seeds (${seeds.join(' and ')}), so different people live in the town`);
+  if (uniq((r) => `${mapSeedOf(r.config)}:${r.config.map?.width}x${r.config.map?.height}`).length > 1) out.push('different maps');
+  if (uniq((r) => r.n_ticks).length > 1) out.push('different lengths');
+  if (uniq((r) => residentsLabel(r.config)).length > 1) out.push('residents from different sources');
+  if (uniq((r) => r.decider).length > 1) out.push(`different deciders (${uniq(deciderWord).join(' and ').toLowerCase()})`);
+  return out;
+}
+
+/** The disruptions every run shares (kind and timing), or null if they differ. */
+function shared(runs: CompareRun[]): ConfigDisruption[] | null {
+  const of = (c: CompareRun) => asRun(c).config.disruptions ?? [];
+  const keys = new Set(runs.map((c) => JSON.stringify(of(c).map((d) => [d.kind, d.start_tick, d.duration]))));
+  return keys.size === 1 ? of(runs[0]) : null;
+}
+
+/** Compare: pick 2 to 4 finished runs and see their disruption index side by side. */
 export default function ComparePage({ initial }: { initial: string[] }) {
-  return <div className="page"><p className="subtle">This screen is being rebuilt ({String(initial.join(', '))}).</p></div>;
+  const say = useToast();
+  const { down } = useHealth();
+  const [runs, setRuns] = useState<RunListItem[] | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>(initial.slice(0, MAX));
+  const [result, setResult] = useState<CompareRun[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let gone = false;
+    listRuns()
+      .then((list) => {
+        if (gone) return;
+        setRuns(list);
+        // Drop picks that can't be compared (a link may name a run that was stopped since).
+        setPicked((p) => p.filter((id) => list.some((r) => r.run_id === id && !whyNot(r))));
+      })
+      .catch((e: Error) => !gone && setListError(plainError(e.message)));
+    return () => {
+      gone = true;
+    };
+  }, []);
+
+  // Keep the address in step with the picks, so the page can be shared or reloaded.
+  useEffect(() => {
+    window.history.replaceState(null, '', href({ name: 'compare', runs: picked }));
+  }, [picked]);
+
+  const key = picked.join(',');
+  useEffect(() => {
+    if (picked.length < 2) {
+      setResult(null);
+      return;
+    }
+    let gone = false;
+    setError(null);
+    compareRuns(picked)
+      .then((r) => !gone && setResult(r.runs))
+      .catch((e: Error) => !gone && setError(plainError(e.message)));
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const toggle = (id: string, on: boolean) => {
+    if (on && picked.length >= MAX) {
+      say(`You can compare up to ${MAX} runs. Untick one first.`);
+      return;
+    }
+    setPicked(on ? [...picked, id] : picked.filter((x) => x !== id));
+  };
+
+  // Show the newest result only once it matches the picks, so colours never point at the wrong run.
+  const shown = result && result.length === picked.length && result.every((c, i) => c.run.run_id === picked[i]) ? result : null;
+  const diffs = useMemo(() => (shown ? differences(shown) : []), [shown]);
+  const shade = useMemo(() => (shown ? shared(shown) : null), [shown]);
+
+  return (
+    <div className="page compare">
+      <div className="pagehead">
+        <h1>Compare runs</h1>
+        <span className="count">{picked.length} picked</span>
+      </div>
+      {(down || listError) && (
+        <div className="offline" role="alert">
+          <Icon name="plug" />
+          <div>
+            <b>Can’t reach the simulator</b>
+            <div className="subtle">Start the backend (see the README), then reload this page. Your runs are safe; they are stored on this computer.</div>
+          </div>
+        </div>
+      )}
+      <div className="cmp">
+        <section className="card pick" aria-labelledby="pick-title">
+          <header>
+            <h2 id="pick-title">Runs to compare</h2>
+            <span className="tiny">2 to {MAX}</span>
+          </header>
+          <div className="body">
+            {runs === null ? (
+              [0, 1, 2, 3].map((k) => <div key={k} className="item sk" aria-hidden="true" />)
+            ) : runs.length === 0 ? (
+              <p className="subtle">No runs yet. Make one in New run, then come back.</p>
+            ) : (
+              runs.map((r) => {
+                const why = whyNot(r);
+                const slot = picked.indexOf(r.run_id);
+                return (
+                  <div key={r.run_id} className={why ? 'item off' : 'item'}>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={slot >= 0}
+                        disabled={!!why}
+                        aria-label={`Compare ${runLabel(r)}`}
+                        aria-describedby={`why-${r.run_id}`}
+                        onChange={(e) => toggle(r.run_id, e.target.checked)}
+                      />
+                    </label>
+                    <span>
+                      <b>{runLabel(r)}</b>
+                      {why ? (
+                        <span className="why" id={`why-${r.run_id}`}>
+                          {why}
+                        </span>
+                      ) : (
+                        <span className="m" id={`why-${r.run_id}`}>
+                          {deciderWord(r)} · residents seed {r.config.seed ?? '?'} · {r.n_ticks / 4} days
+                        </span>
+                      )}
+                    </span>
+                    {slot >= 0 ? <LineKey slot={slot} /> : <span />}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
+
+        <div className="main">
+          {picked.length < 2 ? (
+            <section className="card">
+              <div className="state">
+                <h2>Pick at least two finished runs</h2>
+                <p>Tick runs on the left. Each one gets its own colour and line style on the chart.</p>
+              </div>
+            </section>
+          ) : error ? (
+            <section className="card">
+              <div className="state">
+                <h2>These runs can’t be compared</h2>
+                <p>{error}</p>
+              </div>
+            </section>
+          ) : !shown ? (
+            <section className="card">
+              <div className="state" aria-busy="true">
+                <span className="progress wait" aria-hidden="true">
+                  <i style={{ ['--p' as string]: '100%' }} />
+                </span>
+                <p role="status">Comparing…</p>
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className="sign navy verdict" aria-label="Verdict">
+                <span className="lab">Disruption index, averaged over the run</span>
+                <p>{verdict(shown)}</p>
+                <span className="sub">The index is how upset the whole town is, from 0 to 100.</span>
+              </section>
+              {diffs.length > 0 && (
+                <Note warn>
+                  <b>These runs differ in more than their disruptions.</b> They use {diffs.join('; ')}. Part of the gap may come from that, not from the disruptions.
+                </Note>
+              )}
+              <Note>Before trusting a small difference, repeat each run with two or three other residents seeds and compare again.</Note>
+              <section className="card chartcard" aria-labelledby="chart-title">
+                <header>
+                  <h2 id="chart-title">Disruption index over the run</h2>
+                  <span className="tiny">
+                    {shade ? (shade.length ? 'Shaded: when the disruptions were on' : 'No disruptions in these runs') : 'Disruptions differ between these runs, so they aren’t shaded'}
+                  </span>
+                </header>
+                <div className="body">
+                  <CompareChart runs={shown} shaded={shade} />
+                </div>
+              </section>
+              <section className="card" aria-labelledby="side-title">
+                <header>
+                  <h2 id="side-title">Side by side</h2>
+                </header>
+                <div className="tablewrap">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th scope="col">Run</th>
+                        <th scope="col" className="n">
+                          Average
+                        </th>
+                        <th scope="col" className="n">
+                          Highest
+                        </th>
+                        <th scope="col">When it was highest</th>
+                        {shown.length === 2 && (
+                          <th scope="col" className="n">
+                            Difference
+                          </th>
+                        )}
+                        <th scope="col">Decided by</th>
+                        <th scope="col">Residents seed</th>
+                        <th scope="col">
+                          <span className="sr">Open</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown.map((c, i) => {
+                        const r = asRun(c);
+                        const s = c.summary.all;
+                        const other = shown.length === 2 ? shown[1 - i].summary.all.mean : null;
+                        return (
+                          <tr key={r.run_id}>
+                            <td>
+                              <span className="runcell">
+                                <LineKey slot={i} />
+                                <b>{runLabel(r)}</b>
+                              </span>
+                            </td>
+                            <td className="n num">{s.mean.toFixed(1)}</td>
+                            <td className="n num">{Math.round(s.peak)}</td>
+                            <td className="mono small">{tickLabel(s.peak_tick)}</td>
+                            {other !== null && (
+                              <td className="n num">{s.mean - other >= TIE ? `+${(s.mean - other).toFixed(1)}` : '–'}</td>
+                            )}
+                            <td>{deciderWord(r)}</td>
+                            <td className="mono small">{r.config.seed ?? '?'}</td>
+                            <td>
+                              <a className="btn small" href={href({ name: 'run', id: r.run_id })}>
+                                <Icon name="open" small />
+                                Open
+                              </a>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -1,0 +1,124 @@
+/* Compare: the picker on the left, the verdict, notes, chart and table on the right. */
+.cmp {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.pick > header .tiny {
+  margin-left: auto;
+}
+.pick .body {
+  padding-top: 4px;
+  padding-bottom: 6px;
+}
+.pick .item {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.pick .item:last-child {
+  border-bottom: 0;
+}
+.pick .item.sk {
+  height: 44px;
+  border-radius: 6px;
+  margin: 8px 0;
+  border-bottom: 0;
+}
+.pick .item b {
+  font: 600 14px/1.25 var(--ui);
+  display: block;
+  overflow-wrap: anywhere;
+}
+.pick .item .m {
+  font: 400 11px/1.4 var(--mono);
+  color: var(--ink-3);
+  display: block;
+  margin-top: 2px;
+}
+.pick .item .why {
+  font: 400 12px/1.35 var(--ui);
+  color: var(--ink-2);
+  display: block;
+  margin-top: 4px;
+}
+.pick .item.off {
+  opacity: 0.55;
+}
+.compare .key {
+  display: inline-flex;
+  align-items: center;
+}
+.compare .key svg {
+  width: 34px;
+  height: 12px;
+}
+.verdict {
+  display: grid;
+  gap: 6px;
+  padding: 14px 18px;
+}
+.verdict .lab {
+  font: 500 13px/1.1 var(--ui);
+  color: var(--navy-ink);
+}
+.verdict p {
+  font: 600 20px/1.3 var(--ui);
+  letter-spacing: -0.005em;
+  max-width: 60ch;
+}
+.verdict .sub {
+  font: 400 13px/1.4 var(--ui);
+  color: var(--navy-ink);
+}
+.compare .main {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.chartcard > header .tiny {
+  margin-left: auto;
+  text-align: right;
+}
+.chartcard .body {
+  padding: 10px 18px 14px;
+}
+.cchart {
+  position: relative;
+}
+.cchart svg {
+  display: block;
+}
+.cchart .axis {
+  font: 400 10px var(--mono);
+  fill: var(--ink-3);
+}
+.cchart .endname {
+  font: 600 12.5px var(--ui);
+}
+.cchart .endavg {
+  font: 400 10.5px var(--mono);
+}
+.compare .tip .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.compare .runcell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.compare .runcell b {
+  font-weight: 600;
+}
+.compare td.small {
+  font-size: 12px;
+}
