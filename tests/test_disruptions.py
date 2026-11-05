@@ -1,6 +1,6 @@
 import pytest
 
-from sandbox.domain.citymap import generate_map
+from sandbox.domain.citymap import PlaceKind, generate_map
 from sandbox.domain.disruptions import (
     SLOW_ZONE_MAX_RADIUS,
     SLOW_ZONE_MIN_RADIUS,
@@ -82,6 +82,28 @@ def test_overlapping_roadblocks_that_together_split_are_rejected():
     validate_placement(CITY, up, others=[left, right])
     with pytest.raises(PlacementError):
         validate_placement(CITY, down, others=[left, right, up])
+
+
+def test_construction_on_a_park_is_rejected():
+    """A park can't be closed for construction; another building can."""
+    park = next(p for p in CITY.places if p.kind == PlaceKind.PARK)
+    site = Disruption(1, DisruptionType.CONSTRUCTION, 0.5, 0, 4, place_id=park.place_id)
+    with pytest.raises(PlacementError, match="park"):
+        validate_placement(CITY, site)
+
+
+def test_two_disruptions_cannot_share_a_tile_even_at_different_times():
+    """A closure over a roadblock's tile is rejected, however far apart their times; so is a
+    second construction on the same building."""
+    early = roadblock(T(12, 10), start=0, duration=2, disruption_id=1)
+    late = Disruption(2, DisruptionType.ROAD_CLOSURE, 0.5, 20, 4, (T(11, 10), T(12, 10), T(13, 10)))
+    with pytest.raises(PlacementError, match="share a tile"):
+        validate_placement(CITY, late, others=[early])
+    site = next(p for p in CITY.places if p.kind != PlaceKind.PARK)
+    first = Disruption(3, DisruptionType.CONSTRUCTION, 0.5, 0, 4, place_id=site.place_id)
+    second = Disruption(4, DisruptionType.CONSTRUCTION, 0.5, 10, 4, place_id=site.place_id)
+    with pytest.raises(PlacementError, match="share a tile"):
+        validate_placement(CITY, second, others=[first])
 
 
 def test_disruptions_at_different_times_do_not_combine():

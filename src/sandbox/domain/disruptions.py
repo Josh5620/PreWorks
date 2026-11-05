@@ -8,7 +8,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from sandbox.domain.citymap import CityMap, Tile
+from sandbox.domain.citymap import CityMap, PlaceKind, Tile
 
 
 class DisruptionType(StrEnum):
@@ -91,18 +91,31 @@ def _is_straight_segment(city: CityMap, tiles: Sequence[int]) -> bool:
     return span == list(range(span[0], span[0] + len(span)))
 
 
+def _footprint(city: CityMap, disruption: Disruption) -> set[int]:
+    """The tiles a disruption takes up: its road tiles, or construction's building."""
+    if disruption.kind == DisruptionType.CONSTRUCTION:
+        place_id = disruption.place_id
+        return {city.places[place_id].building} if 0 <= place_id < len(city.places) else set()
+    return set(disruption.tiles)
+
+
 def validate_placement(
     city: CityMap, disruption: Disruption, others: Iterable[Disruption] = ()
 ) -> None:
     """Raise PlacementError unless the disruption can be placed on this map.
 
-    `others` are the disruptions already placed that overlap it in time; their impassable
-    tiles count when checking that the road network stays in one piece. A placement may
-    leave a building with no open entrance; the world re-routes agents bound for it.
+    `others` are the run's other disruptions. None of them may share a tile with this one,
+    whenever they run; those that overlap it in time also count when checking that the road
+    network stays in one piece. A placement may leave a building with no open entrance; the
+    world re-routes agents bound for it.
     """
+    others = tuple(o for o in others if o.disruption_id != disruption.disruption_id)
     if disruption.kind == DisruptionType.CONSTRUCTION:
         if not 0 <= disruption.place_id < len(city.places):
             raise PlacementError(f"no place {disruption.place_id}")
+        if city.places[disruption.place_id].kind == PlaceKind.PARK:
+            raise PlacementError("construction can't go on a park")
+        _refuse_shared(city, disruption, others)
         return
 
     tiles = disruption.tiles
@@ -117,12 +130,20 @@ def validate_placement(
         if len(tiles) < 2 or not _is_straight_segment(city, tiles):
             raise PlacementError("a road closure is a straight run of two or more road tiles")
 
+    _refuse_shared(city, disruption, others)
+
     blocked = set(tiles)
     for other in others:
-        if other.disruption_id != disruption.disruption_id and _overlaps(other, disruption):
+        if _overlaps(other, disruption):
             blocked.update(other.impassable_tiles())
     if not city.is_connected(blocked):
         raise PlacementError("this placement would split the road network")
+
+
+def _refuse_shared(city: CityMap, disruption: Disruption, others: Sequence[Disruption]) -> None:
+    mine = _footprint(city, disruption)
+    if any(mine & _footprint(city, other) for other in others):
+        raise PlacementError("two disruptions can't share a tile")
 
 
 def _overlaps(a: Disruption, b: Disruption) -> bool:

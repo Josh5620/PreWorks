@@ -9,7 +9,7 @@ from sandbox.api import jobs, schemas
 from sandbox.api.app import create_app
 from sandbox.core import traffic
 from sandbox.domain.actions import Action
-from sandbox.domain.citymap import Tile, generate_map
+from sandbox.domain.citymap import PlaceKind, Tile, generate_map
 from sandbox.domain.decision import CallKind, FailureReason, TriggerKind
 from sandbox.domain.disruptions import Disruption, DisruptionType
 from sandbox.domain.routine import Phase, phase_of
@@ -27,6 +27,14 @@ ROADBLOCK = {
     "duration": 6,
 }
 SHORT_RUN = {"seed": 1, "agents": 40, "ticks": 12, "disruptions": [ROADBLOCK]}
+PARK = next(p.place_id for p in CITY.places if p.kind == PlaceKind.PARK)
+CONSTRUCTION = {
+    "kind": "construction",
+    "place_id": next(p.place_id for p in CITY.places if p.kind != PlaceKind.PARK),
+    "severity": 0.5,
+    "start_tick": 2,
+    "duration": 6,
+}
 DAY_TICK = next(t for t in range(12) if phase_of(t) != Phase.NIGHT)
 NIGHT_TICK = next(t for t in range(12) if phase_of(t) == Phase.NIGHT)
 POLL_LIMIT_S = 60
@@ -183,13 +191,17 @@ def test_runs_are_listed_newest_first(finished):
         ({"disruptions": [{**ROADBLOCK, "tiles": [CITY.tile(0, 0), CITY.tile(1, 0)]}]},
          "placement: "),
         ({"disruptions": [{**ROADBLOCK, "kind": "construction"}]}, "placement: "),
+        ({"disruptions": [ROADBLOCK, {**ROADBLOCK, "start_tick": 20}]},
+         "placement: two disruptions can't share a tile"),
+        ({"disruptions": [{**CONSTRUCTION, "place_id": PARK}]},
+         "placement: construction can't go on a park"),
         ({"agents": 20}, "setup: "),
     ],
 )  # fmt: skip
 def test_refused_runs_return_400_and_create_nothing(fresh, body, reason):
-    """A roadblock on a building, a roadblock of two tiles, construction naming tiles, or a
-    population too small for the gate is refused with 400 and the runner's reason; no run is
-    queued or stored."""
+    """A roadblock on a building, a roadblock of two tiles, construction naming tiles, two
+    disruptions on one tile, construction on a park, or a population too small for the gate
+    is refused with 400 and the runner's reason; no run is queued or stored."""
     client, _ = fresh
     response = client.post("/api/runs", json=body)
     assert response.status_code == 400
