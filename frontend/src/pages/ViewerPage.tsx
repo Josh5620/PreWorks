@@ -558,7 +558,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
   const value = index[pos.t];
   let left = '';
   const r = rate.current;
-  if (isLive && r && r.d1 > r.d0 && r.t1 > r.t0) left = `, ${durationText((((nTicks - done) * (r.t1 - r.t0)) / (r.d1 - r.d0)) / 1000)} left`;
+  if (isLive && r && r.d1 > r.d0 && r.t1 > r.t0) left = ` · ${durationText((((nTicks - done) * (r.t1 - r.t0)) / (r.d1 - r.d0)) / 1000)} left`;
   const liveRow = !isLive ? null : confirmStop ? (
     <div className="statusrow live">
       <InlineConfirm
@@ -571,14 +571,16 @@ export default function ViewerPage({ runId }: { runId: string }) {
     </div>
   ) : (
     <div className="statusrow live">
-      <span className="pill now">{run.status === 'pending' ? 'Waiting' : stopping ? 'Stopping…' : 'Running'}</span>
+      <span className={stopping ? 'pill' : 'pill now'}>{stopping ? 'Stopping…' : run.status === 'pending' ? 'Waiting' : 'Running'}</span>
       <span className="txt">
-        {stopping ? `Finishing quarter-day ${done + 1}, then stopping` : `${done} of ${nTicks} done${left}`}
+        {stopping
+          ? `Stops after quarter-day ${done + 1}. Nothing after it is charged.`
+          : `Quarter-day ${done} of ${nTicks} done${left}`}
       </span>
-      <Progress done={done} total={nTicks} small />
+      {!stopping && <Progress done={done} total={nTicks} small />}
       {pos.t < done - 1 && (
         <button type="button" className="lnk" onClick={() => jump(done - 1)}>
-          Go to the newest
+          Follow live
         </button>
       )}
       {!stopping && (
@@ -592,19 +594,19 @@ export default function ViewerPage({ runId }: { runId: string }) {
   const finishedRow =
     wasLive && run.status === 'complete' && !run.invalid ? (
       <div className="statusrow">
-        <span className="pill">Complete</span>
+        <span className="pill done">Complete</span>
         <span className="txt">All {nTicks} quarter-days done.</span>
         <a className="lnk" href={href({ name: 'compare', runs: [run.run_id] })}>
           Compare with another run
         </a>
         <a className="lnk" href={href({ name: 'new', from: run.run_id })}>
-          Reuse settings
+          Reuse these settings
         </a>
       </div>
     ) : null;
   const notice =
     run.status === 'stopped'
-      ? { pill: 'Stopped', text: `Stopped after ${done} of ${nTicks} quarter-days. The rest of the run was not simulated.` }
+      ? { pill: 'Stopped', text: `Stopped after quarter-day ${done} of ${nTicks}. It can be replayed here but not compared.` }
       : run.status === 'failed'
         ? { pill: 'Failed', text: run.failure_reason ? plainError(run.failure_reason) : `Failed after ${done} of ${nTicks} quarter-days.` }
         : run.invalid
@@ -718,16 +720,18 @@ export default function ViewerPage({ runId }: { runId: string }) {
           playing={playing}
           speed={speed}
           index={index}
-          peak={peak}
+          peak={isLive ? null : peak}
           disruptions={disruptions}
           stopped={run.status === 'stopped' || run.status === 'failed'}
-          live={isLive}
           statusRow={
             liveRow ??
             (notice ? (
               <div className="statusrow">
                 <span className="pill">{notice.pill}</span>
                 <span className="txt">{notice.text}</span>
+                <a className="lnk" href={href({ name: 'new', from: run.run_id })}>
+                  Reuse these settings
+                </a>
               </div>
             ) : (
               finishedRow
