@@ -474,7 +474,8 @@ export default function ViewerPage({ runId }: { runId: string }) {
             onClick={() => details.setOpen(!details.open)}
           >
             <b>{runLabel(run)}</b>
-            <span>{describeRun(run)}</span>
+            {/* An unnamed run is already called after its setup, so give the other facts instead. */}
+            <span>{run.name ? describeRun(run) : `${run.n_ticks / 4} days · ${run.config.n_agents ?? '?'} residents · map ${mapSeedOf(run.config)}`}</span>
           </button>
           {details.open && (
             <div ref={details.box} className="popover rundetails" role="dialog" aria-label="Run details">

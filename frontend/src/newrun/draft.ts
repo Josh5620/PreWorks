@@ -4,7 +4,6 @@ import {
   DEFAULT_MAP_WIDTH,
   describeRun,
   mapSeedOf,
-  tickLabel,
   type Activation,
   type DisruptionKind,
   type DisruptionRequest,
@@ -178,9 +177,4 @@ export function toRequest(d: Draft): RunRequest {
 /** The name a run gets when left blank, as the placeholder shows. */
 export function autoName(d: Draft): string {
   return describeRun({ decider: deciderOf(d), config: { disruptions: d.disruptions, seed: num(d.seed) } });
-}
-
-/** "Day 3, morning, for 10 days". */
-export function whenText(x: DraftDisruption, lengthText: (t: number) => string): string {
-  return `${tickLabel(x.start_tick)}, for ${lengthText(x.duration)}`;
 }

@@ -49,7 +49,6 @@ export type RequestDecider = NonNullable<GeneratedRunRequest['decider']>;
 export type Activation = NonNullable<GeneratedRunRequest['activation']>;
 export type CityMap = MapView;
 export type Place = MapPlace;
-export type PlaceKind = MapPlace['kind'];
 export type Frame = FramePositions;
 
 /** The request body. Every field is sent, though the backend has defaults for each. */
@@ -59,7 +58,6 @@ export type RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions'>> & {
 
 /** Tile codes in `CityMap.tiles`. */
 export const TILE_ROAD = 1;
-export const TILE_BUILDING = 2;
 
 
 /** A disruption as it comes back in a run's config (fields may be absent or null). */
@@ -235,10 +233,6 @@ export const DECIDER_LABELS: Record<Decider, string> = {
 };
 
 /** A short label for a run's decider. */
-export function deciderLabel(run: { decider: Decider }): string {
-  return DECIDER_LABELS[run.decider];
-}
-
 export const KIND_LABELS: Record<DisruptionKind, string> = {
   roadblock: 'Roadblock',
   road_closure: 'Road closure',

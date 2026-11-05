@@ -13,11 +13,12 @@ interface MapView {
   places: { place_id: number; kind: string; building: number }[];
 }
 
+const API = 'http://localhost:8000/api';
 const ROAD = 1;
 const SCREENS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'screens');
 
 async function mapFor(request: APIRequestContext, seed: number): Promise<MapView> {
-  return (await request.get(`http://localhost:8000/api/map?seed=${seed}`)).json();
+  return (await request.get(`${API}/map?seed=${seed}`)).json();
 }
 
 /** The road tile nearest a point (x, y) on the map. */
@@ -34,39 +35,44 @@ function roadNear(map: MapView, x: number, y: number): number {
   return best;
 }
 
-/** The centre of the map, and a corner. */
 const centreRoad = (map: MapView) => roadNear(map, Math.floor(map.width / 2), Math.floor(map.height / 2));
 const cornerRoad = (map: MapView) => roadNear(map, 0, 0);
 
-/** Two ends of a straight stretch of road on row 10, three tiles apart, between two crossings. */
+/** Two ends of a straight stretch of road on row 10, four tiles long, between two crossings. */
 function stretch(map: MapView): [number, number] {
-  const row = 10 * map.width;
-  const run = [1, 2, 3, 4].map((x) => row + x);
+  const run = [1, 2, 3, 4].map((x) => 10 * map.width + x);
   if (!run.every((t) => map.tiles[t] === ROAD)) throw new Error('no straight road');
   return [run[0], run[3]];
 }
 
+/** Click a tile on the visible map canvas, using where the page says its grid sits. */
 async function clickTile(page: Page, map: MapView, tile: number) {
-  const canvas = page.locator('canvas');
-  await canvas.scrollIntoViewIfNeeded();
+  const canvas = page.locator('canvas.mapcanvas');
+  await expect(canvas).toHaveAttribute('data-grid', /,/);
+  const [ox, oy, ts] = ((await canvas.getAttribute('data-grid')) ?? '').split(',').map(Number);
   const box = await canvas.boundingBox();
   if (!box) throw new Error('no map');
-  const x = ((tile % map.width) + 0.5) / map.width;
-  const y = (Math.floor(tile / map.width) + 0.5) / map.height;
-  await page.mouse.click(box.x + x * box.width, box.y + y * box.height);
+  await page.mouse.click(box.x + ox + ((tile % map.width) + 0.5) * ts, box.y + oy + (Math.floor(tile / map.width) + 0.5) * ts);
+}
+
+/** Move the viewer to a quarter-day (counting from 0) with the timeline's keys. */
+async function goToQuarter(page: Page, tick: number) {
+  const slider = page.getByRole('slider', { name: 'Timeline of the disruption index' });
+  await slider.focus();
+  await page.keyboard.press('Home');
+  for (let k = 0; k < tick; k++) await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.readout')).toContainText(`Quarter-day ${tick + 1} of`);
 }
 
 async function startScenario(request: APIRequestContext, name: string, tile: number) {
-  const response = await request.post('http://localhost:8000/api/runs', {
+  const response = await request.post(`${API}/runs`, {
     data: {
       name,
       seed: 1,
       agents: 40,
       ticks: 40,
       decider: 'scripted',
-      disruptions: [
-        { kind: 'roadblock', tiles: [tile], severity: 0.8, start_tick: 4, duration: 20 },
-      ],
+      disruptions: [{ kind: 'roadblock', tiles: [tile], severity: 0.8, start_tick: 4, duration: 20 }],
     },
   });
   expect(response.status()).toBe(202);
@@ -74,7 +80,16 @@ async function startScenario(request: APIRequestContext, name: string, tile: num
 
 async function shot(page: Page, name: string) {
   mkdirSync(SCREENS, { recursive: true });
-  await page.screenshot({ path: join(SCREENS, `${name}.png`), fullPage: true });
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(SCREENS, `${name}.png`) });
+}
+
+/** Set a stepper or text field: clear it, type, and leave it. */
+async function setField(page: Page, label: string | RegExp, value: string, scope = page.locator('body')) {
+  const field = scope.getByLabel(label, { exact: typeof label === 'string' });
+  await field.fill(value);
+  await field.blur();
 }
 
 test('a tester can finish every task on the sheet', async ({ page, request }) => {
@@ -87,9 +102,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   await expect
     .poll(
       async () => {
-        const runs: { status: string; name: string | null }[] = await (
-          await request.get('http://localhost:8000/api/runs')
-        ).json();
+        const runs: { status: string; name: string | null }[] = await (await request.get(`${API}/runs`)).json();
         return runs.filter((r) => r.name?.startsWith('Scenario') && r.status === 'complete').length;
       },
       { timeout: 120_000 },
@@ -97,178 +110,189 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     .toBeGreaterThanOrEqual(2);
 
   await test.step('1. Find a run, open it, then press New run', async () => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /Scenario A/ }).first().click();
-    await expect(page.getByRole('heading', { name: 'Scenario A' })).toBeVisible();
-    await page.getByRole('button', { name: 'New run' }).click();
-    await expect(page.getByRole('heading', { name: 'Run setup' })).toBeVisible();
+    await page.goto('/#/runs');
+    await expect(page.getByRole('heading', { name: 'Runs', exact: true })).toBeVisible();
+    await shot(page, 'runs');
+    await page.getByRole('link', { name: 'Scenario A', exact: true }).click();
+    await expect(page.locator('button.runplate')).toContainText('Scenario A');
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'New run' }).click();
+    await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
   });
 
   const map = await mapFor(request, 3);
 
   await test.step('2. Set the seeds and keep 40 residents', async () => {
-    await page.getByRole('textbox', { name: /^Seed/ }).fill('7');
-    await page.getByRole('textbox', { name: /^Map seed/ }).fill('3');
-    await expect(page.getByRole('textbox', { name: /^Residents/ })).toHaveValue('40');
-    await page.waitForTimeout(400);
+    await setField(page, 'Residents seed', '7');
+    await setField(page, 'Map seed', '3');
+    await expect(page.getByLabel('Residents', { exact: true })).toHaveValue('40');
+    // The map loads once the map seed has settled.
+    await page.waitForTimeout(800);
   });
 
+  const item = (n: number) => page.locator('.dis').nth(n);
+  /** Open a disruption's editor, unless it is open already. */
+  const openItem = async (n: number) => {
+    const head = item(n).locator('button.head');
+    if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  };
+
   await test.step('3. Place a roadblock near the centre and set its values', async () => {
+    await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Roadblock' }).click();
     await clickTile(page, map, centreRoad(map));
-    const row = page.locator('.disruption-list li').first();
-    await expect(row).toContainText('Roadblock');
-    await expect(row).toContainText('one road tile');
-    await row.getByRole('spinbutton', { name: /^Severity/ }).fill('0.8');
-    await row.getByRole('spinbutton', { name: /^Start tick/ }).fill('8');
-    await row.getByRole('spinbutton', { name: /^Duration/ }).fill('40');
+    await expect(item(0)).toContainText('Roadblock');
+    await item(0).getByLabel('Strength', { exact: true }).fill('0.8');
+    await setField(page, 'Starts on day', '3', item(0));
+    await item(0).getByLabel('At', { exact: true }).selectOption({ label: 'Morning' });
+    await setField(page, 'Lasts (days)', '10', item(0));
+    await expect(item(0)).toContainText('Day 3, morning, for 10 days');
   });
 
   await test.step('4. Place, edit and remove construction, then close a stretch of road', async () => {
     const place = map.places.find((p) => p.kind === 'work');
     if (!place) throw new Error('no workplace');
+    await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Construction' }).click();
     await clickTile(page, map, place.building);
-    const row = page.locator('.disruption-list li').nth(1);
-    await expect(row).toContainText('Construction');
-    await expect(row).toContainText('a workplace');
-    await row.getByRole('spinbutton', { name: /^Duration/ }).fill('20');
-    await expect(row.getByRole('spinbutton', { name: /^Duration/ })).toHaveValue('20');
-    await row.getByRole('button', { name: 'Remove' }).click();
-    await expect(page.locator('.disruption-list li')).toHaveCount(1);
+    await expect(item(1)).toContainText('Construction');
+    await setField(page, 'Lasts (days)', '5', item(1));
+    await expect(item(1)).toContainText('for 5 days');
+    await item(1).getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(page.locator('.dis')).toHaveCount(1);
 
     const [from, to] = stretch(map);
-    await page.getByRole('button', { name: 'Close a stretch of road' }).click();
-    await expect(page.getByText('Click where the closed stretch of road starts.')).toBeVisible();
+    await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Road closure' }).click();
+    await expect(page.locator('.hintsign')).toContainText('click where it starts on a road');
     await clickTile(page, map, from);
-    await expect(page.getByText('Now click where it ends')).toBeVisible();
+    await expect(page.locator('.hintsign')).toContainText('now click where it ends');
     await clickTile(page, map, to);
-    const closure = page.locator('.disruption-list li').nth(1);
-    await expect(closure).toContainText('Road closure');
-    await expect(closure).toContainText('4 road tiles');
-    await shot(page, 'setup');
+    await expect(item(1)).toContainText('Road closure');
+    await expect(item(1)).toContainText('4 tiles');
+    await shot(page, 'new-run');
   });
 
   await test.step('A roadblock can be moved', async () => {
-    const row = page.locator('.disruption-list li').first();
-    await row.getByRole('button', { name: 'Move', exact: true }).click();
-    await expect(page.getByText('Click the new place for this disruption.')).toBeVisible();
+    await openItem(0);
+    await item(0).getByRole('button', { name: 'Move', exact: true }).click();
+    await expect(page.locator('.hintsign')).toContainText('Moving roadblock 1');
     await clickTile(page, map, cornerRoad(map));
-    await expect(row).toContainText('Roadblock');
-    await expect(page.getByText('Click the new place for this disruption.')).toHaveCount(0);
+    await expect(page.locator('.hintsign')).not.toContainText('Moving');
   });
 
   await test.step('5. Choose no AI, press Run and wait for the run to open', async () => {
-    await page.getByRole('combobox', { name: /^Who decides/ }).selectOption({ label: 'Distance rule (no AI)' });
-    await page.getByRole('textbox', { name: /^Ticks/ }).fill('24');
-    const rows = page.locator('.disruption-list li');
-    await rows.first().getByRole('spinbutton', { name: /^Duration/ }).fill('12');
-    await rows.nth(1).getByRole('spinbutton', { name: /^Start tick/ }).fill('4');
-    await rows.nth(1).getByRole('spinbutton', { name: /^Duration/ }).fill('12');
+    await expect(page.getByRole('radio', { name: /Distance rule \(no AI\)/ })).toHaveAttribute('aria-checked', 'true');
+    await setField(page, 'Length in days', '6');
+    await openItem(0);
+    await setField(page, 'Lasts (days)', '2', item(0));
+    await openItem(1);
+    await setField(page, 'Starts on day', '2', item(1));
+    await setField(page, 'Lasts (days)', '2', item(1));
     await page.getByRole('button', { name: 'Run', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('Tick 0 of 23')).toBeVisible();
+    await expect(page).toHaveURL(/#\/runs\/run-/, { timeout: 30_000 });
+    await expect(page.getByRole('button', { name: /^(Play|Pause)$/ })).toBeVisible({ timeout: 60_000 });
     // The roadblock was moved to the corner before the run started.
     const runs: { config: { seed: number; disruptions: { kind: string; tiles: number[] }[] } }[] = await (
-      await request.get('http://localhost:8000/api/runs')
+      await request.get(`${API}/runs`)
     ).json();
     const own = runs.find((r) => r.config.seed === 7);
     expect(own?.config.disruptions.find((d) => d.kind === 'roadblock')?.tiles).toEqual([cornerRoad(map)]);
   });
 
-  await test.step('7. Play, pause, change the speed, step and use the slider', async () => {
-    await page.getByRole('combobox', { name: /^Speed/ }).selectOption('16');
+  await test.step('7. Play, pause, change the speed, step and use the timeline', async () => {
+    await expect(page.locator('.statusrow')).toContainText('Complete', { timeout: 60_000 });
+    const play = page.getByRole('button', { name: /^(Play|Pause)$/ });
+    if ((await play.getAttribute('aria-label')) === 'Pause') await play.click();
+    await page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '4x' }).click();
+    await expect(page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '4x' })).toHaveAttribute('aria-pressed', 'true');
+    await goToQuarter(page, 0);
     await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.getByText(/Step ([2-9]|\d\d) of/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.readout')).toContainText(/step ([2-9]|\d\d) of 60|Quarter-day [2-9]/, { timeout: 15_000 });
     await page.getByRole('button', { name: 'Pause' }).click();
-    const before = await page.locator('.viewer-status').innerText();
-    await page.getByRole('button', { name: 'Step forward' }).click();
-    await expect(page.locator('.viewer-status')).not.toHaveText(before);
-    await page.getByRole('slider').fill('8');
-    await expect(page.getByText('Tick 8 of 23')).toBeVisible();
+    const before = await page.locator('.readout').innerText();
+    await page.getByRole('button', { name: 'Forward a quarter-day' }).click();
+    await expect(page.locator('.readout')).not.toHaveText(before);
+    await goToQuarter(page, 4);
   });
 
   await test.step('8. Say how upset the town was, and when it was worst', async () => {
-    await page.getByRole('slider').fill('12');
-    await expect(page.locator('.area-strip li')).toHaveCount(1);
-    await expect(page.locator('.area-strip li')).toContainText('Whole town now');
-    await page.waitForTimeout(300);
-    await shot(page, 'viewer-area-view');
+    await page.getByRole('button', { name: /Jump to the worst moment/ }).click();
+    await expect(page.getByRole('region', { name: 'The town now' })).toContainText('Disruption index');
+    await shot(page, 'viewer');
   });
 
-  const ownRun = await page.locator('.viewer-title h2').innerText();
+  const ownRun = (await page.locator('button.runplate b').innerText()).trim();
 
   await test.step('9 and 10. Open Scenario A, click a resident, see their reactions and memory', async () => {
-    await page.getByRole('button', { name: /Scenario A/ }).first().click();
-    await expect(page.getByRole('heading', { name: 'Scenario A' })).toBeVisible();
-    await page.getByRole('slider').fill('4');
-    const first = page.locator('.decision').first();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();
+    await page.getByRole('link', { name: 'Scenario A', exact: true }).click();
+    await expect(page.locator('button.runplate')).toContainText('Scenario A');
+    await goToQuarter(page, 8);
+    const first = page.locator('.panel .entry').first();
     await expect(first).toBeVisible({ timeout: 15_000 });
     await expect(first).not.toContainText(/\bA\d+\b/);
     await first.click();
-    await expect(page.getByRole('heading', { name: /Resident \d+/ })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Their reactions \(\d+\)/ })).toBeVisible();
+    await expect(page.locator('.panel h2')).toHaveText(/Resident \d+/);
+    await expect(page.getByRole('heading', { name: /How upset they were/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Reactions so far/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: /What they remember/ })).toBeVisible();
     await page.getByText('About this resident').click();
-    await expect(page.locator('.traits')).toContainText('Age');
+    await expect(page.locator('.traits')).not.toBeEmpty();
     await shot(page, 'viewer-resident');
   });
 
   await test.step('A resident can also be picked by clicking them on the map', async () => {
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(page.getByRole('heading', { name: /Resident \d+/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to what residents decided' }).click();
+    await expect(page.locator('.panel h2')).toHaveText('What residents decided');
     // At night everyone is at home, so a resident's tile is known from the API.
-    await page.getByRole('slider').fill('3');
-    const runs: { run_id: string; name: string | null }[] = await (
-      await request.get('http://localhost:8000/api/runs')
-    ).json();
+    await goToQuarter(page, 3);
+    const runs: { run_id: string; name: string | null }[] = await (await request.get(`${API}/runs`)).json();
     const scenario = runs.find((r) => r.name === 'Scenario A');
-    const agents: { place_id: number }[] = await (
-      await request.get(`http://localhost:8000/api/runs/${scenario?.run_id}/agents/3`)
-    ).json();
+    const agents: { place_id: number }[] = await (await request.get(`${API}/runs/${scenario?.run_id}/agents/3`)).json();
     const home = firstMap.places.find((p) => p.place_id === agents[0].place_id);
     if (!home) throw new Error('no home');
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(400);
     await clickTile(page, firstMap, home.building);
-    await expect(page.getByRole('heading', { name: /Resident \d+/ })).toBeVisible();
+    await expect(page.locator('.panel h2')).toHaveText(/Resident \d+/);
   });
 
   await test.step('11. Compare Scenario A and B', async () => {
-    await page.getByRole('button', { name: 'Compare', exact: true }).click();
-    await page.getByRole('checkbox', { name: /Scenario A/ }).first().check();
-    await page.getByRole('checkbox', { name: /Scenario B/ }).first().check();
-    await expect(page.locator('.compare-verdict')).toContainText('Overall');
-    await expect(page.locator('.compare-table tbody tr')).toHaveCount(1);
-    await expect(page.locator('.compare-charts figure')).toHaveCount(1);
-    await page.waitForTimeout(300);
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Compare' }).click();
+    await page.getByRole('checkbox', { name: 'Compare Scenario A' }).check();
+    await page.getByRole('checkbox', { name: 'Compare Scenario B' }).check();
+    await expect(page.getByRole('region', { name: 'Verdict' })).toContainText('Overall');
+    await expect(page.locator('table.data tbody tr')).toHaveCount(2);
     await shot(page, 'compare');
   });
 
   await test.step('12. Reuse the settings of the run from step 5', async () => {
-    await page.getByRole('button', { name: ownRun }).first().click();
-    await page.getByRole('button', { name: 'Reuse settings' }).click();
-    await expect(page.getByRole('textbox', { name: /^Seed/ })).toHaveValue('7');
-    await expect(page.getByRole('textbox', { name: /^Map seed/ })).toHaveValue('3');
-    await expect(page.locator('.disruption-list li')).toHaveCount(2);
-    await expect(page.locator('.disruption-list li').nth(1)).toContainText('Road closure');
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();
+    await page.getByRole('link', { name: `Reuse the settings of ${ownRun}` }).click();
+    await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
+    await expect(page.getByLabel('Residents seed')).toHaveValue('7');
+    await expect(page.getByLabel('Map seed')).toHaveValue('3');
+    await expect(page.locator('.dis')).toHaveCount(2);
+    await expect(item(1)).toContainText('Road closure');
   });
 
   await test.step('6 and 13. See its progress while it runs, then stop it', async () => {
-    await page.getByRole('textbox', { name: /^Ticks/ }).fill('480');
+    await setField(page, 'Length in days', '120');
     await page.getByRole('button', { name: 'Run', exact: true }).click();
-    await expect(page.getByText(/of 480 ticks done/)).toBeVisible({ timeout: 30_000 });
-    await shot(page, 'progress');
+    await expect(page.locator('.statusrow')).toContainText(/Quarter-day \d+ of 480 done/, { timeout: 30_000 });
+    await shot(page, 'viewer-live');
     // The run lives on the server: leaving the page does not touch it.
-    await page.reload();
-    await expect(page.locator('.run-item .status', { hasText: 'Running' })).toBeVisible();
-    await page.locator('.run-item', { hasText: 'Running' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();
+    const row = page.locator('tr', { hasText: 'Running' }).first();
+    await expect(row).toBeVisible();
+    await row.getByRole('link', { name: 'Watch' }).click();
     await page.getByRole('button', { name: 'Stop run' }).click();
-    await expect(page.getByText(/This run was stopped after \d+ of 480 ticks/)).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('.run-item.selected .status')).toHaveText('Stopped');
-    await shot(page, 'viewer-stopped');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Stop run' }).click();
+    await expect(page.locator('.statusrow')).toContainText(/Stopped after quarter-day \d+ of 480/, { timeout: 60_000 });
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();
+    await expect(page.locator('tr', { hasText: 'Stopped' }).first()).toBeVisible();
+    await page.locator('tr', { hasText: 'Stopped' }).first().getByRole('link', { name: 'Open' }).click();
   });
 
   await test.step('14. Export a run and read the file', async () => {
     // Fetches what the link points to: the browser's own save step is left to the dry run.
-    const link = page.getByRole('link', { name: 'Export data' });
+    const link = page.locator('.band').getByRole('link', { name: 'Export data' });
     await expect(link).toHaveAttribute('download', '');
     const response = await page.request.get((await link.getAttribute('href')) ?? '');
     expect(response.status()).toBe(200);
@@ -277,11 +301,12 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   });
 
   await test.step('A run can be named from the viewer and keeps the name', async () => {
-    await page.getByRole('button', { name: 'Name this run' }).click();
+    await page.locator('button.runplate').click();
+    await page.getByRole('dialog', { name: 'Run details' }).getByRole('button', { name: 'Rename' }).click();
     await page.getByRole('textbox', { name: 'Run name' }).fill('Stopped example');
     await page.getByRole('button', { name: 'Save name' }).click();
-    await expect(page.getByRole('heading', { name: 'Stopped example' })).toBeVisible();
-    await expect(page.locator('.run-item.selected .run-name')).toHaveText('Stopped example');
+    await expect(page.locator('button.runplate')).toContainText('Stopped example');
+    await shot(page, 'viewer-stopped');
   });
 
   expect(errors).toEqual([]);

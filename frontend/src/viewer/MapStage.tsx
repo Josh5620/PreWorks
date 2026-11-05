@@ -73,6 +73,8 @@ export default function MapStage(props: Props) {
     const v = fitView(map, size.w, size.h, insets);
     const { ox, oy, ts } = v;
     view.current = v;
+    // Where the grid sits, for the browser test to click exact tiles.
+    canvas.dataset.grid = `${v.ox.toFixed(2)},${v.oy.toFixed(2)},${v.ts.toFixed(3)}`;
     const X = (x: number) => ox + (x + 0.5) * ts;
     const Y = (y: number) => oy + (y + 0.5) * ts;
     const C = palette();

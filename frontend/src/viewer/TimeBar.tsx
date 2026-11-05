@@ -37,7 +37,7 @@ interface Props {
 
 /** Day 1, then every 1, 2, 5, 10 or 20 days (whichever leaves room for the labels), at their true positions. */
 function dayMarks(lastDay: number, pxPerDay: number): number[] {
-  const every = [1, 2, 5, 10, 20, 50].find((n) => n * pxPerDay >= 48) ?? 100;
+  const every = [1, 2, 5, 10, 20, 50].find((n) => n * pxPerDay >= (lastDay >= 100 ? 64 : 52)) ?? 100;
   const out = [1];
   for (let d = every; d <= lastDay; d += every) out.push(d);
   return out;
@@ -267,7 +267,7 @@ function TimeBar(p: Props) {
           </svg>
           <div className="days mono" aria-hidden="true">
             {dayMarks(Math.ceil(p.nTicks / 4), (span * 4) / p.nTicks)
-              .filter((d, i, all) => i === 0 || cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > 44)
+              .filter((d, i, all) => i === 0 || (cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > 44 && cx((d - 1) * 4) <= w - 28))
               .map((d) => (
                 <span key={d} style={{ left: cx((d - 1) * 4) }} className={d === 1 ? 'first' : undefined}>
                   Day {d}

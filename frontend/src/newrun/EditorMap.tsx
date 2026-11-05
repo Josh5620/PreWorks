@@ -56,6 +56,8 @@ export default function EditorMap(p: Props) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const v = fitView(p.map, size.w, size.h, p.insets);
     view.current = v;
+    // Where the grid sits, for the browser test to click exact tiles.
+    canvas.dataset.grid = `${v.ox.toFixed(2)},${v.oy.toFixed(2)},${v.ts.toFixed(3)}`;
     const { ox, oy, ts } = v;
     const P = palette();
     drawTown(ctx, p.map, v, size.w, size.h, P);
