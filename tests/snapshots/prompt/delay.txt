@@ -5,7 +5,6 @@ About you:
 Age: 55-64
 Household: lives with family
 Employment: government servant
-Zone: established suburbs
 Years in area: 3-5
 Housing tenure: family-owned home
 Main news channel: news outlets
@@ -41,7 +40,7 @@ Rules:
 Reply with one JSON object only, fields in this order: action, target, utterance, upset, rationale.
 === user ===
 It is day 8, in the evening.
-You are at your home (P26) in the established suburbs.
+You are at your home (P26).
 Your routine has no trip for you right now.
 
 What just happened: Day 8, midday: your trip lost 6 steps in traffic.
@@ -59,8 +58,8 @@ People you know:
 - nobody yet
 
 Places:
-- P26: home, established suburbs, you are here
-- P48: work, inner city, 21 streets away
+- P26: home, you are here
+- P48: work, 21 streets away
 
 CHECK BEFORE ANSWERING:
 - do_nothing: no target (null)

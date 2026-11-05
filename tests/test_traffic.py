@@ -40,8 +40,8 @@ def ascii_map(rows, kinds=None):
             if 0 <= nx < width and 0 <= ny < height and chars[ny * width + nx] == "#"
         )
         ids[c] = len(places)
-        places.append(Place(len(places), kinds.get(c, PlaceKind.WORK), tile, tuple(entrances), 0))
-    return CityMap(width, height, tiles, (0,) * len(tiles), tuple(places)), ids
+        places.append(Place(len(places), kinds.get(c, PlaceKind.WORK), tile, tuple(entrances)))
+    return CityMap(width, height, tiles, tuple(places)), ids
 
 
 OPEN = Roads()
@@ -57,7 +57,7 @@ STREET, STREET_IDS = ascii_map(["A...C...B", "#########"])
 def test_lone_agent_loses_nothing():
     """A lone agent on the real map arrives in exactly its free-flow steps and loses 0."""
     city = generate_map(1)
-    homes, works = city.places_of(PlaceKind.HOME, 2), city.places_of(PlaceKind.WORK, 0)
+    homes, works = city.places_of(PlaceKind.HOME), city.places_of(PlaceKind.WORK)
     result = run_movement(city, [Trip(0, homes[0].place_id, works[0].place_id)], 3, 0).trips[0]
     assert result.lost == 0 and result.waits == 0 and not result.late
     assert result.arrival - result.departure + 1 == result.free_flow

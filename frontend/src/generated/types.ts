@@ -35,10 +35,10 @@ export interface DisruptionSummary {
   place_id: number | null;
 }
 
-/** One `index_series` row: 100 x mean burden, overall or for one zone. Higher is worse. */
+/** One `index_series` row: 100 x mean burden for the whole town. Higher is worse. */
 export interface IndexPoint {
   tick: number;
-  scope: "all" | "inner" | "established" | "outer";
+  scope: "all";
   value: number;
 }
 
@@ -114,8 +114,6 @@ export interface MapPlace {
   building: number;
   /** Road tiles next to the building, first is main. */
   entrances: number[];
-  /** 0 inner, 1 established, 2 outer. */
-  zone: number;
 }
 
 /** `GET /api/map`: the map for a seed at the default size. Tile = y * width + x. */
@@ -124,8 +122,6 @@ export interface MapView {
   height: number;
   /** Per tile: 0 empty, 1 road, 2 building. */
   tiles: number[];
-  /** Per tile: 0 inner, 1 established, 2 outer. */
-  zones: number[];
   places: MapPlace[];
 }
 
@@ -190,12 +186,9 @@ export interface RunInfo {
   invalid: boolean;
 }
 
-/** `GET /api/runs/{run_id}/index`: [tick, value] pairs per scope, in tick order. */
+/** `GET /api/runs/{run_id}/index`: [tick, value] pairs for the whole town, in tick order. */
 export interface IndexSeries {
   all: [number, number][];
-  inner: [number, number][];
-  established: [number, number][];
-  outer: [number, number][];
 }
 
 /** `GET /api/runs/{run_id}/frames/{tick}`: steps[step][agent] in agent-id order. A position is a road tile (>= 0), or -1 - place_id when the agent is inside a place. */
@@ -209,7 +202,6 @@ export interface AgentState {
   agent_id: number;
   place_id: number;
   burden: number;
-  zone: number;
   lost: number;
   travelled: boolean;
 }
@@ -217,8 +209,6 @@ export interface AgentState {
 /** `GET /api/runs/{run_id}/decisions/{tick}`: one agent's call of one kind at a tick, as its last attempt at that tick (the `decisions` rows; D7 makes up to three attempts). A reflection has no trigger or action; its text is in `rationale`. */
 export interface DecisionEntry {
   agent_id: number;
-  /** The agent's home zone. */
-  zone: number;
   call_kind: "decide" | "reflect";
   /** Why the agent decided; null to reflect. */
   trigger_kind: "onset" | "change" | "ended" | "news" | "conversation" | "delay" | "routine" | null;
@@ -302,7 +292,6 @@ export interface ResidentMemory {
 /** `GET /api/runs/{run_id}/residents/{agent_id}`: one resident across a whole run. */
 export interface ResidentDetail {
   agent_id: number;
-  zone: number;
   traits: ResidentTrait[];
   /** [tick, burden 0-1] in tick order. */
   burden: [number, number][];
@@ -318,12 +307,9 @@ export interface ScopeSummary {
   final: number;
 }
 
-/** A summary for the whole town and each zone. */
+/** A summary for the whole town. */
 export interface IndexSummaries {
   all: ScopeSummary;
-  inner: ScopeSummary;
-  established: ScopeSummary;
-  outer: ScopeSummary;
 }
 
 /** One compared run: its identity, full index series and summaries. */

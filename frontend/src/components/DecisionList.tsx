@@ -1,4 +1,4 @@
-import { ZONE_NAMES, plainRefs, type CityMap, type DecisionEntry } from '../api';
+import { plainRefs, type CityMap, type DecisionEntry } from '../api';
 
 interface Props {
   /** The tick's decisions, or null while they load. */
@@ -100,7 +100,6 @@ export default function DecisionList({ decisions, hasDecisions, selected, onSele
               >
                 <span className="decision-head">
                   <strong>Resident {d.agent_id}</strong>
-                  <span className="muted">{ZONE_NAMES[d.zone]}</span>
                   <span>{decisionText(d, map)}</span>
                   {trigger && <span className="muted">{trigger}</span>}
                   <DecisionBadges d={d} />

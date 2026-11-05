@@ -321,7 +321,7 @@ def place_options(
             continue
         seen.add(pid)
         p = city.places[pid]
-        options.append(PlaceOption(pid, place_role(cfg, index, pid), p.zone, distance_to(field, p)))
+        options.append(PlaceOption(pid, place_role(cfg, index, pid), distance_to(field, p)))
     return tuple(sorted(options, key=lambda o: (ROLE_ORDER.index(o.role), o.distance, o.place_id)))
 
 
@@ -378,7 +378,6 @@ def decision_context(
         phase=phase_of(tick).name.lower(),
         place_id=here,
         place_role=place_role(cfg, index, here),
-        zone=city.places[here].zone,
         routine_place_id=routine,
         routine_role=place_role(cfg, index, routine) if routine is not None else None,
         disruption=_disruption_view(cfg, index, current, tick),

@@ -17,13 +17,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sandbox.core.index import ZONE_SCOPES
 from sandbox.runner import db
 from sandbox.runner.db import AgentTickRow, RunStatus
 from sandbox.runner.frames import Position, decode_frames
 from sandbox.runner.run import decision_stats as _decision_stats
 
-SCOPES = ("all", *ZONE_SCOPES)
+SCOPES = ("all",)  # the whole town; files from before 2026-11-04 also hold zone rows
 AGENT_TICK_COLUMNS = (
     "agent_id, place_id, burden, d_distance, d_traffic, lost, waits, blocked, detour,"
     " slow_steps, late, travelled"
@@ -220,7 +219,7 @@ def last_tick(conn: sqlite3.Connection, run_id: str) -> int | None:
 
 
 def index_series(conn: sqlite3.Connection, run_id: str, scope: str = "all") -> list[IndexPoint]:
-    """The burden index for one scope ("all" or a zone), in tick order."""
+    """The burden index for the town ("all", the one scope), in tick order."""
     if scope not in SCOPES:
         raise ValueError(f"scope is one of {SCOPES}, got {scope!r}")
     rows = _read_only(conn).execute(
@@ -273,14 +272,6 @@ def agent_rows(conn: sqlite3.Connection, run_id: str, tick: int) -> list[AgentTi
         (run_id, tick),
     )
     return [_agent_tick(r) for r in rows]
-
-
-def agent_zones(conn: sqlite3.Connection, run_id: str) -> list[int]:
-    """Every agent's home zone, in agent-id order (empty before setup is stored)."""
-    rows = _read_only(conn).execute(
-        "SELECT zone FROM agents WHERE run_id = ? ORDER BY agent_id", (run_id,)
-    )
-    return [r[0] for r in rows]
 
 
 def iter_agent_ticks(conn: sqlite3.Connection, run_id: str) -> Iterator[tuple[int, AgentTickRow]]:
@@ -376,7 +367,6 @@ def tick_decisions(conn: sqlite3.Connection, run_id: str, tick: int) -> list[Tic
 class AgentProfile:
     agent_id: int
     code: str
-    zone: int
 
 
 @dataclass(frozen=True)
@@ -398,11 +388,11 @@ class ScopeSummary:
 
 
 def agent_profile(conn: sqlite3.Connection, run_id: str, agent_id: int) -> AgentProfile | None:
-    """An agent's trait code and home zone, or None if the run has no such agent."""
+    """An agent's trait code, or None if the run has no such agent."""
     row = (
         _read_only(conn)
         .execute(
-            "SELECT agent_id, code, zone FROM agents WHERE run_id = ? AND agent_id = ?",
+            "SELECT agent_id, code FROM agents WHERE run_id = ? AND agent_id = ?",
             (run_id, agent_id),
         )
         .fetchone()

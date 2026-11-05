@@ -23,10 +23,16 @@ SPECS = tuple(sample_population(load_respondents(SYNTHETIC_PATH), 40, SEED))
 DESTS = tuple(assign_destinations(CITY, SPECS, SEED))
 
 
+def in_middle_third(place) -> bool:
+    x, y = CITY.xy(place.building)
+    return CITY.width / 3 <= x < 2 * CITY.width / 3 and CITY.height / 3 <= y < 2 * CITY.height / 3
+
+
 def scenario() -> tuple[Disruption, ...]:
-    """A roadblock, then a construction site and a road closure that change leaders."""
+    """A roadblock, then a construction site (the first workplace in the middle third of the
+    map) and a road closure that change leaders."""
     centre = CITY.tile(20, 15)
-    work = next(p for p in CITY.places if p.kind.value == "work" and p.zone == 0)
+    work = next(p for p in CITY.places if p.kind.value == "work" and in_middle_third(p))
     road = sorted(CITY.roads)
     return (
         Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 20, (centre,)),

@@ -5,7 +5,6 @@ About you:
 Age: 25-34
 Household: lives alone
 Employment: employed or self-employed
-Zone: outer suburbs
 Years in area: 10-20
 Housing tenure: renting
 Main news channel: news outlets
@@ -41,7 +40,7 @@ Rules:
 Reply with one JSON object only, fields in this order: action, target, utterance, upset, rationale.
 === user ===
 It is day 7, at midday.
-You are at a shop you use (P90) in the outer suburbs.
+You are at a shop you use (P90).
 Your routine now takes you to your home (P3).
 
 What just happened: Day 7, morning: A21 said to you: "Did you hear? The works by the school are now two weeks late."
@@ -59,8 +58,8 @@ People you know:
 - nobody yet
 
 Places:
-- P3: home, outer suburbs, 4 streets away
-- P90: shop, outer suburbs, you are here
+- P3: home, 4 streets away
+- P90: shop, you are here
 
 CHECK BEFORE ANSWERING:
 - do_nothing: no target (null)

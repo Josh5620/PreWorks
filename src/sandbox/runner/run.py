@@ -343,14 +343,14 @@ def validate_placements(city: CityMap, disruptions: tuple[Disruption, ...]) -> N
 
 def _place_rows(city: CityMap) -> list[PlaceRow]:
     return [
-        PlaceRow(p.place_id, p.kind.value, p.building, p.zone, json.dumps(list(p.entrances)))
+        PlaceRow(p.place_id, p.kind.value, p.building, json.dumps(list(p.entrances)))
         for p in city.places
     ]
 
 
 def _agent_rows(specs: tuple[AgentSpec, ...], dests: tuple[Destinations, ...]) -> list[AgentRow]:
     return [
-        AgentRow(s.agent_id, s.respondent_id, s.code, s.zone, d.home, d.work, json.dumps(d.shops))
+        AgentRow(s.agent_id, s.respondent_id, s.code, d.home, d.work, json.dumps(d.shops))
         for s, d in zip(specs, dests, strict=True)
     ]
 
@@ -628,12 +628,12 @@ def _load_world(
 ) -> WorldConfig:
     """The run's world from its configuration and its stored population and destinations."""
     specs, dests = [], []
-    for agent_id, respondent_id, code, zone, home, work, shops in conn.execute(
-        "SELECT agent_id, respondent_id, code, zone, home_place, work_place, shops_json"
+    for agent_id, respondent_id, code, home, work, shops in conn.execute(
+        "SELECT agent_id, respondent_id, code, home_place, work_place, shops_json"
         " FROM agents WHERE run_id = ? ORDER BY agent_id",
         (run_id,),
     ):
-        specs.append(AgentSpec(agent_id, respondent_id, code, zone))
+        specs.append(AgentSpec(agent_id, respondent_id, code))
         dests.append(Destinations(home, work, tuple(json.loads(shops))))
     if len(specs) != record["n_agents"]:
         raise ConfigMismatchError(f"{len(specs)} stored agents, config says {record['n_agents']}")

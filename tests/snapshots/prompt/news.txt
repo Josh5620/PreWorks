@@ -5,7 +5,6 @@ About you:
 Age: 35-44
 Household: lives with others, no dependents
 Employment: employed or self-employed
-Zone: established suburbs
 Years in area: 1-3
 Housing tenure: family-owned home
 Main news channel: social media
@@ -41,7 +40,7 @@ Rules:
 Reply with one JSON object only, fields in this order: action, target, utterance, upset, rationale.
 === user ===
 It is day 7, in the morning.
-You are at your home (P17) in the established suburbs.
+You are at your home (P17).
 Your routine now takes you to your workplace (P44).
 
 What just happened: Day 6, night: A5 shared news: a moderate road closure, 9 streets from your home or work. They said: "The whole of Jalan Ipoh is shut until the weekend, take the back lane past the market."
@@ -60,8 +59,8 @@ People you know:
 - A5: you know them
 
 Places:
-- P17: home, established suburbs, you are here
-- P44: work, inner city, 18 streets away
+- P17: home, you are here
+- P44: work, 18 streets away
 
 CHECK BEFORE ANSWERING:
 - do_nothing: no target (null)

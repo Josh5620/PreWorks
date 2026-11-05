@@ -63,8 +63,6 @@ export const TILE_EMPTY = 0;
 export const TILE_ROAD = 1;
 export const TILE_BUILDING = 2;
 
-/** Zone codes: 0 inner city, 1 established suburbs, 2 outer suburbs. */
-export const ZONE_NAMES = ['Inner city', 'Established suburbs', 'Outer suburbs'] as const;
 
 /** A disruption as it comes back in a run's config (fields may be absent or null). */
 export interface ConfigDisruption {
@@ -297,7 +295,7 @@ const PLACE_KINDS: Record<Place['kind'], string> = {
 export function placeLabel(map: CityMap | null, placeId: number): string {
   const place = map?.places.find((p) => p.place_id === placeId);
   if (!place) return `place ${placeId}`;
-  return `${PLACE_KINDS[place.kind]} in the ${ZONE_NAMES[place.zone].toLowerCase()}`;
+  return PLACE_KINDS[place.kind];
 }
 
 /** Stored text with the model's ids ("A12", "P301") written out for a reader. */

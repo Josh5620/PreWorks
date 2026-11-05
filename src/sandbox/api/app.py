@@ -123,10 +123,9 @@ def _job_info(job: jobs.Job) -> RunInfo:
     )
 
 
-def _entry(d: readers.TickDecision, zone: int) -> DecisionEntry:
+def _entry(d: readers.TickDecision) -> DecisionEntry:
     return DecisionEntry(
         agent_id=d.agent_id,
-        zone=zone,
         call_kind=d.call_kind,
         trigger_kind=d.trigger_kind,
         origin_tick=d.origin_tick,
@@ -210,14 +209,12 @@ def create_app() -> FastAPI:
             width=city.width,
             height=city.height,
             tiles=[int(t) for t in city.tiles],
-            zones=list(city.zones),
             places=[
                 MapPlace(
                     place_id=p.place_id,
                     kind=p.kind.value,
                     building=p.building,
                     entrances=list(p.entrances),
-                    zone=p.zone,
                 )
                 for p in city.places
             ],
@@ -302,7 +299,6 @@ def create_app() -> FastAPI:
     def get_agents(run_id: str, tick: Tick, settings: SettingsDep) -> list[AgentState]:
         with _reader(settings) as conn:
             rows = [] if conn is None else readers.agent_rows(conn, run_id, tick)
-            zones = [] if conn is None else readers.agent_zones(conn, run_id)
         if not rows:
             raise HTTPException(404, f"no agent rows for run {run_id} at tick {tick}")
         return [
@@ -310,7 +306,6 @@ def create_app() -> FastAPI:
                 agent_id=r.agent_id,
                 place_id=r.place_id,
                 burden=r.burden,
-                zone=zones[r.agent_id],
                 lost=r.lost,
                 travelled=r.travelled,
             )
@@ -324,8 +319,7 @@ def create_app() -> FastAPI:
             if conn is None:
                 return []
             calls = readers.tick_decisions(conn, run_id, tick)
-            zones = readers.agent_zones(conn, run_id) if calls else []
-        return [_entry(d, zones[d.agent_id]) for d in calls]
+        return [_entry(d) for d in calls]
 
     @app.get("/api/runs/{run_id}/residents/{agent_id}", response_model=ResidentDetail)
     def get_resident(run_id: str, agent_id: Tick, settings: SettingsDep) -> ResidentDetail:
@@ -339,16 +333,13 @@ def create_app() -> FastAPI:
         persona = decode(profile.code)
         return ResidentDetail(
             agent_id=agent_id,
-            zone=profile.zone,
             traits=[
                 ResidentTrait(name=t.name, value=persona.label(t.key))
                 for t in TRAITS
                 if t.key != "zone"
             ],
             burden=burden,
-            decisions=[
-                ResidentDecision(tick=tick, decision=_entry(d, profile.zone)) for tick, d in calls
-            ],
+            decisions=[ResidentDecision(tick=tick, decision=_entry(d)) for tick, d in calls],
             memories=[
                 ResidentMemory(memory_id=m.memory_id, tick=m.tick, kind=m.kind, content=m.content)
                 for m in memories

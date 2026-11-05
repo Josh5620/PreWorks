@@ -3,7 +3,6 @@ import {
   DEFAULT_MAP_HEIGHT,
   DEFAULT_MAP_WIDTH,
   KIND_LABELS,
-  ZONE_NAMES,
   dayOf,
   deciderLabel,
   exportUrl,
@@ -33,7 +32,7 @@ import DecisionList from './DecisionList';
 import IndexChart, { type ChartWindow } from './IndexChart';
 import MapCanvas, { type MapDot, type MapMark } from './MapCanvas';
 import ResidentPanel from './ResidentPanel';
-import { ZoneLegend } from './SetupPanel';
+import { MapLegend } from './SetupPanel';
 
 interface Props {
   run: RunStatusResponse;
@@ -43,7 +42,6 @@ interface Props {
 }
 
 const SPEEDS = [1, 2, 4, 8, 16];
-const ZONE_SCOPES = ['inner', 'established', 'outer'] as const;
 
 /** Blue (calm) to red at burden 0.5 and above. */
 export function burdenColor(burden: number): string {
@@ -198,7 +196,6 @@ export default function Viewer(props: Props) {
   const [speed, setSpeed] = useState(4);
   const [stats, setStats] = useState<RunStats | null>(null);
   const [highlight, setHighlight] = useState<number | null>(null);
-  const [showAreas, setShowAreas] = useState(true);
   const hasDecisions = run.decider !== 'none';
 
   // Per-tick cache of frames and agent states, filled lazily. `version` re-renders on arrival.
@@ -336,16 +333,8 @@ export default function Viewer(props: Props) {
     });
   }, [map, data, step]);
 
-  // Each zone's index at this tick, for the area view.
-  const zoneValues = useMemo(() => {
-    if (!index) return null;
-    const values = ZONE_SCOPES.map((scope) => index[scope].find(([t]) => t === tick)?.[1]);
-    return values.every((v): v is number => v !== undefined) ? values : null;
-  }, [index, tick]);
-  const strongest = zoneValues ? zoneValues.indexOf(Math.max(...zoneValues)) : -1;
-  // Compared as shown, so an area is only named most upset when its number alone reads highest.
-  const hasStrongest =
-    zoneValues !== null && zoneValues.filter((v) => v.toFixed(1) === zoneValues[strongest].toFixed(1)).length === 1;
+  // The town's index at this tick.
+  const townNow = useMemo(() => index?.all.find(([t]) => t === tick)?.[1] ?? null, [index, tick]);
 
   const windows: ChartWindow[] = disruptions.map((d) => ({ start: d.start_tick, end: d.start_tick + d.duration }));
   const travelling = data ? data.agents.filter((a) => a.travelled).length : null;
@@ -377,7 +366,6 @@ export default function Viewer(props: Props) {
             marks={marks}
             dots={dots}
             highlight={highlight}
-            zoneValues={showAreas ? zoneValues : null}
             onDotClick={setHighlight}
             label={`Town map at tick ${tick}, step ${step + 1}`}
           />
@@ -414,33 +402,15 @@ export default function Viewer(props: Props) {
             onChange={(e) => seek(Number(e.target.value))}
           />
         </label>
-        {showAreas && zoneValues && (
-          <ul className="area-strip" aria-label="How upset each area is at this moment">
-            {zoneValues.map((value, zone) => (
-              <li key={zone} className={hasStrongest && zone === strongest ? 'strongest' : undefined}>
-                {ZONE_NAMES[zone]}
-                <span className="num">{value.toFixed(1)}</span>
-                {hasStrongest && zone === strongest ? 'Most upset now' : ' '}
-              </li>
-            ))}
+        {townNow !== null && (
+          <ul className="area-strip" aria-label="How upset the town is at this moment">
+            <li>
+              Whole town now
+              <span className="num">{townNow.toFixed(1)}</span>
+            </li>
           </ul>
         )}
-        <label className="toggle compact">
-          <input type="checkbox" checked={showAreas} onChange={(e) => setShowAreas(e.target.checked)} />
-          Shade each area by how upset it is
-        </label>
-        {showAreas ? (
-          <>
-            <ZoneLegend zones={false} />
-            <div className="burden-scale">
-              <span>Area: calm</span>
-              <span className="area-ramp" />
-              <span>very upset</span>
-            </div>
-          </>
-        ) : (
-          <ZoneLegend />
-        )}
+        <MapLegend />
         <div className="burden-scale">
           <span>Resident: calm</span>
           <span className="burden-ramp" />

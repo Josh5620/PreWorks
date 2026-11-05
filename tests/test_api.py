@@ -84,18 +84,20 @@ def fresh(tmp_path):
 
 
 def test_map_matches_the_generated_map():
-    """GET /api/map?seed=1 gives the 41 x 31 map: one tile code and one zone per tile, the
-    same road count and places as generate_map(1), each place's building a building tile
-    and its entrances road tiles."""
+    """GET /api/map?seed=1; expected: the 41 x 31 map with one tile code per tile and no
+    zones, the same road count and places as generate_map(1), each place with its id, kind,
+    building and entrances only, its building a building tile and its entrances road tiles."""
     response = TestClient(create_app()).get("/api/map", params={"seed": 1})
     assert response.status_code == 200
     body = response.json()
+    assert set(body) == {"width", "height", "tiles", "places"}
     assert (body["width"], body["height"]) == (41, 31)
-    assert len(body["tiles"]) == len(body["zones"]) == 41 * 31
+    assert len(body["tiles"]) == 41 * 31
     assert body["tiles"].count(Tile.ROAD) == len(CITY.roads)
-    assert set(body["tiles"]) <= {0, 1, 2} and set(body["zones"]) == {0, 1, 2}
+    assert set(body["tiles"]) <= {0, 1, 2}
     assert len(body["places"]) == len(CITY.places)
     for place, expected in zip(body["places"], CITY.places, strict=True):
+        assert set(place) == {"place_id", "kind", "building", "entrances"}
         assert place["place_id"] == expected.place_id
         assert place["kind"] == expected.kind.value
         assert body["tiles"][place["building"]] == Tile.BUILDING
@@ -115,12 +117,12 @@ def test_run_completes_and_reports_its_summary(finished):
     assert config["disruptions"][0]["tiles"] == ROADBLOCK["tiles"]
 
 
-def test_index_has_every_tick_in_four_scopes(finished):
-    """The index has [tick, value] pairs for ticks 0-11 in each of all, inner, established
-    and outer, every value 0-100."""
+def test_index_has_every_tick_for_the_whole_town(finished):
+    """GET the index of the 12-tick run; expected: one scope, "all", with [tick, value]
+    pairs for ticks 0-11, every value 0-100."""
     client, run_id, _ = finished
     body = client.get(f"/api/runs/{run_id}/index").json()
-    assert set(body) == {"all", "inner", "established", "outer"}
+    assert set(body) == {"all"}
     for series in body.values():
         assert [tick for tick, _ in series] == list(range(12))
         assert all(0 <= value <= 100 for _, value in series)
@@ -153,17 +155,16 @@ def test_night_tick_has_no_frame(finished):
 
 
 def test_agents_endpoint_lists_every_agent(finished):
-    """The agents endpoint gives the 40 agents in id order with a zone 0-2, a burden 0-1,
-    a lost-step count and a travelled flag."""
+    """GET the agents at a day tick; expected: the 40 agents in id order, each with its
+    place, a burden 0-1, a lost-step count and a travelled flag, and no zone."""
     client, run_id, _ = finished
     response = client.get(f"/api/runs/{run_id}/agents/{DAY_TICK}")
     assert response.status_code == 200
     agents = response.json()
     assert [a["agent_id"] for a in agents] == list(range(40))
-    assert {a["zone"] for a in agents} == {0, 1, 2}
     assert all(0 <= a["burden"] <= 1 and a["lost"] >= 0 for a in agents)
     assert any(a["travelled"] for a in agents)
-    assert set(agents[0]) == {"agent_id", "place_id", "burden", "zone", "lost", "travelled"}
+    assert set(agents[0]) == {"agent_id", "place_id", "burden", "lost", "travelled"}
 
 
 def test_runs_are_listed_newest_first(finished):
@@ -335,7 +336,7 @@ def test_decisions_are_the_last_attempt_per_agent_and_call_kind(decided):
             assert e["charged"] == row["delta_charged"]
             assert e["burden_channel"] == bool(row["burden_channel"])
             assert e["failure_reason"] == row["failure_reason"]
-            assert 0 <= e["zone"] <= 2
+            assert "zone" not in e
             if e["burden_channel"]:
                 assert e["outcome"] == "applied" and e["charged"] is not None
         seen += len(entries)
@@ -404,20 +405,22 @@ def test_failed_call_is_requeued_then_lost_with_its_attempts(decided):
 
 
 def test_injected_attempt_is_marked_on_its_repaired_decision(fresh):
-    """A run with an injected garbled first attempt shows that call as applied after a
-    repair: 2 attempts, the garble's failure as an earlier failure, and injected set."""
+    """A run with an injected garbled first attempt for agent 2 at tick 2 (the lowest agent
+    id the roadblock's onset reaches on the one-town map); expected: that call shows as applied
+    after a repair, with 2 attempts, the garble's failure as an earlier failure, and
+    injected set, and no other entry is marked injected."""
     client, db_path = fresh
     block = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 2, 6, tuple(ROADBLOCK["tiles"]))
     run_id = run.start_run(
         db_path,
-        run.RunConfig(n_ticks=4, disruptions=(block,), decider="rule", inject=((2, 0),)),
+        run.RunConfig(n_ticks=4, disruptions=(block,), decider="rule", inject=((2, 2),)),
         settings=app_settings(db_path),
     )
     entries = client.get(f"/api/runs/{run_id}/decisions/2").json()
-    entry = next(e for e in entries if e["agent_id"] == 0 and e["call_kind"] == "decide")
+    entry = next(e for e in entries if e["agent_id"] == 2 and e["call_kind"] == "decide")
     assert entry["injected"] is True and entry["outcome"] == "applied"
     assert entry["attempts"] == 2 and len(entry["earlier_failures"]) == 1
-    assert not any(e["injected"] for e in entries if e["agent_id"] != 0)
+    assert not any(e["injected"] for e in entries if e["agent_id"] != 2)
 
 
 def test_models_lists_known_models_and_the_key_state(tmp_path):

@@ -1,17 +1,18 @@
 """Persona text for the model: the plain facts and one behavioural cue per trait (FR-03).
 
 Every trait except AGE, YRS and ZONE renders as a cue sentence in the second person; the
-facts block states age band, household, employment, zone, years in the area, tenure and
-main news channel. The cue tables are ported from the MVPTest prototype
-(`backend/personality.py`), without its VOICE line and with no numbers, so the text never
-states a reactivity, a band or how strongly the agent should react (council verdict
-2026-10-28). Everything here is a pure lookup: the same persona always gives the same text.
+facts block states age band, household, employment, years in the area, tenure and main news
+channel. ZONE (the respondent's survey area) is left out: the town has no zones (2026-11-04).
+The cue tables are ported from the MVPTest prototype (`backend/personality.py`), without its
+VOICE line and with no numbers, so the text never states a reactivity, a band or how strongly
+the agent should react (council verdict 2026-10-28). Everything here is a pure lookup: the
+same persona always gives the same text.
 """
 
 from sandbox.domain.persona import TRAIT_BY_KEY, Persona
 
 # The traits rendered as plain facts, in persona-code order.
-FACT_TRAITS: tuple[str, ...] = ("age", "hhd", "emp", "zone", "yrs", "ten", "med")
+FACT_TRAITS: tuple[str, ...] = ("age", "hhd", "emp", "yrs", "ten", "med")
 
 # The traits rendered as cues (FR-03: all but AGE, YRS and ZONE), in persona-code order.
 CUE_TRAITS: tuple[str, ...] = ("hhd", "emp", "ten", "med", "opt", "chg", "eng", "pat", "tru")

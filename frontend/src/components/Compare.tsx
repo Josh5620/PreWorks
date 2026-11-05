@@ -13,12 +13,7 @@ import {
 } from '../api';
 import LineChart, { niceMax, type ChartWindow } from './LineChart';
 
-const SCOPES: { key: keyof IndexSeries; label: string }[] = [
-  { key: 'all', label: 'Whole town' },
-  { key: 'inner', label: 'Inner city' },
-  { key: 'established', label: 'Established suburbs' },
-  { key: 'outer', label: 'Outer suburbs' },
-];
+const SCOPES: { key: keyof IndexSeries; label: string }[] = [{ key: 'all', label: 'Whole town' }];
 const LINE_CLASSES = ['series-all', 'series-1', 'series-2', 'series-3'];
 export const MAX_COMPARED = LINE_CLASSES.length;
 // Two means closer than this read the same at the one decimal place the table shows.

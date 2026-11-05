@@ -239,16 +239,3 @@ def burden_index(burdens: Sequence[float]) -> float:
     if not burdens:
         raise ValueError("the index needs at least one agent")
     return 100.0 * math.fsum(burdens) / len(burdens)
-
-
-def zone_indices(burdens: Sequence[float], zones: Sequence[int]) -> dict[int, float]:
-    """The index per zone, keyed by zone digit in ascending order.
-
-    `burdens` and `zones` are parallel, in agent-id order. Zones with no agents are left out.
-    """
-    if len(burdens) != len(zones):
-        raise ValueError("burdens and zones must be the same length")
-    by_zone: dict[int, list[float]] = {}
-    for zone, value in zip(zones, burdens, strict=True):
-        by_zone.setdefault(zone, []).append(value)
-    return {zone: burden_index(by_zone[zone]) for zone in sorted(by_zone)}

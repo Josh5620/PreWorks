@@ -31,7 +31,6 @@ from sandbox.core.prompt import (
     reflection_messages,
     repair_messages,
     schema_tokens,
-    zone_name,
 )
 from sandbox.domain import burden
 from sandbox.domain.actions import Action
@@ -51,7 +50,7 @@ from sandbox.domain.decision import (
     TriggerKind,
     ValidTargets,
 )
-from sandbox.domain.persona import TRAITS, Persona, decode, encode
+from sandbox.domain.persona import TRAIT_BY_KEY, TRAITS, Persona, decode, encode
 from sandbox.domain.persona_text import CUE_TRAITS, CUES, persona_cues, persona_profile
 from sandbox.domain.rng import stream
 
@@ -63,7 +62,7 @@ FORBIDDEN = ("burden", "millbrook", "voice", "calm", "reactive", "clamp", "band"
 K = TriggerKind
 
 
-def situation(tick, phase, place_id, place_role, zone, routine=None, disruption=None, lost=0):
+def situation(tick, phase, place_id, place_role, routine=None, disruption=None, lost=0):
     routine_id, routine_role = routine if routine else (None, None)
     return SituationView(
         tick=tick,
@@ -71,7 +70,6 @@ def situation(tick, phase, place_id, place_role, zone, routine=None, disruption=
         phase=phase,
         place_id=place_id,
         place_role=place_role,
-        zone=zone,
         routine_place_id=routine_id,
         routine_role=routine_role,
         disruption=disruption,
@@ -108,7 +106,6 @@ ONSET = context(
         "midday",
         40,
         "work",
-        1,
         routine=(55, "shop"),
         disruption=DisruptionView(1, "roadblock", band=0, tiles=2, severity=0.8, ticks_left=10),
     ),
@@ -132,10 +129,10 @@ ONSET = context(
     neighbours=(Neighbour(3, 2, 0.65), Neighbour(9, 4, None)),
     contacts=(Neighbour(12, 20, 0.5),),
     places=(
-        PlaceOption(12, "home", 2, 14),
-        PlaceOption(40, "work", 1, 0),
-        PlaceOption(55, "shop", 1, 6),
-        PlaceOption(61, "park", 1, -1),
+        PlaceOption(12, "home", 14),
+        PlaceOption(40, "work", 0),
+        PlaceOption(55, "shop", 6),
+        PlaceOption(61, "park", -1),
     ),
     targets=ValidTargets(talk_to=(3, 9), share_news=(3, 9, 12), move_to=(12, 55), avoid=(55, 61)),
 )
@@ -152,7 +149,6 @@ CHANGE = context(
         "morning",
         8,
         "home",
-        2,
         routine=(70, "civic"),
         disruption=DisruptionView(
             3, "construction", band=1, tiles=7, severity=0.55, ticks_left=13, site_role="shop"
@@ -181,9 +177,9 @@ CHANGE = context(
     neighbours=(Neighbour(6, 3, 0.55),),
     contacts=(Neighbour(6, 3, 0.55), Neighbour(19, 25, 0.62)),
     places=(
-        PlaceOption(8, "home", 2, 0),
-        PlaceOption(70, "civic", 2, 9),
-        PlaceOption(33, "shop", 2, 7),
+        PlaceOption(8, "home", 0),
+        PlaceOption(70, "civic", 9),
+        PlaceOption(33, "shop", 7),
     ),
     targets=ValidTargets(talk_to=(6,), share_news=(6, 19), move_to=(70,), avoid=(33, 70)),
 )
@@ -197,7 +193,7 @@ ENDED_LINE = (
 ENDED = context(
     11,
     "021052104040",
-    situation(22, "evening", 33, "shop", 0, routine=(5, "home")),
+    situation(22, "evening", 33, "shop", routine=(5, "home")),
     Trigger(11, K.ENDED, origin_tick=22, disruption_id=2, detail=ENDED_LINE),
     recent=(MemoryView(-1, 22, "event", ENDED_LINE),),
     memories=(
@@ -210,7 +206,7 @@ ENDED = context(
         ),
     ),
     neighbours=(Neighbour(14, 1, None), Neighbour(30, 5, 0.5)),
-    places=(PlaceOption(5, "home", 0, 11), PlaceOption(33, "shop", 0, 0)),
+    places=(PlaceOption(5, "home", 11), PlaceOption(33, "shop", 0)),
     targets=ValidTargets(talk_to=(14, 30), share_news=(14, 30), move_to=(5,), avoid=(33,)),
 )
 
@@ -227,21 +223,20 @@ NEWS = context(
         "morning",
         17,
         "home",
-        1,
         routine=(44, "work"),
         disruption=DisruptionView(2, "road_closure", band=1, tiles=9, severity=0.65, ticks_left=6),
     ),
     Trigger(21, K.NEWS, origin_tick=23, disruption_id=2, source_agent=5, detail=NEWS_LINE),
     recent=(MemoryView(-1, 23, "news", NEWS_LINE),),
     contacts=(Neighbour(5, 12, 0.53),),
-    places=(PlaceOption(17, "home", 1, 0), PlaceOption(44, "work", 0, 18)),
+    places=(PlaceOption(17, "home", 0), PlaceOption(44, "work", 18)),
     targets=ValidTargets(share_news=(5,), move_to=(44,), avoid=(44,)),
 )
 
 CONVERSATION = context(
     2,
     "100240220104",
-    situation(25, "midday", 90, "shop", 2, routine=(3, "home")),
+    situation(25, "midday", 90, "shop", routine=(3, "home")),
     Trigger(
         2,
         K.CONVERSATION,
@@ -251,7 +246,7 @@ CONVERSATION = context(
         'now two weeks late."',
     ),
     neighbours=(Neighbour(21, 0, 0.55),),
-    places=(PlaceOption(3, "home", 2, 4), PlaceOption(90, "shop", 2, 0)),
+    places=(PlaceOption(3, "home", 4), PlaceOption(90, "shop", 0)),
     targets=ValidTargets(talk_to=(21,), share_news=(21,), move_to=(3,), avoid=(90,)),
 )
 
@@ -259,19 +254,19 @@ DELAY_LINE = "Day 8, midday: your trip lost 6 steps in traffic."
 DELAY = context(
     15,
     "412121232224",
-    situation(30, "evening", 26, "home", 1, lost=6),
+    situation(30, "evening", 26, "home", lost=6),
     Trigger(15, K.DELAY, origin_tick=30, detail=DELAY_LINE),
     recent=(MemoryView(-1, 30, "observation", DELAY_LINE),),
-    places=(PlaceOption(26, "home", 1, 0), PlaceOption(48, "work", 0, 21)),
+    places=(PlaceOption(26, "home", 0), PlaceOption(48, "work", 21)),
     targets=ValidTargets(move_to=(48,), avoid=(48,)),
 )
 
 ROUTINE = context(
     30,
     "513253043432",
-    situation(35, "night", 64, "home", 2),
+    situation(35, "night", 64, "home"),
     Trigger(30, K.ROUTINE, origin_tick=35),
-    places=(PlaceOption(64, "home", 2, 0), PlaceOption(71, "shop", 2, 3)),
+    places=(PlaceOption(64, "home", 0), PlaceOption(71, "shop", 3)),
     targets=ValidTargets(move_to=(71,), avoid=(71,)),
 )
 
@@ -331,8 +326,9 @@ def test_prompt_matches_snapshot(name):
 
 
 def test_prompt_version_is_set():
-    """The prompt version stamped on every request is "s3-1"."""
-    assert PROMPT_VERSION == "s3-1"
+    """The prompt version stamped on every request; expected: "s3-2", the version without
+    zone names."""
+    assert PROMPT_VERSION == "s3-2"
 
 
 @pytest.mark.parametrize("name", sorted(all_cases()))
@@ -366,7 +362,7 @@ def test_system_message_is_static_per_agent():
     """Two different ticks for the same persona give the same system message (so it can
     be cached) and different user messages."""
     other = context(
-        7, ONSET.persona_code, situation(13, "midday", 40, "work", 1), Trigger(7, K.ROUTINE, 13)
+        7, ONSET.persona_code, situation(13, "midday", 40, "work"), Trigger(7, K.ROUTINE, 13)
     )
     assert decision_messages(other)[0] == decision_messages(ONSET)[0]
     assert decision_messages(other)[1] != decision_messages(ONSET)[1]
@@ -620,13 +616,23 @@ def test_contacts_and_neighbours_read_trust_in_words():
     assert "you trust them" in user_text(ONSET)
 
 
-def test_zone_outside_the_three_raises():
-    """zone_name rejects a zone digit outside 0-2 instead of wrapping around."""
-    assert zone_name(0) == "inner city"
-    with pytest.raises(ValueError):
-        zone_name(-1)
-    with pytest.raises(ValueError):
-        zone_name(3)
+def test_prompts_never_name_a_zone():
+    """Every snapshot case, whose personas carry all three survey areas in their ZONE digit;
+    expected: no message names a zone ("inner city", "established suburbs", "outer suburbs"
+    or a "Zone:" line), the situation line ends at the place reference, and each place line
+    is "- P<id>: <role>, <distance>"."""
+    for name, messages in all_cases().items():
+        for message in messages:
+            for words in (*TRAIT_BY_KEY["zone"].levels, "Zone:"):
+                assert words not in message.content, f"{name}/{message.role}: {words!r}"
+    text = user_text(ONSET)
+    assert "\nYou are at your workplace (P40).\n" in text
+    assert text.split("Places:\n", 1)[1].split("\n\n", 1)[0].splitlines() == [
+        "- P12: home, 14 streets away",
+        "- P40: work, you are here",
+        "- P55: shop, 6 streets away",
+        "- P61: park, cannot be reached right now",
+    ]
 
 
 # --- Budgets ------------------------------------------------------------------------------
@@ -676,7 +682,6 @@ def worst_case_context(recent_chars=LONG_LINE, detail_chars=DETAIL_CHARS):
             "evening",
             300,
             "work",
-            1,
             routine=(301, "home"),
             disruption=DisruptionView(
                 4, "construction", band=1, tiles=10, severity=0.9, ticks_left=40, site_role="shop"
@@ -687,7 +692,7 @@ def worst_case_context(recent_chars=LONG_LINE, detail_chars=DETAIL_CHARS):
         memories=fit_memories(memories),
         neighbours=tuple(Neighbour(380 + i, 5, 0.5) for i in range(5)),
         contacts=tuple(Neighbour(370 + i, 30, 0.7) for i in range(8)),
-        places=tuple(PlaceOption(300 + i, "shop", i % 3, 30 + i) for i in range(9)),
+        places=tuple(PlaceOption(300 + i, "shop", 30 + i) for i in range(9)),
         targets=ValidTargets(
             talk_to=tuple(range(380, 385)),
             share_news=tuple(range(370, 378)) + tuple(range(380, 385)),
@@ -863,14 +868,14 @@ def test_cues_hold_no_numbers_and_no_forbidden_words():
 
 
 def test_profile_states_the_plain_facts():
-    """The profile has one line for each of age, household, employment, zone, years in
-    the area, tenure and news channel, with the persona's labels."""
+    """The profile of persona 310213212211; expected: one line for each of age, household,
+    employment, years in the area, tenure and news channel, with the persona's labels, and
+    no line for the survey area (ZONE digit 2) since the town has no zones."""
     persona = decode("310213212211")
     assert persona_profile(persona).splitlines() == [
         "Age: 45-54",
         "Household: lives with family",
         "Employment: employed or self-employed",
-        "Zone: outer suburbs",
         "Years in area: 1-3",
         "Housing tenure: owns outright",
         "Main news channel: news outlets",

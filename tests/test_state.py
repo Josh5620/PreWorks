@@ -75,7 +75,7 @@ def test_fingerprint_rounds_burden_to_9_decimals(delta, changes):
 def test_initial_state_and_config_checks():
     """Everyone starts at home with no burden; misaligned configurations are refused."""
     city = generate_map(1)
-    specs = (AgentSpec(0, "S01", "000000022222", 0), AgentSpec(1, "S02", "000000022222", 2))
+    specs = (AgentSpec(0, "S01", "000000022222"), AgentSpec(1, "S02", "000000022222"))
     dests = tuple(assign_destinations(city, specs, 1))
     cfg = WorldConfig(city, specs, dests, seed=1, n_ticks=4)
     s = initial_state(cfg)

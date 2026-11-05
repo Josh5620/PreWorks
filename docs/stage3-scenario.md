@@ -1,5 +1,13 @@
 # Stage 3 scenarios: pinned
 
+> **Amended 2026-11-04, before any E2 run: the town has no zones.** The owner removed the
+> three survey zones from the simulation. Every building now draws its kind from one mix,
+> so `generate_map(1)` gives a different town and place 206 is no longer a workplace. The
+> construction rule below loses its "inner-city (zone 0)" condition and otherwise stands;
+> on the new map it picks **place 209 at (22, 11)**. The roadblock and the closure are on
+> roads, which did not move, and are unchanged. The live gate, D18 and memory-off runs
+> (2026-10-29) used place 206 on the three-zone map and stand for their own commit.
+
 Written 2026-10-28, before the mock count and before any model call. The council review of
 the Stage 3 plan (vault `02-Architecture/stage-3-plan.md`) found that trigger counts swing
 two to three times with where disruptions are placed, so the live gate's scenario is fixed
@@ -15,13 +23,14 @@ occurs.
 | Id | Kind | Severity | Where | Ticks |
 |---|---|---|---|---|
 | 0 | roadblock | 0.8 | tile 635, (20, 15): the centre, the Stage 2 experiment's | 8-47 |
-| 1 | construction | 0.6 | closes place 206, an inner-city workplace at (18, 11) | 30-89 |
+| 1 | construction | 0.6 | closes place 209, the workplace at (22, 11) (place 206 at (18, 11) before 2026-11-04) | 30-89 |
 | 2 | road closure | 0.9 | tiles 517, 558, 599: x = 25, y = 12-14 | 60-89 |
 
 How the places were chosen (by rule, not by looking at results):
 
-- **Construction:** the inner-city (zone 0) workplace nearest the centre (20, 15) that is at
-  least 6 tiles away from the roadblock, ties to the lower place id.
+- **Construction:** the workplace nearest the centre (20, 15) that is at least 6 tiles away
+  from the roadblock, ties to the lower place id. (Until 2026-11-04 the rule also required
+  the inner city, zone 0.)
 - **Closure:** the first straight three-tile road run, scanning x = 24-27 then y = 12-19,
   that passes the placement rules alongside the other two.
 

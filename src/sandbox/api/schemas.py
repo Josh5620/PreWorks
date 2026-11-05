@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 RunStatus = Literal["pending", "running", "complete", "failed", "stopped"]
 DisruptionKind = Literal["roadblock", "road_closure", "construction"]
-IndexScope = Literal["all", "inner", "established", "outer"]
+IndexScope = Literal["all"]  # the whole town; zones were removed on 2026-11-04
 PlaceKind = Literal["home", "work", "shop", "civic", "park"]
 StimulusKind = Literal["onset", "change", "ended"]
 DistanceBand = Literal["street", "nearby", "area"]
@@ -82,7 +82,7 @@ class RunSummary(_Model):
 
 
 class IndexPoint(_Model):
-    """One `index_series` row: 100 x mean burden, overall or for one zone. Higher is worse."""
+    """One `index_series` row: 100 x mean burden for the whole town. Higher is worse."""
 
     tick: int = Field(ge=0)
     scope: IndexScope
@@ -167,7 +167,6 @@ class MapPlace(_Model):
     kind: PlaceKind
     building: int = Field(ge=0, description="The building's tile.")
     entrances: list[int] = Field(description="Road tiles next to the building, first is main.")
-    zone: int = Field(ge=0, le=2, description="0 inner, 1 established, 2 outer.")
 
 
 class MapView(_Model):
@@ -176,7 +175,6 @@ class MapView(_Model):
     width: int = Field(ge=1)
     height: int = Field(ge=1)
     tiles: list[int] = Field(description="Per tile: 0 empty, 1 road, 2 building.")
-    zones: list[int] = Field(description="Per tile: 0 inner, 1 established, 2 outer.")
     places: list[MapPlace]
 
 
@@ -264,12 +262,9 @@ class RunInfo(_Model):
 
 
 class IndexSeries(_Model):
-    """`GET /api/runs/{run_id}/index`: [tick, value] pairs per scope, in tick order."""
+    """`GET /api/runs/{run_id}/index`: [tick, value] pairs for the whole town, in tick order."""
 
     all: list[tuple[int, float]]
-    inner: list[tuple[int, float]]
-    established: list[tuple[int, float]]
-    outer: list[tuple[int, float]]
 
 
 class FramePositions(_Model):
@@ -286,7 +281,6 @@ class AgentState(_Model):
     agent_id: int = Field(ge=0)
     place_id: int = Field(ge=0)
     burden: float = Field(ge=0, le=1)
-    zone: int = Field(ge=0, le=2)
     lost: int = Field(ge=0)
     travelled: bool
 
@@ -297,7 +291,6 @@ class DecisionEntry(_Model):
     reflection has no trigger or action; its text is in `rationale`."""
 
     agent_id: int = Field(ge=0)
-    zone: int = Field(ge=0, le=2, description="The agent's home zone.")
     call_kind: CallKind
     trigger_kind: TriggerKind | None = Field(description="Why the agent decided; null to reflect.")
     origin_tick: int | None = Field(description="The tick that triggered it; null to reflect.")
@@ -381,7 +374,6 @@ class ResidentDetail(_Model):
     """`GET /api/runs/{run_id}/residents/{agent_id}`: one resident across a whole run."""
 
     agent_id: int = Field(ge=0)
-    zone: int = Field(ge=0, le=2)
     traits: list[ResidentTrait]
     burden: list[tuple[int, float]] = Field(description="[tick, burden 0-1] in tick order.")
     decisions: list[ResidentDecision]
@@ -398,12 +390,9 @@ class ScopeSummary(_Model):
 
 
 class IndexSummaries(_Model):
-    """A summary for the whole town and each zone."""
+    """A summary for the whole town."""
 
     all: ScopeSummary
-    inner: ScopeSummary
-    established: ScopeSummary
-    outer: ScopeSummary
 
 
 class CompareRun(_Model):

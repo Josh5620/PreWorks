@@ -1,5 +1,5 @@
 """The burden index for one tick (decision D4 revised): 100 x mean burden, higher is worse,
-overall and per zone. Zones with no agents get no value."""
+for the whole town. The town has no zones (removed 2026-11-04), so "all" is the one scope."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -7,8 +7,7 @@ from typing import Literal
 
 from sandbox.domain import burden
 
-Scope = Literal["all", "inner", "established", "outer"]
-ZONE_SCOPES: tuple[Scope, ...] = ("inner", "established", "outer")
+Scope = Literal["all"]
 
 
 @dataclass(frozen=True)
@@ -19,12 +18,7 @@ class IndexValue:
     value: float
 
 
-def tick_index(agents: Sequence[tuple[int, float, int]]) -> tuple[IndexValue, ...]:
-    """The index from (agent_id, burden, zone) triples, summed in agent-id order."""
-    ordered = sorted(agents)
-    burdens = [b for _, b, _ in ordered]
-    zones = [z for _, _, z in ordered]
-    rows = [IndexValue("all", burden.burden_index(burdens))]
-    for zone, value in burden.zone_indices(burdens, zones).items():
-        rows.append(IndexValue(ZONE_SCOPES[zone], value))
-    return tuple(rows)
+def tick_index(agents: Sequence[tuple[int, float]]) -> tuple[IndexValue, ...]:
+    """The index from (agent_id, burden) pairs, summed in agent-id order."""
+    burdens = [b for _, b in sorted(agents)]
+    return (IndexValue("all", burden.burden_index(burdens)),)

@@ -1,5 +1,6 @@
 import pytest
 
+from sandbox.core.index import IndexValue, tick_index
 from sandbox.domain.burden import (
     DECAY,
     RECOVERY_FACTOR,
@@ -17,7 +18,6 @@ from sandbox.domain.burden import (
     recover,
     stimulus_radius,
     traffic_cost,
-    zone_indices,
 )
 from sandbox.domain.persona import Persona
 
@@ -248,10 +248,11 @@ def test_burden_index_needs_agents():
         burden_index([])
 
 
-def test_zone_indices():
-    """The per-zone index is 100 x mean burden of that zone's agents, keyed in zone order,
-    with empty zones left out."""
-    result = zone_indices([0.2, 0.5, 0.4, 0.1], [2, 0, 2, 0])
-    assert list(result) == [0, 2]
-    assert result[0] == pytest.approx(30.0, abs=1e-12)
-    assert result[2] == pytest.approx(30.0, abs=1e-12)
+def test_tick_index_has_one_scope_for_the_whole_town():
+    """tick_index over four (agent_id, burden) pairs given out of id order; expected: exactly
+    one value, scope "all", equal to burden_index of the burdens in agent-id order (30.0)."""
+    pairs = [(3, 0.1), (0, 0.2), (2, 0.4), (1, 0.5)]
+    result = tick_index(pairs)
+    assert result == (IndexValue("all", burden_index([0.2, 0.5, 0.4, 0.1])),)
+    assert result[0].value == pytest.approx(30.0, abs=1e-12)
+    assert tick_index(sorted(pairs)) == result

@@ -39,7 +39,6 @@ CREATE TABLE IF NOT EXISTS places (
     place_id       INTEGER NOT NULL CHECK (place_id >= 0),
     kind           TEXT NOT NULL CHECK (kind IN ('home', 'work', 'shop', 'civic', 'park')),
     building       INTEGER NOT NULL,
-    zone           INTEGER NOT NULL CHECK (zone IN (0, 1, 2)),
     entrances_json TEXT NOT NULL,
     PRIMARY KEY (run_id, place_id)
 );
@@ -49,7 +48,6 @@ CREATE TABLE IF NOT EXISTS agents (
     agent_id      INTEGER NOT NULL CHECK (agent_id >= 0),
     respondent_id TEXT NOT NULL,
     code          TEXT NOT NULL,
-    zone          INTEGER NOT NULL CHECK (zone IN (0, 1, 2)),
     home_place    INTEGER NOT NULL,
     work_place    INTEGER NOT NULL,
     shops_json    TEXT NOT NULL,
@@ -117,11 +115,12 @@ CREATE TABLE IF NOT EXISTS stimuli (
         REFERENCES disruptions (run_id, disruption_id) ON DELETE CASCADE
 );
 
--- The burden index (D4): 100 x mean burden, overall and per zone.
+-- The burden index (D4): 100 x mean burden for the whole town. Files from before version 5
+-- also hold per-zone rows ('inner', 'established', 'outer'); nothing reads them any more.
 CREATE TABLE IF NOT EXISTS index_series (
     run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
     tick   INTEGER NOT NULL CHECK (tick >= 0),
-    scope  TEXT NOT NULL CHECK (scope IN ('all', 'inner', 'established', 'outer')),
+    scope  TEXT NOT NULL CHECK (scope = 'all'),
     value  REAL NOT NULL CHECK (value BETWEEN 0 AND 100),
     PRIMARY KEY (run_id, tick, scope)
 );

@@ -71,7 +71,7 @@ def config_hash(cfg: WorldConfig) -> str:
         "map_seed": MAP_SEED,
         "seed": cfg.seed,
         "n_ticks": cfg.n_ticks,
-        "agents": [[s.agent_id, s.code, s.zone] for s in cfg.specs],
+        "agents": [[s.agent_id, s.code] for s in cfg.specs],
         "disruptions": [
             [d.disruption_id, d.kind.value, d.severity, d.start_tick, d.duration, list(d.tiles)]
             for d in cfg.disruptions

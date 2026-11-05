@@ -273,9 +273,7 @@ def resolve(
                 record = replace(record, delta_applied=d_decision)
             stimuli.append(record)
 
-    index = tick_index(
-        [(s.agent_id, a.burden, s.zone) for s, a in zip(cfg.specs, agents, strict=True)]
-    )
+    index = tick_index([(a.agent_id, a.burden) for a in agents])
     new_state = WorldState(tick + 1, tuple(agents))
     return new_state, TickOutput(tick, tuple(rows), tuple(stimuli), index, positions, headings)
 

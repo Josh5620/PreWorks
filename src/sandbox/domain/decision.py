@@ -151,12 +151,11 @@ class Message:
 @dataclass(frozen=True)
 class PlaceOption:
     """A place the agent may name: its role for this agent ("home", "work", "shop",
-    "park", "civic"), its zone digit and its road distance from where the agent is
-    (-1 if it cannot be reached now)."""
+    "park", "civic") and its road distance from where the agent is (-1 if it cannot be
+    reached now)."""
 
     place_id: int
     role: str
-    zone: int
     distance: int
 
 
@@ -196,7 +195,6 @@ class SituationView:
     phase: str
     place_id: int
     place_role: str
-    zone: int
     routine_place_id: int | None
     routine_role: str | None
     disruption: DisruptionView | None

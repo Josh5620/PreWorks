@@ -210,8 +210,9 @@ def test_a_run_name_is_saved_while_the_run_is_going(client, tmp_path):
 
 
 def test_a_resident_is_described_across_the_whole_run(two_runs):
-    """A run with decisions: one burden value per tick, traits in words with no zone or
-    respondent id, and every decision and memory that agent's own, in tick order."""
+    """A run with decisions, one resident; expected: one burden value per tick, traits in
+    words with no zone trait, no zone field and no respondent id, and every decision and
+    memory that agent's own, in tick order."""
     client, _, second = two_runs
     agents = client.get(f"/api/runs/{second}/agents/0").json()
     body = client.get(f"/api/runs/{second}/residents/{agents[0]['agent_id']}").json()
@@ -221,7 +222,7 @@ def test_a_resident_is_described_across_the_whole_run(two_runs):
     assert "Age" in names and "Zone" not in names
     assert all(not t["value"].isdigit() for t in body["traits"])
     assert "respondent_id" not in json.dumps(body)
-    assert body["zone"] == agents[0]["zone"]
+    assert "zone" not in body
     ticks = [d["tick"] for d in body["decisions"]]
     assert ticks == sorted(ticks)
     assert all(d["decision"]["agent_id"] == body["agent_id"] for d in body["decisions"])
@@ -240,21 +241,22 @@ def test_a_resident_of_a_run_without_decisions_has_none(two_runs):
 
 
 def test_compare_returns_series_and_summaries_for_each_run(two_runs):
-    """Two finished runs, in the order asked: each has its index in all four scopes, and a
-    summary whose mean, peak and final agree with that series."""
+    """Two finished runs, in the order asked; expected: each has its index for the whole
+    town (scope "all", the only one) and a summary whose mean, peak and final agree with
+    that series."""
     client, first, second = two_runs
     response = client.get("/api/compare", params={"runs": [second, first]})
     assert response.status_code == 200
     runs = response.json()["runs"]
     assert [r["run"]["run_id"] for r in runs] == [second, first]
     for entry in runs:
-        for scope in ("all", "inner", "established", "outer"):
-            values = [v for _, v in entry["index"][scope]]
-            summary = entry["summary"][scope]
-            assert summary["mean"] == pytest.approx(sum(values) / len(values))
-            assert summary["peak"] == max(values)
-            assert entry["index"][scope][summary["peak_tick"]][1] == summary["peak"]
-            assert summary["final"] == values[-1]
+        assert set(entry["index"]) == set(entry["summary"]) == {"all"}
+        series, summary = entry["index"]["all"], entry["summary"]["all"]
+        values = [v for _, v in series]
+        assert summary["mean"] == pytest.approx(sum(values) / len(values))
+        assert summary["peak"] == max(values)
+        assert series[summary["peak_tick"]][1] == summary["peak"]
+        assert summary["final"] == values[-1]
 
 
 @pytest.mark.parametrize(
@@ -305,8 +307,9 @@ def read_zip(response):
 
 
 def test_export_is_a_zip_a_person_can_open(two_runs):
-    """A finished run's export is a zip named after the run, holding its configuration and
-    CSV files: the index has four rows per tick, the agents file one row per agent per tick."""
+    """A finished 8-tick, 40-agent run's export; expected: a zip named after the run,
+    holding its configuration and CSV files: the index has one row per tick (scope "all"),
+    the agents file one row per agent per tick and no zone column."""
     client, first, _ = two_runs
     response = client.get(f"/api/runs/{first}/export")
     assert response.status_code == 200
@@ -324,9 +327,10 @@ def test_export_is_a_zip_a_person_can_open(two_runs):
     about = json.loads(archive.read("run.json"))
     assert about["name"] == "Scenario A" and about["status"] == "complete"
     index = list(csv.DictReader(io.StringIO(archive.read("index.csv").decode())))
-    assert len(index) == 8 * 4
+    assert len(index) == 8 and {row["scope"] for row in index} == {"all"}
     agents = list(csv.DictReader(io.StringIO(archive.read("agents.csv").decode())))
     assert len(agents) == 8 * 40
+    assert list(agents[0]) == ["tick", "agent_id", "place_id", "burden", "lost", "travelled"]
     disruptions = list(csv.DictReader(io.StringIO(archive.read("disruptions.csv").decode())))
     assert disruptions[0]["kind"] == "roadblock"
 

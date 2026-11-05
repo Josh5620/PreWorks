@@ -4,6 +4,7 @@ from sandbox.domain.citymap import PlaceKind, generate_map
 from sandbox.domain.population import AgentSpec, sample_population
 from sandbox.domain.routine import (
     NEAREST_SHOPS,
+    UNREACHABLE,
     WORK_RADIUS,
     Phase,
     assign_destinations,
@@ -43,23 +44,22 @@ def test_phase_follows_tick_of_day(tick, phase):
     assert phase_of(tick) == phase
 
 
-def test_homes_are_in_own_zone_and_not_shared():
-    """Every home is a HOME place in the agent's own zone, and no two agents share one while
-    the zone has unused homes."""
-    specs = population(1)
-    dests = assign_destinations(CITY, specs, 1)
-    for spec, d in zip(specs, dests, strict=True):
-        home = CITY.places[d.home]
-        assert home.kind == PlaceKind.HOME and home.zone == spec.zone
+def test_homes_are_home_places_and_not_shared():
+    """40 agents for seed 1, homes drawn among every home in the town; expected: each home
+    is a HOME place and no two agents share one while unused homes remain."""
+    dests = assign_destinations(CITY, population(1), 1)
+    assert all(CITY.places[d.home].kind == PlaceKind.HOME for d in dests)
     assert len({d.home for d in dests}) == len(dests)
 
 
-def test_zone_out_of_homes_reuses_them():
-    """A zone with more agents than homes reuses homes instead of failing."""
-    homes = len(CITY.places_of(PlaceKind.HOME, 0))
-    specs = [AgentSpec(i, f"R{i}", "0" * 12, 0) for i in range(homes + 5)]
+def test_running_out_of_homes_reuses_them():
+    """Five more agents than the town has homes; expected: no error, and every home in the
+    town is taken before any is reused."""
+    homes = {p.place_id for p in CITY.places_of(PlaceKind.HOME)}
+    specs = [AgentSpec(i, f"R{i}", "0" * 12) for i in range(len(homes) + 5)]
     dests = assign_destinations(CITY, specs, 3)
-    assert len({d.home for d in dests}) == homes
+    assert {d.home for d in dests[: len(homes)]} == homes
+    assert {d.home for d in dests} == homes
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
@@ -71,16 +71,29 @@ def test_workplace_within_road_radius(seed):
         assert 0 <= distance_to(home_field(d), work) <= WORK_RADIUS
 
 
-def test_workplaces_lean_to_inner_city():
-    """Over 20 seeds, inner-city workplaces are clearly more common than outer-suburb ones
-    (weights 3 : 1.5 : 1; the planned share is about 71% inner)."""
-    zones = [
-        CITY.places[d.work].zone
-        for seed in range(1, 21)
-        for d in assign_destinations(CITY, population(seed), seed)
-    ]
-    inner, outer = zones.count(0) / len(zones), zones.count(2) / len(zones)
-    assert inner > 0.6 and outer < 0.15
+def in_middle_third(place):
+    x, y = CITY.xy(place.building)
+    return CITY.width / 3 <= x < 2 * CITY.width / 3 and CITY.height / 3 <= y < 2 * CITY.height / 3
+
+
+def test_workplace_is_drawn_evenly_among_those_in_reach():
+    """Over seeds 1-20 (800 agents), the share of workplaces drawn in the middle third of
+    the map, against the share an even draw over each agent's workplaces within WORK_RADIUS
+    gives (about 13%); expected: within 4 points, so the draw does not lean to the centre."""
+    drawn = even = 0.0
+    total = 0
+    for seed in range(1, 21):
+        for d in assign_destinations(CITY, population(seed), seed):
+            field = home_field(d)
+            near = [
+                w
+                for w in CITY.places_of(PlaceKind.WORK)
+                if distance_to(field, w) != UNREACHABLE and distance_to(field, w) <= WORK_RADIUS
+            ]
+            even += sum(map(in_middle_third, near)) / len(near)
+            drawn += in_middle_third(CITY.places[d.work])
+            total += 1
+    assert abs(drawn / total - even / total) <= 0.04
 
 
 def test_shops_are_three_nearest_by_road():

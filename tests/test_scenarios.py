@@ -25,11 +25,11 @@ def test_pinned_scenarios_place_validly_on_map_seed_1(name):
 
 
 def test_pinned_placements_are_the_documented_ones():
-    """The roadblock is at (20, 15), the construction closes an inner-city workplace and the
-    closure is a three-tile run at x = 25; expected: as documented in the module."""
+    """The roadblock is at (20, 15), the construction closes the workplace at (22, 11) and
+    the closure is a three-tile run at x = 25; expected: as documented in the module."""
     assert CITY.xy(ROADBLOCK_TILE) == (20, 15)
     site = CITY.places[CONSTRUCTION_PLACE]
-    assert (site.kind.value, site.zone, CITY.xy(site.building)) == ("work", 0, (18, 11))
+    assert (site.kind.value, CITY.xy(site.building)) == ("work", (22, 11))
     assert [CITY.xy(t) for t in CLOSURE_TILES] == [(25, 12), (25, 13), (25, 14)]
 
 

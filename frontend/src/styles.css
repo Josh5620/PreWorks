@@ -19,13 +19,10 @@
   --map-surface: #fcfcfb;
   --map-road: #c9c8c2;
   --map-building: #8c8a83;
-  --zone-inner: rgba(227, 73, 72, 0.14);
-  --zone-established: rgba(237, 161, 0, 0.14);
-  --zone-outer: rgba(27, 175, 122, 0.14);
   --mark-block: #c03a3a;
   --mark-construction: #d97a00;
 
-  /* Chart: whole town in ink, zones in categorical slots 1-3 */
+  /* Chart: whole town in ink; compared runs in categorical slots 1-3 */
   --series-all: #0b0b0b;
   --series-1: #2a78d6;
   --series-2: #eb6834;
@@ -33,7 +30,6 @@
   --grid: #e6e5e0;
   --window: rgba(192, 58, 58, 0.1);
   --cursor: #52514e;
-  --heat: 192, 58, 58;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -52,9 +48,6 @@
     --map-surface: #1a1a19;
     --map-road: #4a4944;
     --map-building: #8a887f;
-    --zone-inner: rgba(230, 103, 103, 0.16);
-    --zone-established: rgba(201, 133, 0, 0.18);
-    --zone-outer: rgba(25, 158, 112, 0.18);
     --mark-block: #ec6b6b;
     --mark-construction: #f0a030;
     --series-all: #f0efec;
@@ -64,7 +57,6 @@
     --grid: #2c2b28;
     --window: rgba(236, 107, 107, 0.14);
     --cursor: #c3c2b7;
-    --heat: 236, 107, 107;
   }
 }
 
@@ -83,9 +75,6 @@
   --map-surface: #1a1a19;
   --map-road: #4a4944;
   --map-building: #8a887f;
-  --zone-inner: rgba(230, 103, 103, 0.16);
-  --zone-established: rgba(201, 133, 0, 0.18);
-  --zone-outer: rgba(25, 158, 112, 0.18);
   --mark-block: #ec6b6b;
   --mark-construction: #f0a030;
   --series-all: #f0efec;
@@ -95,7 +84,6 @@
   --grid: #2c2b28;
   --window: rgba(236, 107, 107, 0.14);
   --cursor: #c3c2b7;
-  --heat: 236, 107, 107;
 }
 
 * {
@@ -470,9 +458,6 @@ label.toggle {
   border-radius: 2px;
 }
 
-.zone-inner { background: var(--zone-inner); }
-.zone-established { background: var(--zone-established); }
-.zone-outer { background: var(--zone-outer); }
 .mark-block { background: var(--mark-block); }
 .mark-construction { background: var(--mark-construction); }
 .swatch.series-all { background: var(--series-all); }
@@ -943,13 +928,6 @@ button.active {
   font-variant-numeric: tabular-nums;
 }
 
-.area-ramp {
-  width: 6rem;
-  height: 0.6rem;
-  border-radius: 2px;
-  background: linear-gradient(to right, rgba(var(--heat), 0.05), rgba(var(--heat), 0.55));
-  border: 1px solid var(--border);
-}
 
 label.toggle.compact {
   margin-top: 0.5rem;

@@ -16,7 +16,6 @@ from sandbox.domain.rng import stream
 TICKS_PER_DAY = 4
 WORK_RADIUS = 36
 NEAREST_SHOPS = 3
-WORK_ZONE_WEIGHTS = (3.0, 1.5, 1.0)
 UNREACHABLE = -1
 
 
@@ -77,10 +76,9 @@ def distance_to(field: Sequence[int], place: Place) -> int:
 def assign_destinations(city: CityMap, specs: Sequence[AgentSpec], seed: int) -> list[Destinations]:
     """Home, workplace and nearby shops for each agent, in agent-id order.
 
-    Home: drawn among the HOME places in the agent's own zone, without replacement while any
-    are unused; once a zone runs out, its homes are reused (drawn with replacement).
-    Workplace: drawn once among WORK places within WORK_RADIUS road tiles of home, weighted
-    by the workplace's zone (inner 3 : established 1.5 : outer 1).
+    Home: drawn among all HOME places, without replacement while any are unused; once every
+    home is taken, homes are reused (drawn with replacement).
+    Workplace: drawn once, evenly, among WORK places within WORK_RADIUS road tiles of home.
     Shops: the NEAREST_SHOPS SHOP places nearest home by road distance, ties to the lower id.
     Road distance between places is the shortest road path between any of their entrances,
     on the undisrupted map.
@@ -88,15 +86,15 @@ def assign_destinations(city: CityMap, specs: Sequence[AgentSpec], seed: int) ->
     ordered = sorted(specs, key=lambda s: s.agent_id)
     home_rng, work_rng = stream(seed, "homes"), stream(seed, "work")
     used: set[int] = set()
+    homes = [p.place_id for p in city.places_of(PlaceKind.HOME)]
+    if not homes:
+        raise ValueError("the map has no homes")
     works = city.places_of(PlaceKind.WORK)
     shops = city.places_of(PlaceKind.SHOP)
     out = []
-    for spec in ordered:
-        zone_homes = [p.place_id for p in city.places_of(PlaceKind.HOME, spec.zone)]
-        if not zone_homes:
-            raise ValueError(f"zone {spec.zone} has no homes")
-        unused = [h for h in zone_homes if h not in used]
-        home = home_rng.choice(unused or zone_homes)
+    for _spec in ordered:
+        unused = [h for h in homes if h not in used]
+        home = home_rng.choice(unused or homes)
         used.add(home)
 
         field = road_distances(city, city.places[home].entrances)
@@ -104,8 +102,7 @@ def assign_destinations(city: CityMap, specs: Sequence[AgentSpec], seed: int) ->
         near = [(d, w) for d, w in near if d != UNREACHABLE and d <= WORK_RADIUS]
         if not near:
             raise ValueError(f"home {home} has no workplace within {WORK_RADIUS} road tiles")
-        weights = [WORK_ZONE_WEIGHTS[w.zone] for _, w in near]
-        work = work_rng.choices([w.place_id for _, w in near], weights=weights)[0]
+        work = work_rng.choice([w.place_id for _, w in near])
 
         ranked = sorted(
             (distance_to(field, s), s.place_id)

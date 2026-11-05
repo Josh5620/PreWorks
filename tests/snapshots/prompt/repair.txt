@@ -5,7 +5,6 @@ About you:
 Age: 45-54
 Household: lives with family
 Employment: employed or self-employed
-Zone: outer suburbs
 Years in area: 1-3
 Housing tenure: owns outright
 Main news channel: news outlets
@@ -41,7 +40,7 @@ Rules:
 Reply with one JSON object only, fields in this order: action, target, utterance, upset, rationale.
 === user ===
 It is day 3, at midday.
-You are at your workplace (P40) in the established suburbs.
+You are at your workplace (P40).
 Your routine now takes you to a shop you use (P55).
 
 What just happened: New disruption: a roadblock on your street (2 streets from your home or work). It is severe and expected to last about 3 more days.
@@ -62,10 +61,10 @@ People you know:
 - A12: you know them
 
 Places:
-- P12: home, outer suburbs, 14 streets away
-- P40: work, established suburbs, you are here
-- P55: shop, established suburbs, 6 streets away
-- P61: park, established suburbs, cannot be reached right now
+- P12: home, 14 streets away
+- P40: work, you are here
+- P55: shop, 6 streets away
+- P61: park, cannot be reached right now
 
 CHECK BEFORE ANSWERING:
 - do_nothing: no target (null)

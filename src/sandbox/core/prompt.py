@@ -51,11 +51,11 @@ from sandbox.domain.decision import (
     agent_ref,
     place_ref,
 )
-from sandbox.domain.persona import TRAIT_BY_KEY, Persona, decode
+from sandbox.domain.persona import Persona, decode
 from sandbox.domain.persona_text import persona_cues, persona_profile
 from sandbox.domain.routine import TICKS_PER_DAY, phase_of
 
-PROMPT_VERSION = "s3-1"
+PROMPT_VERSION = "s3-2"  # s3-2 (2026-11-04): zone names removed; the town is one area
 
 DECISION_BUDGET_TOKENS = 1800  # the whole request: messages plus the reply schema
 REFLECTION_BUDGET_TOKENS = 1200
@@ -82,8 +82,6 @@ UPSET_SCALE = (
 
 TRUSTED_FROM = 0.6  # trust at or above this reads "you trust them"; below, "you know them"
 REPLY_TRUNCATE_CHARS = 600
-
-ZONE_NAMES: tuple[str, ...] = TRAIT_BY_KEY["zone"].levels
 
 PHASE_WORDS: dict[str, str] = {
     "morning": "in the morning",
@@ -226,12 +224,6 @@ def role_phrase(role: str | None) -> str:
     if role is None:
         return "a place"
     return ROLE_PHRASES.get(role, f"a {role}")
-
-
-def zone_name(zone: int) -> str:
-    if not 0 <= zone < len(ZONE_NAMES):
-        raise ValueError(f"zone is 0-{len(ZONE_NAMES) - 1}, got {zone}")
-    return ZONE_NAMES[zone]
 
 
 def day_of(tick: int) -> int:
@@ -419,10 +411,7 @@ def _ongoing_text(trigger: Trigger, view: DisruptionView | None) -> str | None:
 
 def _situation_text(situation: SituationView) -> str:
     phase = PHASE_WORDS.get(situation.phase, situation.phase)
-    here = (
-        f"You are at {role_phrase(situation.place_role)} ({place_ref(situation.place_id)}) "
-        f"in the {zone_name(situation.zone)}."
-    )
+    here = f"You are at {role_phrase(situation.place_role)} ({place_ref(situation.place_id)})."
     if situation.routine_place_id is None:
         routine = "Your routine has no trip for you right now."
     else:
@@ -447,10 +436,7 @@ def _people_text(neighbours: Sequence[Neighbour], contacts: Sequence[Neighbour])
 
 
 def _places_text(places: Sequence[PlaceOption]) -> str:
-    lines = [
-        f"- {place_ref(p.place_id)}: {p.role}, {zone_name(p.zone)}, {_place_distance(p.distance)}"
-        for p in places
-    ]
+    lines = [f"- {place_ref(p.place_id)}: {p.role}, {_place_distance(p.distance)}" for p in places]
     return _lines("Places:", lines, "- none")
 
 

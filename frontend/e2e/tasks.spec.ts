@@ -10,31 +10,40 @@ interface MapView {
   width: number;
   height: number;
   tiles: number[];
-  zones: number[];
-  places: { place_id: number; building: number; zone: number }[];
+  places: { place_id: number; kind: string; building: number }[];
 }
 
 const ROAD = 1;
-const INNER = 0;
-const OUTER = 2;
 const SCREENS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'screens');
 
 async function mapFor(request: APIRequestContext, seed: number): Promise<MapView> {
   return (await request.get(`http://localhost:8000/api/map?seed=${seed}`)).json();
 }
 
-function roadIn(map: MapView, zone: number): number {
-  return map.tiles.findIndex((t, i) => t === ROAD && map.zones[i] === zone);
+/** The road tile nearest a point (x, y) on the map. */
+function roadNear(map: MapView, x: number, y: number): number {
+  let best = -1;
+  let bestDistance = Infinity;
+  map.tiles.forEach((t, i) => {
+    const distance = Math.abs((i % map.width) - x) + Math.abs(Math.floor(i / map.width) - y);
+    if (t === ROAD && distance < bestDistance) {
+      best = i;
+      bestDistance = distance;
+    }
+  });
+  return best;
 }
 
-/** Two ends of a straight stretch of road in a zone, three tiles apart. */
-function stretchIn(map: MapView, zone: number): [number, number] {
-  for (let i = 0; i < map.tiles.length; i++) {
-    const run = [0, 1, 2, 3].map((k) => i + k);
-    const sameRow = run.every((t) => Math.floor(t / map.width) === Math.floor(i / map.width));
-    if (sameRow && run.every((t) => map.tiles[t] === ROAD && map.zones[t] === zone)) return [run[0], run[3]];
-  }
-  throw new Error('no straight road');
+/** The centre of the map, and a corner. */
+const centreRoad = (map: MapView) => roadNear(map, Math.floor(map.width / 2), Math.floor(map.height / 2));
+const cornerRoad = (map: MapView) => roadNear(map, 0, 0);
+
+/** Two ends of a straight stretch of road on row 10, three tiles apart, between two crossings. */
+function stretch(map: MapView): [number, number] {
+  const row = 10 * map.width;
+  const run = [1, 2, 3, 4].map((x) => row + x);
+  if (!run.every((t) => map.tiles[t] === ROAD)) throw new Error('no straight road');
+  return [run[0], run[3]];
 }
 
 async function clickTile(page: Page, map: MapView, tile: number) {
@@ -47,7 +56,7 @@ async function clickTile(page: Page, map: MapView, tile: number) {
   await page.mouse.click(box.x + x * box.width, box.y + y * box.height);
 }
 
-async function startScenario(request: APIRequestContext, map: MapView, name: string, zone: number) {
+async function startScenario(request: APIRequestContext, name: string, tile: number) {
   const response = await request.post('http://localhost:8000/api/runs', {
     data: {
       name,
@@ -56,7 +65,7 @@ async function startScenario(request: APIRequestContext, map: MapView, name: str
       ticks: 40,
       decider: 'scripted',
       disruptions: [
-        { kind: 'roadblock', tiles: [roadIn(map, zone)], severity: 0.8, start_tick: 4, duration: 20 },
+        { kind: 'roadblock', tiles: [tile], severity: 0.8, start_tick: 4, duration: 20 },
       ],
     },
   });
@@ -73,8 +82,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   page.on('pageerror', (e) => errors.push(e.message));
 
   const firstMap = await mapFor(request, 1);
-  await startScenario(request, firstMap, 'Scenario A', INNER);
-  await startScenario(request, firstMap, 'Scenario B', OUTER);
+  await startScenario(request, 'Scenario A', centreRoad(firstMap));
+  await startScenario(request, 'Scenario B', cornerRoad(firstMap));
   await expect
     .poll(
       async () => {
@@ -104,29 +113,29 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.waitForTimeout(400);
   });
 
-  await test.step('3. Place a roadblock in the inner city and set its values', async () => {
-    await clickTile(page, map, roadIn(map, INNER));
+  await test.step('3. Place a roadblock near the centre and set its values', async () => {
+    await clickTile(page, map, centreRoad(map));
     const row = page.locator('.disruption-list li').first();
     await expect(row).toContainText('Roadblock');
-    await expect(row).toContainText('Inner city');
+    await expect(row).toContainText('one road tile');
     await row.getByRole('spinbutton', { name: /^Severity/ }).fill('0.8');
     await row.getByRole('spinbutton', { name: /^Start tick/ }).fill('8');
     await row.getByRole('spinbutton', { name: /^Duration/ }).fill('40');
   });
 
   await test.step('4. Place, edit and remove construction, then close a stretch of road', async () => {
-    const place = map.places.find((p) => p.zone === OUTER);
-    if (!place) throw new Error('no outer building');
+    const place = map.places.find((p) => p.kind === 'work');
+    if (!place) throw new Error('no workplace');
     await clickTile(page, map, place.building);
     const row = page.locator('.disruption-list li').nth(1);
     await expect(row).toContainText('Construction');
-    await expect(row).toContainText('Outer suburbs');
+    await expect(row).toContainText('a workplace');
     await row.getByRole('spinbutton', { name: /^Duration/ }).fill('20');
     await expect(row.getByRole('spinbutton', { name: /^Duration/ })).toHaveValue('20');
     await row.getByRole('button', { name: 'Remove' }).click();
     await expect(page.locator('.disruption-list li')).toHaveCount(1);
 
-    const [from, to] = stretchIn(map, INNER);
+    const [from, to] = stretch(map);
     await page.getByRole('button', { name: 'Close a stretch of road' }).click();
     await expect(page.getByText('Click where the closed stretch of road starts.')).toBeVisible();
     await clickTile(page, map, from);
@@ -142,11 +151,9 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     const row = page.locator('.disruption-list li').first();
     await row.getByRole('button', { name: 'Move', exact: true }).click();
     await expect(page.getByText('Click the new place for this disruption.')).toBeVisible();
-    await clickTile(page, map, roadIn(map, OUTER));
-    await expect(row).toContainText('Outer suburbs');
-    await row.getByRole('button', { name: 'Move', exact: true }).click();
-    await clickTile(page, map, roadIn(map, INNER));
-    await expect(row).toContainText('Inner city');
+    await clickTile(page, map, cornerRoad(map));
+    await expect(row).toContainText('Roadblock');
+    await expect(page.getByText('Click the new place for this disruption.')).toHaveCount(0);
   });
 
   await test.step('5. Choose no AI, press Run and wait for the run to open', async () => {
@@ -159,6 +166,12 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.getByRole('button', { name: 'Run', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Tick 0 of 23')).toBeVisible();
+    // The roadblock was moved to the corner before the run started.
+    const runs: { config: { seed: number; disruptions: { kind: string; tiles: number[] }[] } }[] = await (
+      await request.get('http://localhost:8000/api/runs')
+    ).json();
+    const own = runs.find((r) => r.config.seed === 7);
+    expect(own?.config.disruptions.find((d) => d.kind === 'roadblock')?.tiles).toEqual([cornerRoad(map)]);
   });
 
   await test.step('7. Play, pause, change the speed, step and use the slider', async () => {
@@ -173,10 +186,10 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByText('Tick 8 of 23')).toBeVisible();
   });
 
-  await test.step('8. Say which area was most upset', async () => {
+  await test.step('8. Say how upset the town was, and when it was worst', async () => {
     await page.getByRole('slider').fill('12');
-    await expect(page.locator('.area-strip li')).toHaveCount(3);
-    await expect(page.locator('.area-strip li.strongest')).toContainText('Most upset now');
+    await expect(page.locator('.area-strip li')).toHaveCount(1);
+    await expect(page.locator('.area-strip li')).toContainText('Whole town now');
     await page.waitForTimeout(300);
     await shot(page, 'viewer-area-view');
   });
@@ -218,13 +231,13 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByRole('heading', { name: /Resident \d+/ })).toBeVisible();
   });
 
-  await test.step('11. Compare Scenario A and B, overall and by area', async () => {
+  await test.step('11. Compare Scenario A and B', async () => {
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
     await page.getByRole('checkbox', { name: /Scenario A/ }).first().check();
     await page.getByRole('checkbox', { name: /Scenario B/ }).first().check();
     await expect(page.locator('.compare-verdict')).toContainText('Overall');
-    await expect(page.locator('.compare-table tbody tr')).toHaveCount(4);
-    await expect(page.locator('.compare-charts figure')).toHaveCount(4);
+    await expect(page.locator('.compare-table tbody tr')).toHaveCount(1);
+    await expect(page.locator('.compare-charts figure')).toHaveCount(1);
     await page.waitForTimeout(300);
     await shot(page, 'compare');
   });

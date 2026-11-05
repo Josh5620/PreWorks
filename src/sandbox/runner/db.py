@@ -16,17 +16,20 @@ absolute path is used as given.
 
 import sqlite3
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import astuple, dataclass, fields
 from importlib import resources
 from pathlib import Path
 from typing import Literal
 
 INTERRUPTED = "stopped: the server stopped before this run finished"
-SCHEMA_VERSION = 4
-# Version 4 only adds `run_names`. A writer upgrades a version 3 file in place, and readers
-# (which never write) can still read one, so results already recorded stay usable.
-UPGRADABLE_VERSIONS = frozenset({3})
+SCHEMA_VERSION = 5
+# Version 4 added `run_names`. Version 5 (2026-11-04) drops the `zone` column from `places`
+# and `agents`: the town has no zones. A writer upgrades a version 3 or 4 file in place,
+# after copying it to a backup beside it (`<name>.v<N>-backup.db`); readers (which never
+# write) can still read an older file, so results already recorded stay usable.
+UPGRADABLE_VERSIONS = frozenset({3, 4})
+ZONE_COLUMNS = (("places", "zone"), ("agents", "zone"))
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BUSY_TIMEOUT_MS = 5000
 
@@ -60,7 +63,6 @@ class PlaceRow:
     place_id: int
     kind: str
     building: int
-    zone: int
     entrances_json: str
 
 
@@ -69,7 +71,6 @@ class AgentRow:
     agent_id: int
     respondent_id: str
     code: str
-    zone: int
     home_place: int
     work_place: int
     shops_json: str
@@ -116,7 +117,7 @@ class StimulusRow:
 
 @dataclass(frozen=True, slots=True)
 class IndexRow:
-    scope: Literal["all", "inner", "established", "outer"]
+    scope: Literal["all"]
     value: float
 
 
@@ -248,10 +249,25 @@ def schema_version(conn: sqlite3.Connection) -> int | None:
     return None if row is None else row[0]
 
 
-def _upgrade(conn: sqlite3.Connection) -> None:
-    """Bring an older file that differs only by added tables up to this version."""
-    if schema_version(conn) in UPGRADABLE_VERSIONS:
-        apply_schema(conn)
+def _has_column(conn: sqlite3.Connection, table: str, column: str) -> bool:
+    return any(row[1] == column for row in conn.execute(f"PRAGMA table_info({table})"))
+
+
+def _upgrade(conn: sqlite3.Connection, path: Path) -> None:
+    """Bring an older file up to this version: add missing tables, then drop the zone
+    columns. The file is first copied to a backup beside it, once."""
+    found = schema_version(conn)
+    if found not in UPGRADABLE_VERSIONS:
+        return
+    backup = path.with_name(f"{path.stem}.v{found}-backup{path.suffix}")
+    if not backup.exists():
+        with closing(sqlite3.connect(backup)) as target:
+            conn.backup(target)
+    apply_schema(conn)
+    with transaction(conn):
+        for table, column in ZONE_COLUMNS:
+            if _has_column(conn, table, column):
+                conn.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
         conn.execute("UPDATE schema_meta SET version = ?", (SCHEMA_VERSION,))
 
 
@@ -278,7 +294,7 @@ def connect_writer(path: Path) -> sqlite3.Connection:
         conn.execute("PRAGMA foreign_keys = ON")
         if schema_version(conn) is None:
             apply_schema(conn)
-        _upgrade(conn)
+        _upgrade(conn, path)
         _check_version(conn, path)
     except BaseException:
         conn.close()

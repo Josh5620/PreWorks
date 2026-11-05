@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  ZONE_NAMES,
   fetchResident,
   plainError,
   plainRefs,
@@ -56,7 +55,6 @@ export default function ResidentPanel({ runId, agentId, tick, nTicks, windows, m
       <div className="resident-head">
         <h2>
           Resident {agentId}
-          {detail && <span className="muted"> {ZONE_NAMES[detail.zone]}</span>}
         </h2>
         <button type="button" className="link small-text" onClick={onClose}>
           Close

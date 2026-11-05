@@ -66,13 +66,13 @@ def run_row(run_id="r1"):
 
 def add_run(conn, run_id="r1"):
     places = [
-        PlaceRow(0, "home", 100, 2, "[59]"),
-        PlaceRow(1, "work", 200, 0, "[160]"),
-        PlaceRow(2, "shop", 300, 1, "[260]"),
+        PlaceRow(0, "home", 100, "[59]"),
+        PlaceRow(1, "work", 200, "[160]"),
+        PlaceRow(2, "shop", 300, "[260]"),
     ]
     agents = [
-        AgentRow(0, "S001", "C1", 2, 0, 1, "[2]"),
-        AgentRow(1, "S002", "C2", 2, 0, 1, "[2]"),
+        AgentRow(0, "S001", "C1", 0, 1, "[2]"),
+        AgentRow(1, "S002", "C2", 0, 1, "[2]"),
     ]
     disruptions = [
         DisruptionRow(0, "roadblock", 0.8, 4, 24, "[160]"),
@@ -84,7 +84,7 @@ def add_run(conn, run_id="r1"):
 def tick_rows(burden=0.1):
     agents = [AgentTickRow(0, 0, burden, lost=2, waits=1), AgentTickRow(1, 1, burden)]
     stimuli = [StimulusRow(0, 0, "onset", 3, "street", 0.4, 0.3)]
-    index = [IndexRow(s, 100 * burden) for s in ("all", "inner", "established", "outer")]
+    index = [IndexRow("all", 100 * burden)]
     return agents, stimuli, index
 
 
@@ -171,7 +171,7 @@ def test_wrong_schema_version_is_refused(writer, db_path):
 def test_agent_for_missing_run_is_rejected(writer):
     """Foreign keys are enforced: an agent naming a run that does not exist is rejected."""
     with pytest.raises(sqlite3.IntegrityError), transaction(writer):
-        writer.execute("INSERT INTO agents VALUES ('no-such-run', 0, 'S001', 'C1', 0, 0, 1, '[]')")
+        writer.execute("INSERT INTO agents VALUES ('no-such-run', 0, 'S001', 'C1', 0, 1, '[]')")
     assert count(writer, "agents", "no-such-run") == 0
 
 
@@ -179,7 +179,7 @@ def test_agent_with_missing_home_place_is_rejected(writer):
     """An agent's home must be one of its run's places."""
     add_run(writer)
     with pytest.raises(sqlite3.IntegrityError), transaction(writer):
-        writer.execute("INSERT INTO agents VALUES ('r1', 5, 'S005', 'C5', 0, 99, 1, '[]')")
+        writer.execute("INSERT INTO agents VALUES ('r1', 5, 'S005', 'C5', 99, 1, '[]')")
 
 
 def test_deleting_a_run_cascades_to_every_table(writer):
@@ -251,15 +251,16 @@ def test_new_run_starts_pending_with_no_tick(writer):
 
 
 def test_write_tick_stores_everything_and_advances_last_tick(writer):
-    """One write_tick call stores agent rows, stimuli, index, frame and checkpoint, and sets
-    runs.last_tick; a night tick stores no frame."""
+    """Two write_tick calls (ticks 0 and 3) for two agents; expected: agent rows, stimuli,
+    one index row per tick (the town's "all"), the frame and the checkpoint are stored,
+    runs.last_tick is 3, and the night tick stores no frame."""
     add_run(writer)
     add_tick(writer, 0)
     add_tick(writer, 3, frame=False)
     assert last_tick(writer) == 3
     assert count(writer, "agent_ticks") == 4
     assert count(writer, "stimuli") == 2
-    assert count(writer, "index_series") == 8
+    assert count(writer, "index_series") == 2
     assert count(writer, "checkpoints") == 2
     assert [r[0] for r in writer.execute("SELECT tick FROM frames")] == [0]
     late = writer.execute("SELECT late, lost FROM agent_ticks WHERE agent_id = 0 AND tick = 0")
@@ -293,6 +294,11 @@ def _rows_then_crash():
             {"index_rows": [IndexRow("all", 10.0), IndexRow("all", 11.0)]},
             sqlite3.IntegrityError,
             id="duplicate-index-row",
+        ),
+        pytest.param(
+            {"index_rows": [IndexRow("all", 10.0), IndexRow("inner", 10.0)]},
+            sqlite3.IntegrityError,
+            id="zone-scope-index-row",
         ),
         pytest.param({"agent_rows": _rows_then_crash()}, RuntimeError, id="engine-crash"),
     ],
@@ -397,6 +403,138 @@ def test_reader_needs_an_existing_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         connect_reader(tmp_path / "missing.db")
     assert not (tmp_path / "missing.db").exists()
+
+
+# Upgrading older files
+
+# The three tables as versions 3 and 4 had them: places and agents carried the home zone, and
+# index_series also took the three zone scopes. Version 5 (2026-11-04) changed only these.
+OLD_ZONE_TABLES = """
+DROP TABLE index_series;
+DROP TABLE agents;
+DROP TABLE places;
+CREATE TABLE places (
+    run_id         TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
+    place_id       INTEGER NOT NULL CHECK (place_id >= 0),
+    kind           TEXT NOT NULL CHECK (kind IN ('home', 'work', 'shop', 'civic', 'park')),
+    building       INTEGER NOT NULL,
+    zone           INTEGER NOT NULL CHECK (zone IN (0, 1, 2)),
+    entrances_json TEXT NOT NULL,
+    PRIMARY KEY (run_id, place_id)
+);
+CREATE TABLE agents (
+    run_id        TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
+    agent_id      INTEGER NOT NULL CHECK (agent_id >= 0),
+    respondent_id TEXT NOT NULL,
+    code          TEXT NOT NULL,
+    zone          INTEGER NOT NULL CHECK (zone IN (0, 1, 2)),
+    home_place    INTEGER NOT NULL,
+    work_place    INTEGER NOT NULL,
+    shops_json    TEXT NOT NULL,
+    PRIMARY KEY (run_id, agent_id),
+    FOREIGN KEY (run_id, home_place) REFERENCES places (run_id, place_id),
+    FOREIGN KEY (run_id, work_place) REFERENCES places (run_id, place_id)
+);
+CREATE TABLE index_series (
+    run_id TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
+    tick   INTEGER NOT NULL CHECK (tick >= 0),
+    scope  TEXT NOT NULL CHECK (scope IN ('all', 'inner', 'established', 'outer')),
+    value  REAL NOT NULL CHECK (value BETWEEN 0 AND 100),
+    PRIMARY KEY (run_id, tick, scope)
+);
+"""
+OLD_PLACES = [
+    (0, "home", 100, 2, "[59]"),
+    (1, "work", 200, 0, "[160]"),
+    (2, "shop", 300, 1, "[260]"),
+]
+OLD_AGENTS = [(0, "S001", "C1", 2, 0, 1, "[2]"), (1, "S002", "C2", 1, 0, 1, "[2]")]
+OLD_INDEX = [("all", 10.0), ("inner", 11.0), ("established", 12.0), ("outer", 13.0)]
+PLACE_COLUMNS = ["run_id", "place_id", "kind", "building", "entrances_json"]
+AGENT_COLUMNS = [
+    "run_id", "agent_id", "respondent_id", "code", "home_place", "work_place", "shops_json",
+]  # fmt: skip
+
+
+def make_old_file(path, version):
+    """A file as version 3 or 4 left it, holding run "old" with one tick written: zone
+    columns on places and agents, zone rows in the index, and (version 3) no run_names."""
+    with closing(connect_writer(path)) as conn:
+        conn.executescript(OLD_ZONE_TABLES)
+        db.apply_schema(conn)  # puts back the indexes the dropped tables took with them
+        if version == 3:
+            conn.execute("DROP TABLE run_names")
+        conn.execute("UPDATE schema_meta SET version = ?", (version,))
+        insert_run(conn, run_row("old"), [], [])
+        with transaction(conn):
+            conn.executemany("INSERT INTO places VALUES ('old', ?, ?, ?, ?, ?)", OLD_PLACES)
+            conn.executemany("INSERT INTO agents VALUES ('old', ?, ?, ?, ?, ?, ?, ?)", OLD_AGENTS)
+        agents = [AgentTickRow(0, 0, 0.1), AgentTickRow(1, 1, 0.1)]
+        index = [IndexRow(scope, value) for scope, value in OLD_INDEX]
+        write_tick(conn, "old", 0, agents, [], index, None, Checkpoint("{}", "fp"))
+
+
+def columns(conn, table):
+    return [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
+
+
+@pytest.mark.parametrize("version", [3, 4])
+def test_an_old_file_is_backed_up_then_upgraded_without_its_zone_columns(tmp_path, version):
+    """A version 3 or 4 file (zone columns on places and agents, zone rows in the index)
+    opened by the writer; expected: a copy old.v<N>-backup.db beside it keeps version N and
+    the zone columns with their values; the file itself is version 5 with no zone column,
+    every stored row (zone index rows included) is still there, foreign keys still hold, and
+    a new run and a run name can be stored in it."""
+    path = tmp_path / "old.db"
+    make_old_file(path, version)
+    with closing(connect_writer(path)) as conn:
+        assert db.schema_version(conn) == SCHEMA_VERSION == 5
+        assert (columns(conn, "places"), columns(conn, "agents")) == (PLACE_COLUMNS, AGENT_COLUMNS)
+        places = conn.execute(
+            "SELECT place_id, kind, building, entrances_json FROM places ORDER BY place_id"
+        )
+        assert places.fetchall() == [(p, k, b, e) for p, k, b, _, e in OLD_PLACES]
+        agents = conn.execute(
+            "SELECT agent_id, respondent_id, code, home_place, work_place, shops_json"
+            " FROM agents ORDER BY agent_id"
+        )
+        assert agents.fetchall() == [(a, r, c, h, w, s) for a, r, c, _, h, w, s in OLD_AGENTS]
+        index = conn.execute("SELECT scope, value FROM index_series ORDER BY value")
+        assert index.fetchall() == OLD_INDEX
+        assert (count(conn, "agent_ticks", "old"), last_tick(conn, "old")) == (2, 0)
+        assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+        add_run(conn, "new")
+        assert count(conn, "agents", "new") == 2
+        conn.execute("INSERT INTO run_names VALUES ('old', 'kept')")
+    backup = tmp_path / f"old.v{version}-backup.db"
+    assert backup.is_file()
+    with closing(sqlite3.connect(backup)) as old:
+        assert old.execute("SELECT version FROM schema_meta").fetchone() == (version,)
+        assert "zone" in columns(old, "places") and "zone" in columns(old, "agents")
+        zones = old.execute("SELECT place_id, zone FROM places ORDER BY place_id").fetchall()
+        assert zones == [(0, 2), (1, 0), (2, 1)]
+        zones = old.execute("SELECT agent_id, zone FROM agents ORDER BY agent_id").fetchall()
+        assert zones == [(0, 2), (1, 1)]
+        assert old.execute("SELECT COUNT(*) FROM index_series").fetchone() == (4,)
+
+
+def test_a_reader_reads_a_version_4_file_without_changing_it(tmp_path):
+    """A version 4 file opened only by a reader; expected: it opens read-only at version 4,
+    the index reads as the town's "all" series alone (the zone rows are ignored), agents and
+    their profiles read as usual, a write is refused, and the file is left as it was: zone
+    columns kept and no backup made."""
+    path = tmp_path / "old.db"
+    make_old_file(path, 4)
+    with closing(connect_reader(path)) as conn:
+        assert db.schema_version(conn) == 4
+        assert readers.list_runs(conn) == ["old"]
+        assert readers.index_table(conn, "old") == {"all": [readers.IndexPoint(0, 10.0)]}
+        assert readers.agent_profile(conn, "old", 1) == readers.AgentProfile(1, "C2")
+        assert [r.agent_id for r in readers.agent_rows(conn, "old", 0)] == [0, 1]
+        with pytest.raises(sqlite3.OperationalError):
+            conn.execute("ALTER TABLE places DROP COLUMN zone")
+        assert "zone" in columns(conn, "places") and "zone" in columns(conn, "agents")
+    assert not (tmp_path / "old.v4-backup.db").exists()
 
 
 # Paths

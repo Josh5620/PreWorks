@@ -5,7 +5,6 @@ About you:
 Age: 65+
 Household: lives with family
 Employment: retired
-Zone: outer suburbs
 Years in area: over 20
 Housing tenure: owns outright
 Main news channel: word of mouth
@@ -41,7 +40,7 @@ Rules:
 Reply with one JSON object only, fields in this order: action, target, utterance, upset, rationale.
 === user ===
 It is day 5, in the morning.
-You are at your home (P8) in the outer suburbs.
+You are at your home (P8).
 Your routine now takes you to a civic building (P70).
 
 What just happened: The disruption that matters most to you has changed. It is now construction work a few streets away (7 streets from your home or work). It is moderate and expected to last about 4 more days. It has closed a shop you use.
@@ -60,9 +59,9 @@ People you know:
 - A19: you trust them
 
 Places:
-- P8: home, outer suburbs, you are here
-- P70: civic, outer suburbs, 9 streets away
-- P33: shop, outer suburbs, 7 streets away
+- P8: home, you are here
+- P70: civic, 9 streets away
+- P33: shop, 7 streets away
 
 CHECK BEFORE ANSWERING:
 - do_nothing: no target (null)

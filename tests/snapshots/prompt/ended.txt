@@ -5,7 +5,6 @@ About you:
 Age: 18-24
 Household: lives with others, no dependents
 Employment: unemployed or student
-Zone: inner city
 Years in area: over 20
 Housing tenure: owns with a housing loan
 Main news channel: social media
@@ -41,7 +40,7 @@ Rules:
 Reply with one JSON object only, fields in this order: action, target, utterance, upset, rationale.
 === user ===
 It is day 6, in the evening.
-You are at a shop you use (P33) in the inner city.
+You are at a shop you use (P33).
 Your routine now takes you to your home (P5).
 
 What just happened: Day 6, evening: the road closure elsewhere in your area, 15 streets from your home or work has been cleared.
@@ -60,8 +59,8 @@ People you know:
 - nobody yet
 
 Places:
-- P5: home, inner city, 11 streets away
-- P33: shop, inner city, you are here
+- P5: home, 11 streets away
+- P33: shop, you are here
 
 CHECK BEFORE ANSWERING:
 - do_nothing: no target (null)

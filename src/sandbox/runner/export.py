@@ -42,7 +42,7 @@ ZIP_DECISIONS = (
     "delta_charged",
     "failure_reason",
 )
-ZIP_AGENTS = ("tick", "agent_id", "zone", "place_id", "burden", "lost", "travelled")
+ZIP_AGENTS = ("tick", "agent_id", "place_id", "burden", "lost", "travelled")
 ZIP_MEMORIES = ("tick", "agent_id", "kind", "content")
 
 
@@ -113,13 +113,12 @@ def _select(
 def run_zip(conn: sqlite3.Connection, summary: readers.RunSummary, name: str | None) -> bytes:
     """The zip for a stored run. A run cut short exports what it wrote, and says so."""
     run_id = summary.run_id
-    zones = readers.agent_zones(conn, run_id)
     table = readers.index_table(conn, run_id)
     index_rows = [
         (p.tick, scope, p.value) for scope in readers.SCOPES for p in table.get(scope, [])
     ]
     agent_rows = [
-        (tick, r.agent_id, zones[r.agent_id], r.place_id, r.burden, r.lost, int(r.travelled))
+        (tick, r.agent_id, r.place_id, r.burden, r.lost, int(r.travelled))
         for tick, r in readers.iter_agent_ticks(conn, run_id)
     ]
     about = {

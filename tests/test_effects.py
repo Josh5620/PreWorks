@@ -137,7 +137,7 @@ def test_stimulus_record_fields():
 
 def test_closed_destination_is_handled_by_traffic():
     """Construction on an agent's workplace sends its morning trip to another workplace."""
-    spec = AgentSpec(0, "S01", "000000022222", 0)
+    spec = AgentSpec(0, "S01", "000000022222")
     dest = assign_destinations(CITY, [spec], 1)[0]
     works = Disruption(0, DisruptionType.CONSTRUCTION, 0.5, 0, 4, place_id=dest.work)
     cfg = WorldConfig(CITY, (spec,), (dest,), (works,), seed=1, n_ticks=4)

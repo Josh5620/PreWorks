@@ -30,7 +30,7 @@ def main() -> None:
     rows = read_rows(Path(sys.argv[1]))
     respondents = build_respondents(rows)
     write_respondents(respondents, REAL_PATH)
-    print(f"{len(rows)} responses, {len(respondents)} placed in a zone -> {REAL_PATH}")
+    print(f"{len(rows)} responses, {len(respondents)} placed in a survey area -> {REAL_PATH}")
 
 
 if __name__ == "__main__":

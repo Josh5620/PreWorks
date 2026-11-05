@@ -13,9 +13,6 @@ interface Props {
 
 const SERIES: { key: keyof IndexSeries; label: string; className: string }[] = [
   { key: 'all', label: 'Whole town', className: 'series-all' },
-  { key: 'inner', label: 'Inner city', className: 'series-1' },
-  { key: 'established', label: 'Established suburbs', className: 'series-2' },
-  { key: 'outer', label: 'Outer suburbs', className: 'series-3' },
 ];
 
 export default function IndexChart({ series, nTicks, tick, windows, onSeek }: Props) {
@@ -39,7 +36,7 @@ export default function IndexChart({ series, nTicks, tick, windows, onSeek }: Pr
         tick={tick}
         windows={windows}
         onSeek={onSeek}
-        label="Disruption index over time for the whole town and each zone"
+        label="Disruption index over time for the whole town"
       />
       <p className="hint">Along the bottom: ticks (4 make a day). Click the chart to jump to that moment.</p>
     </figure>

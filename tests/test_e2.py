@@ -394,11 +394,11 @@ def test_a_replay_takes_its_cost_and_latency_from_the_run_it_replays(tmp_path):
                 (run_id, json.dumps({"decision": {"replay_of": replay_of}})),
             )
             conn.execute(
-                "INSERT INTO places VALUES (?, 0, 'home', 0, 0, '[]')",
+                "INSERT INTO places VALUES (?, 0, 'home', 0, '[]')",
                 (run_id,),
             )
             conn.execute(
-                "INSERT INTO agents VALUES (?, 0, 'r', '000000000000', 0, 0, 0, '[]')",
+                "INSERT INTO agents VALUES (?, 0, 'r', '000000000000', 0, 0, '[]')",
                 (run_id,),
             )
             conn.execute(

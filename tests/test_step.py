@@ -18,7 +18,7 @@ SPECS = tuple(sample_population(synthetic_respondents(0), 40, SEED, gate=None))
 DESTS = tuple(assign_destinations(CITY, SPECS, SEED))
 CENTRE_BLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 2, 6, (CITY.tile(20, 15),))
 # 12 ticks, 40 synthetic agents, roadblock at (20, 15) from tick 2 to 7, severity 0.8.
-COMMITTED_FINGERPRINT = "0820eb21374df3c5fdcaf69c6a76d0c4f9ad8fc8bfa55c5c111e458071a409d5"
+COMMITTED_FINGERPRINT = "f5eeb56f44963fddf263ec7ba549ecf827abf633d48b482a809cdd188c922299"
 
 
 def config(disruptions=(), n_ticks=12, specs=SPECS, dests=DESTS):
@@ -69,7 +69,7 @@ def test_day_tick_lists_every_agent_every_step():
 def test_recovery_halves_burden_after_half_life(tru, half_life):
     """With nothing else happening (one agent, no disruption), burden halves in 12 - TRU
     ticks, day ticks included."""
-    spec = AgentSpec(0, "S01", f"00000002222{tru}", 0)
+    spec = AgentSpec(0, "S01", f"00000002222{tru}")
     dests = tuple(assign_destinations(CITY, [spec], SEED))
     cfg = config(n_ticks=half_life, specs=(spec,), dests=dests)
     state, outputs = run(cfg, initial_state(cfg, [0.5]))

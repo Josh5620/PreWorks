@@ -23,7 +23,7 @@ ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(20, 1
 CONFIG = RunConfig(seed=1, n_agents=40, n_ticks=120, disruptions=(ROADBLOCK,))
 # 40 synthetic agents (committed table), 120 ticks, generate_map(1), roadblock at (20, 15)
 # from tick 4 for 24 ticks at severity 0.8; no model.
-COMMITTED_FINGERPRINT = "49cc889c2325f9f12375d65ca02ec3b14eda1fee378b89180c3f28b773dc0063"
+COMMITTED_FINGERPRINT = "f0dabf76534ec718084d32f5b948fefacffdf4f46f736c7c87ead21eaeb23be3"
 SETUP_AND_TICK_TABLES = (
     "places", "agents", "disruptions", "agent_ticks", "stimuli", "index_series", "frames",
     "checkpoints",
@@ -74,12 +74,15 @@ def test_runner_matches_the_bare_tick_loop(completed):
     assert state.fingerprint() == summary(*completed).final_fingerprint
 
 
-def test_index_rows_for_every_tick_and_scope(completed):
-    """The index has a value for every tick in every scope: overall and each zone."""
+def test_index_rows_for_every_tick_of_the_town(completed):
+    """The stored 120-tick run's index; expected: one scope, "all" (the whole town), with a
+    value 0-100 for every tick, and asking for a zone scope is refused with ValueError."""
     path, run_id = completed
     with readers.open_reader(path) as conn:
         table = readers.index_table(conn, run_id)
-    assert list(table) == list(readers.SCOPES)
+        with pytest.raises(ValueError):
+            readers.index_series(conn, run_id, "inner")
+    assert list(table) == list(readers.SCOPES) == ["all"]
     for series in table.values():
         assert [p.tick for p in series] == list(range(120))
         assert all(0 <= p.value <= 100 for p in series)
@@ -169,14 +172,15 @@ def test_stop_callback_stops_the_run(db_path):
 
 
 def test_readers_read_during_a_run_and_never_write(db_path):
-    """While the run is writing, a reader sees each committed tick (status running, index
-    and frames up to that tick) and makes no changes; writes through it are refused."""
+    """While an 8-tick run is writing; expected: a reader sees each committed tick (status
+    running, the town's index and frames up to that tick) and makes no changes; writes
+    through it are refused."""
     seen = []
 
     def look(tick):
         with readers.open_reader(db_path) as conn:
             s = readers.run_summary(conn, "live")
-            series = readers.index_series(conn, "live", "inner")
+            series = readers.index_series(conn, "live", "all")
             frame = readers.frames_for_tick(conn, "live", tick)
             rows = readers.agent_rows(conn, "live", tick)
             seen.append((s.status, s.last_tick, len(series), frame is None, len(rows)))
@@ -201,8 +205,8 @@ def test_readers_refuse_a_writer_connection(completed):
 
 
 def test_export_writes_index_and_agent_rows(completed, tmp_path):
-    """Export writes the index (120 ticks x 4 scopes) and agent rows (40 x 120) to CSV and
-    JSON Lines, plus the run summary."""
+    """Export of the stored run; expected: the index (120 ticks, one scope "all") and the
+    agent rows (40 x 120) in CSV and JSON Lines, plus the run summary."""
     path, run_id = completed
     files = {p.name: p for p in export_run(path, run_id, tmp_path / "out")}
     assert set(files) == {
@@ -210,8 +214,8 @@ def test_export_writes_index_and_agent_rows(completed, tmp_path):
         "run.json",
     }  # fmt: skip
     lines = {name: p.read_text(encoding="utf-8").splitlines() for name, p in files.items()}
-    assert len(lines["index_series.csv"]) == 1 + 120 * 4
-    assert len(lines["index_series.jsonl"]) == 120 * 4
+    assert len(lines["index_series.csv"]) == 1 + 120
+    assert len(lines["index_series.jsonl"]) == 120
     assert len(lines["agent_ticks.csv"]) == 1 + 40 * 120
     assert len(lines["agent_ticks.jsonl"]) == 40 * 120
     assert lines["agent_ticks.csv"][0].startswith("tick,agent_id,place_id,burden")

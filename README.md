@@ -2,7 +2,7 @@
 
 **A simulation for assessing how a neighbourhood reacts to urban disruption.**
 
-Simulated residents, each with a survey-grounded profile and a three-layer memory, live on a grid map. Place a disruption (a roadblock, a construction site, a road closure) and watch how sentiment moves across the map, zone by zone, tick by tick. A large language model makes each resident's decisions; the world itself is plain deterministic code.
+Simulated residents, each with a survey-grounded profile and a three-layer memory, live on a grid map. Place a disruption (a roadblock, a construction site, a road closure) and watch how sentiment moves across the town, tick by tick. A large language model makes each resident's decisions; the world itself is plain deterministic code.
 
 Final Year Project, Asia Pacific University. Full title: *Development of a Large Language Model (LLM) Driven Agent Sandbox for Assessing Urban Disruption Sentiment*.
 
@@ -24,7 +24,7 @@ Final Year Project, Asia Pacific University. Full title: *Development of a Large
         ┌──────────┐     ┌──────────┐     ┌──────────┐     ┌──────────┐
         │  domain  │ ◄── │   core   │ ◄── │  runner  │ ◄── │   api    │ ◄── frontend
         └──────────┘     └──────────┘     └──────────┘     └──────────┘
-         map, zones,      world state,     the one tick     FastAPI        React
+         map,             world state,     the one tick     FastAPI        React
          personas,        step function    loop, SQLite,
          disruptions,     (pure,           checkpoint,
          actions          deterministic)   resume
@@ -104,7 +104,7 @@ The pinned scenarios are described in `docs/stage3-scenario.md`. A run with deci
 
 ```
 src/sandbox/
-  domain/       map, zones, personas, disruptions, actions, memory records
+  domain/       map, personas, disruptions, actions, memory records
   core/         world state, the tick (perceive, resolve), gating, prompts, minds, applying decisions
   providers/    decision providers behind one interface: rule-based, scripted, OpenRouter, replay
   runner/       tick loop, the D7 call loop, persistence, checkpoint and resume, scenarios, gate checks
@@ -118,10 +118,12 @@ scripts/        setup; build_respondents.py and build_synthetic_respondents.py r
 
 ## The survey data
 
+The town is one area: the three survey zones were removed from the simulation on 2026-11-04. Each code keeps its ZONE digit as the respondent's survey area, but nothing in the simulation uses it.
+
 Populations are copies of survey respondents. Two tables can exist in `survey/`:
 
-- `respondents.synthetic.csv` (committed): 45 made-up respondents with the real table's shape (11 / 13 / 21 across the zones), every trait drawn independently. Tests and runs use it for now. It says nothing about real residents.
-- `respondents.csv` (local only, git-ignored): one code per real respondent in a zone (45 of 50). It stays out of the repository until the survey data is cleared for publication. The raw responses are never committed.
+- `respondents.synthetic.csv` (committed): 45 made-up respondents with the real table's shape (11 / 13 / 21 across the survey's three areas), every trait drawn independently. Tests and runs use it for now. It says nothing about real residents.
+- `respondents.csv` (local only, git-ignored): one code per real respondent placed in one of the survey's three areas (45 of 50). It stays out of the repository until the survey data is cleared for publication. The raw responses are never committed.
 
 To build the real table from the raw export:
 

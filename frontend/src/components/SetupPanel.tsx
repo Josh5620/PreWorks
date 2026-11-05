@@ -7,11 +7,11 @@ import {
   KIND_LABELS,
   TILE_BUILDING,
   TILE_ROAD,
-  ZONE_NAMES,
   createRun,
   fetchMap,
   fetchModels,
   mapSeedOf,
+  placeLabel,
   plainError,
   tickLabel,
   type Activation,
@@ -382,9 +382,9 @@ export default function SetupPanel({ draft, onChange, onStarted, respondents }: 
     if (!map) return '';
     const tile = tilesOf(d)[0];
     if (tile === undefined) return '';
-    const zone = ZONE_NAMES[map.zones[tile]] ?? 'unknown area';
-    if (d.kind === 'road_closure') return `${d.tiles.length} road tiles, ${zone.toLowerCase()}`;
-    return zone;
+    if (d.kind === 'road_closure') return `${d.tiles.length} road tiles`;
+    if (d.placeId !== null) return placeLabel(map, d.placeId);
+    return 'one road tile';
   }
 
   function whenText(d: DraftDisruption): string {
@@ -584,10 +584,10 @@ export default function SetupPanel({ draft, onChange, onStarted, respondents }: 
         {map ? (
           <>
             <MapCanvas map={map} marks={marks} onTileClick={handleTileClick} label="Town map for placing disruptions" />
-            <ZoneLegend />
+            <MapLegend />
           </>
         ) : (
-          !mapError && <p>Loading map…</p>
+          !mapError && <p>Loading mapâ€¦</p>
         )}
       </section>
 
@@ -649,23 +649,16 @@ export default function SetupPanel({ draft, onChange, onStarted, respondents }: 
           </p>
         )}
         <button type="submit" className="primary" disabled={submitting || !map || liveBlocked}>
-          {submitting ? 'Starting…' : 'Run'}
+          {submitting ? 'Startingâ€¦' : 'Run'}
         </button>
       </section>
     </form>
   );
 }
 
-export function ZoneLegend({ zones = true }: { zones?: boolean }) {
+export function MapLegend() {
   return (
     <ul className="legend">
-      {zones && (
-        <>
-          <li><span className="swatch zone-inner" />Inner city</li>
-          <li><span className="swatch zone-established" />Established suburbs</li>
-          <li><span className="swatch zone-outer" />Outer suburbs</li>
-        </>
-      )}
       <li><span className="swatch mark-block" />Roadblock or closure</li>
       <li><span className="swatch mark-construction" />Construction</li>
     </ul>

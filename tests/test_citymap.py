@@ -3,16 +3,17 @@ from collections import Counter
 import pytest
 
 from sandbox.domain.citymap import (
+    KIND_WEIGHTS,
     CityMap,
     MapError,
     PlaceKind,
     Tile,
-    block_zones,
     generate_map,
 )
 
-SEED_1_FINGERPRINT = "df9f2755f0783227eda57b15e799aa1afa06492fdaa36c2c7ab8e5832af1ca59"
+SEED_1_FINGERPRINT = "7a331e00a749e51f63abe84d939a40d02bb5cabb80da64d43ba5b0d37527b3f8"
 CITY = generate_map(1)
+REQUIRED_KINDS = (PlaceKind.HOME, PlaceKind.WORK, PlaceKind.SHOP, PlaceKind.CIVIC)
 
 
 def test_seeded_map_matches_committed_fingerprint():
@@ -26,37 +27,43 @@ def test_same_seed_same_map_and_different_seed_differs():
     assert generate_map(2).fingerprint() != CITY.fingerprint()
 
 
-@pytest.mark.parametrize("width, height", [(41, 31), (31, 31), (51, 26)])
-def test_every_city_block_lies_in_exactly_one_zone(width, height):
-    """All tiles of a city block share one zone, and all three zones are used."""
-    city = generate_map(0, width, height)
-    zones_by_block = {}
-    for tile, zone in enumerate(city.zones):
-        zones_by_block.setdefault(city.block_of(tile, 5), set()).add(zone)
-    assert all(len(zones) == 1 for zones in zones_by_block.values())
-    assert set(city.zones) == {0, 1, 2}
+def test_seed_1_has_the_pinned_mix_of_places():
+    """Seed 1 at 41 x 31, one kind mix for the whole town; expected: 336 homes, 98
+    workplaces, 92 shops, 27 parks and 23 public buildings, 576 places in all."""
+    counts = Counter(p.kind for p in CITY.places)
+    assert counts == {
+        PlaceKind.HOME: 336,
+        PlaceKind.WORK: 98,
+        PlaceKind.SHOP: 92,
+        PlaceKind.PARK: 27,
+        PlaceKind.CIVIC: 23,
+    }
+    assert len(CITY.places) == 576
 
 
-def test_inner_city_is_at_the_centre():
-    """The centre tile is inner city and the corners are outer suburbs."""
-    w, h = CITY.width, CITY.height
-    assert CITY.zones[CITY.tile(w // 2, h // 2)] == 0
-    for x, y in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
-        assert CITY.zones[CITY.tile(x, y)] == 2
+def test_kind_shares_follow_the_town_weights():
+    """Over seeds 0-9, the share of each kind among all places; expected: within 2 points of
+    its weight in KIND_WEIGHTS (home .59, work .18, shop .15, civic .04, park .04)."""
+    counts, total = Counter(), 0
+    for seed in range(10):
+        places = generate_map(seed).places
+        counts.update(p.kind for p in places)
+        total += len(places)
+    assert set(counts) == set(KIND_WEIGHTS)
+    for kind, weight in KIND_WEIGHTS.items():
+        assert abs(counts[kind] / total - weight) <= 0.02, kind
 
 
-def test_zone_areas_follow_survey_shares():
-    """Each zone's share of tiles is within 5 points of 11:13:21."""
-    counts = Counter(CITY.zones)
-    for zone, share in enumerate((11 / 45, 13 / 45, 21 / 45)):
-        assert abs(counts[zone] / len(CITY.zones) - share) <= 0.05
-
-
-def test_block_zone_counts_follow_shares():
-    """Blocks split across zones in proportion to the shares, nearest the centre first."""
-    zones = block_zones(8, 6, (1, 1, 2))
-    assert sorted(Counter(zones.values()).items()) == [(0, 12), (1, 12), (2, 24)]
-    assert zones[(3, 2)] == 0 and zones[(0, 0)] == 2
+def test_places_of_lists_every_place_of_that_kind_in_id_order():
+    """places_of(kind) for each of the five kinds; expected: exactly the places of that kind,
+    in place-id order, and together the five lists hold every place once."""
+    seen = []
+    for kind in PlaceKind:
+        listed = CITY.places_of(kind)
+        assert listed == [p for p in CITY.places if p.kind == kind]
+        assert [p.place_id for p in listed] == sorted(p.place_id for p in listed)
+        seen.extend(p.place_id for p in listed)
+    assert sorted(seen) == list(range(len(CITY.places)))
 
 
 @pytest.mark.parametrize("seed", range(10))
@@ -73,19 +80,28 @@ def test_roads_connected_and_every_place_has_a_road_entrance(seed):
 
 
 @pytest.mark.parametrize("seed", range(10))
-def test_every_zone_has_homes_and_the_map_has_each_service(seed):
-    """Each zone has homes; the map has work, shop and civic places."""
+def test_the_map_has_every_required_kind(seed):
+    """A default-size map for seeds 0-9; expected: at least one home, workplace, shop and
+    public building."""
     city = generate_map(seed)
-    for zone in range(3):
-        assert city.places_of(PlaceKind.HOME, zone)
-    for kind in (PlaceKind.WORK, PlaceKind.SHOP, PlaceKind.CIVIC):
-        assert city.places_of(kind)
+    for kind in REQUIRED_KINDS:
+        assert city.places_of(kind), kind
 
 
-def test_place_zone_is_its_building_tile_zone():
-    """A place's zone is the zone of the tile its building stands on."""
-    for place in CITY.places:
-        assert place.zone == CITY.zones[place.building]
+def test_a_map_missing_a_required_kind_is_refused():
+    """Seeds 0-49 on a small 11 x 11 map, where a kind can be missing by chance; expected:
+    each map either has every required kind or raises MapError naming the missing kind, and
+    at least one seed raises."""
+    refused = 0
+    for seed in range(50):
+        try:
+            city = generate_map(seed, 11, 11)
+        except MapError as error:
+            refused += 1
+            assert any(f"no {kind.value} place" in str(error) for kind in REQUIRED_KINDS)
+        else:
+            assert all(city.places_of(kind) for kind in REQUIRED_KINDS), seed
+    assert refused > 0
 
 
 def test_blocking_a_through_road_keeps_network_connected():
@@ -131,4 +147,4 @@ def test_too_small_maps_are_rejected(width, height, block):
 def test_mismatched_grid_is_rejected():
     """A map whose tile list does not cover the grid raises MapError."""
     with pytest.raises(MapError):
-        CityMap(2, 2, (Tile.ROAD,) * 3, (0,) * 3, ())
+        CityMap(2, 2, (Tile.ROAD,) * 3, ())

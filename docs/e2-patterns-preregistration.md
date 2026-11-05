@@ -96,3 +96,21 @@ here, before any P1-P6 number exists, and change no pattern, cell or threshold.
 - **Which runs count:** complete and valid (D7) runs of the pinned scenario, seeds 1-5, with
   the items under *Data* above. Anything else can only be run as exploratory, and is written
   to the git-ignored `reports/` folder and labelled as such.
+
+## Addendum 2 (2026-11-04, before any E2 run): the town has no zones
+
+The owner removed the three survey zones from the simulation (vault `confirmed-decisions`,
+2026-11-04). This changes the world the E2 runs use. It changes no pattern, cell or
+threshold, and none of P1-P7 uses zones.
+
+- **Map:** every building draws its kind from one mix, so map seed 1 is a different town.
+  The pinned scenario's construction site is re-pinned by its own rule without the
+  inner-city condition: place 209 at (22, 11) (`docs/stage3-scenario.md`).
+- **Population:** residents are copied from one pool of respondents, with homes anywhere and
+  workplaces drawn evenly within 36 road tiles.
+- **Prompt:** version `s3-2`. Zone names are gone from the place lines, the "You are at"
+  line and the persona facts. Nothing else in the prompt changed.
+- **The *Data* section** asks for "prompt version `s3-1` or the version the live gate passed
+  with". The live gate passed with `s3-1` on the three-zone map. Either the live gate is
+  repeated on `s3-2` before the E2 runs, or the E2 results report this as a deviation. The
+  owner decides which.
