@@ -781,3 +781,56 @@ details.about[open] summary::before {
     transition: none;
   }
 }
+
+/* live run */
+.statusrow .pill.now {
+  background: var(--navy);
+  color: #fff;
+  box-shadow: none;
+}
+.statusrow .progress.small {
+  flex: 1;
+  min-width: 80px;
+  max-width: 220px;
+}
+.statusrow .lnk {
+  font: 600 13px/1 var(--ui);
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.statusrow .stop {
+  margin-left: auto;
+  font: 600 13px/1 var(--ui);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  padding: 7px 11px;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 30px;
+  white-space: nowrap;
+  background: #fff;
+}
+.statusrow .stop:hover {
+  background: var(--wash);
+}
+.statusrow .confirm {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px 4px 10px;
+  white-space: nowrap;
+}
+.state .progress.wait {
+  width: 240px;
+}
+.i-fill {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+  flex: none;
+}

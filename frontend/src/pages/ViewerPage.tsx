@@ -17,6 +17,7 @@ import {
   placeLabel,
   plainError,
   runLabel,
+  stopRun,
   tickLabel,
   type CityMap,
   type RunStats,
@@ -25,9 +26,10 @@ import {
 import { href, rememberRun } from '../router';
 import { magentaRamp } from '../lib/colour';
 import { BLOCK, disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
-import { blocksText } from '../lib/words';
+import { blocksText, durationText } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
 import { Icon } from '../ui/Icons';
+import { InlineConfirm, Progress } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import MapStage, { type Insets, type WorstBlock } from '../viewer/MapStage';
 import TimeBar, { SPEEDS } from '../viewer/TimeBar';
@@ -92,7 +94,10 @@ export default function ViewerPage({ runId }: { runId: string }) {
 
   const done = run?.ticks_done ?? 0;
   const nTicks = run?.n_ticks ?? 0;
-  const disruptions = useMemo(() => run?.config.disruptions ?? [], [run]);
+  const isLive = run?.status === 'running' || run?.status === 'pending';
+  // A run's config never changes, so polling the run must not redraw everything.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const disruptions = useMemo(() => run?.config.disruptions ?? [], [run?.run_id]);
   const data = useTickData(runId, done);
 
   // The run, then its map and AI accounting.
@@ -110,6 +115,43 @@ export default function ViewerPage({ runId }: { runId: string }) {
     };
   }, [runId]);
 
+  // While the run is written, ask for it every second; note how fast quarter-days arrive.
+  const [wasLive, setWasLive] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [confirmStop, setConfirmStop] = useState(false);
+  const rate = useRef<{ t0: number; d0: number; t1: number; d1: number } | null>(null);
+  useEffect(() => {
+    if (!isLive) return;
+    setWasLive(true);
+    let gone = false;
+    const id = window.setInterval(() => {
+      fetchRun(runId)
+        .then((r) => {
+          if (gone) return;
+          const now = performance.now();
+          if (!rate.current) rate.current = { t0: now, d0: r.ticks_done, t1: now, d1: r.ticks_done };
+          else if (r.ticks_done > rate.current.d1) rate.current = { ...rate.current, t1: now, d1: r.ticks_done };
+          setRun(r);
+        })
+        .catch(() => {});
+    }, 1000);
+    return () => {
+      gone = true;
+      window.clearInterval(id);
+    };
+  }, [isLive, runId]);
+
+  const stop = async () => {
+    setConfirmStop(false);
+    setStopping(true);
+    try {
+      setRun(await stopRun(runId));
+    } catch (e) {
+      setStopping(false);
+      say(plainError((e as Error).message));
+    }
+  };
+
   const runIdLoaded = run?.run_id;
   useEffect(() => {
     if (!run) return;
@@ -118,16 +160,26 @@ export default function ViewerPage({ runId }: { runId: string }) {
     fetchMap(mapSeedOf(c), c.map?.width ?? DEFAULT_MAP_WIDTH, c.map?.height ?? DEFAULT_MAP_HEIGHT)
       .then((m) => !gone && setMap(m))
       .catch((e: Error) => !gone && setError(plainError(e.message)));
-    if (run.decider !== 'none')
-      fetchStats(run.run_id)
-        .then((s) => !gone && setStats(s))
-        .catch(() => {});
     return () => {
       gone = true;
     };
-    // Once per run: the map and the accounting don't change with a rename.
+    // Once per run: the map doesn't change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runIdLoaded]);
+
+  const status = run?.status;
+  useEffect(() => {
+    if (!run || run.decider === 'none') return;
+    let gone = false;
+    fetchStats(run.run_id)
+      .then((s) => !gone && setStats(s))
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+    // The AI accounting is final once the run ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runIdLoaded, status]);
 
   // The index over the run, and who lives where (a resident's home is where they are on the first night).
   useEffect(() => {
@@ -164,6 +216,19 @@ export default function ViewerPage({ runId }: { runId: string }) {
     });
     return best;
   }, [index]);
+
+  // A live run opens on its newest quarter-day and plays; paused on the newest, it moves on as each one lands.
+  const lastDone = useRef(0);
+  useEffect(() => {
+    const before = lastDone.current;
+    lastDone.current = done;
+    if (!isLive || done === 0) return;
+    if (before === 0) {
+      setPos({ t: done - 1, s: 0 });
+      setPlaying(true);
+    } else if (done > before && !playing && posRef.current.t === before - 1) setPos({ t: done - 1, s: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
 
   // Keep the shown quarter-day and the next two loaded.
   useEffect(() => {
@@ -238,6 +303,12 @@ export default function ViewerPage({ runId }: { runId: string }) {
       } else {
         s = Math.min(LAST_STEP, s + speed * dt);
         next = s >= LAST_STEP;
+      }
+      if (next && t + 1 >= done && (run.status === 'running' || run.status === 'pending')) {
+        // Live: wait at the newest quarter-day for the next one.
+        if (s !== p.s) setPos({ t, s });
+        raf = requestAnimationFrame(loop);
+        return;
       }
       if (next && t + 1 >= done) {
         setPos({ t, s: isNight(t) ? 0 : LAST_STEP });
@@ -448,6 +519,24 @@ export default function ViewerPage({ runId }: { runId: string }) {
         </p>
       </div>
     );
+  if (done === 0 && isLive)
+    return (
+      <div className="page">
+        <div className="state" role="status">
+          <h2>{run.status === 'pending' ? 'Waiting to start' : stopping ? 'Stopping…' : 'Working on the first quarter-day'}</h2>
+          <span className="progress wait" aria-hidden="true">
+            <i style={{ ['--p' as string]: '100%' }} />
+          </span>
+          <p>The map opens here as soon as the first quarter-day is done.</p>
+          {!stopping && (
+            <button type="button" className="btn" onClick={() => void stop()}>
+              <svg className="i-fill" aria-hidden="true"><use href="#i-stop" /></svg>
+              Stop run
+            </button>
+          )}
+        </div>
+      </div>
+    );
   if (done === 0)
     return (
       <div className="page">
@@ -467,6 +556,52 @@ export default function ViewerPage({ runId }: { runId: string }) {
     );
 
   const value = index[pos.t];
+  let left = '';
+  const r = rate.current;
+  if (isLive && r && r.d1 > r.d0 && r.t1 > r.t0) left = `, ${durationText((((nTicks - done) * (r.t1 - r.t0)) / (r.d1 - r.d0)) / 1000)} left`;
+  const liveRow = !isLive ? null : confirmStop ? (
+    <div className="statusrow live">
+      <InlineConfirm
+        message="Stop the run here? The quarter-days done so far are kept."
+        yes="Stop run"
+        no="Keep running"
+        onYes={() => void stop()}
+        onNo={() => setConfirmStop(false)}
+      />
+    </div>
+  ) : (
+    <div className="statusrow live">
+      <span className="pill now">{run.status === 'pending' ? 'Waiting' : stopping ? 'Stopping…' : 'Running'}</span>
+      <span className="txt">
+        {stopping ? `Finishing quarter-day ${done + 1}, then stopping` : `${done} of ${nTicks} done${left}`}
+      </span>
+      <Progress done={done} total={nTicks} small />
+      {pos.t < done - 1 && (
+        <button type="button" className="lnk" onClick={() => jump(done - 1)}>
+          Go to the newest
+        </button>
+      )}
+      {!stopping && (
+        <button type="button" className="stop" onClick={() => setConfirmStop(true)}>
+          <svg className="i-fill" aria-hidden="true"><use href="#i-stop" /></svg>
+          Stop run
+        </button>
+      )}
+    </div>
+  );
+  const finishedRow =
+    wasLive && run.status === 'complete' && !run.invalid ? (
+      <div className="statusrow">
+        <span className="pill">Complete</span>
+        <span className="txt">All {nTicks} quarter-days done.</span>
+        <a className="lnk" href={href({ name: 'compare', runs: [run.run_id] })}>
+          Compare with another run
+        </a>
+        <a className="lnk" href={href({ name: 'new', from: run.run_id })}>
+          Reuse settings
+        </a>
+      </div>
+    ) : null;
   const notice =
     run.status === 'stopped'
       ? { pill: 'Stopped', text: `Stopped after ${done} of ${nTicks} quarter-days. The rest of the run was not simulated.` }
@@ -586,13 +721,17 @@ export default function ViewerPage({ runId }: { runId: string }) {
           peak={peak}
           disruptions={disruptions}
           stopped={run.status === 'stopped' || run.status === 'failed'}
+          live={isLive}
           statusRow={
-            notice && (
+            liveRow ??
+            (notice ? (
               <div className="statusrow">
                 <span className="pill">{notice.pill}</span>
                 <span className="txt">{notice.text}</span>
               </div>
-            )
+            ) : (
+              finishedRow
+            ))
           }
           onPlay={togglePlay}
           onBack={onBack}

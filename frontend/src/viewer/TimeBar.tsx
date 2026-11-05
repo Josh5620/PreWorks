@@ -24,6 +24,8 @@ interface Props {
   peak: number | null;
   disruptions: ConfigDisruption[];
   stopped: boolean;
+  /** While the run is still written, the peak is only the worst so far. */
+  live?: boolean;
   statusRow?: ReactNode;
   onPlay: () => void;
   onBack: () => void;
@@ -35,9 +37,9 @@ interface Props {
   onJump: (tick: number) => void;
 }
 
-/** Day 1, then every 5 (or 10 on long runs) days, at their true positions. */
-function dayMarks(lastDay: number): number[] {
-  const every = lastDay > 60 ? 10 : 5;
+/** Day 1, then every 1, 2, 5, 10 or 20 days (whichever leaves room for the labels), at their true positions. */
+function dayMarks(lastDay: number, pxPerDay: number): number[] {
+  const every = [1, 2, 5, 10, 20, 50].find((n) => n * pxPerDay >= 48) ?? 100;
   const out = [1];
   for (let d = every; d <= lastDay; d += every) out.push(d);
   return out;
@@ -220,11 +222,11 @@ function TimeBar(p: Props) {
             <button
               type="button"
               className="jump worst"
-              aria-label={`Jump to the worst moment, ${tickLabel(p.peak).toLowerCase()}, index ${Math.round(p.index[p.peak] ?? 0)} of 100`}
+              aria-label={`Jump to the worst moment${p.live ? " so far" : ""}, ${tickLabel(p.peak).toLowerCase()}, index ${Math.round(p.index[p.peak] ?? 0)} of 100`}
               onClick={() => p.onJump(p.peak!)}
             >
               <SignIcon name="worst" />
-              Worst moment · {tickLabel(p.peak).replace('Day', 'day')}
+              {p.live ? 'Worst so far' : 'Worst moment'} · {tickLabel(p.peak).replace('Day', 'day')}
             </button>
           )}
           <span className="readout mono">
@@ -266,7 +268,7 @@ function TimeBar(p: Props) {
             </g>
           </svg>
           <div className="days mono" aria-hidden="true">
-            {dayMarks(Math.ceil(p.nTicks / 4))
+            {dayMarks(Math.ceil(p.nTicks / 4), (span * 4) / p.nTicks)
               .filter((d, i, all) => i === 0 || cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > 44)
               .map((d) => (
                 <span key={d} style={{ left: cx((d - 1) * 4) }} className={d === 1 ? 'first' : undefined}>
