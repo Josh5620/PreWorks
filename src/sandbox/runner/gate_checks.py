@@ -19,8 +19,7 @@ from typing import Any
 
 from sandbox.domain import burden
 from sandbox.domain.persona import decode
-from sandbox.runner import db
-from sandbox.runner.run import LOST_LIMIT, decision_stats
+from sandbox.runner.run import APPLIED, GROUP, LOST_LIMIT, decision_stats
 
 MIN_DECISIONS = 500
 VALID_LOWER_BOUND = 0.97
@@ -29,11 +28,6 @@ AT_LIMIT_BURDEN = 0.99
 AT_LIMIT_SHARE = 0.10
 CLAMP_REVIEW_SHARE = 0.30
 Z95 = 1.959963984540054
-
-APPLIED = "(failure_reason IS NULL OR failure_reason = 'out_of_range')"
-# The logical decision a decide row belongs to: its first attempt's tick (D7's re-queue
-# is always made the tick after).
-GROUP = "agent_id, tick - (attempt = 3)"
 
 
 def wilson_lower(successes: int, n: int, z: float = Z95) -> float:
@@ -119,7 +113,7 @@ def run_checks(conn: sqlite3.Connection, run_id: str) -> dict[str, Any]:
         "first_attempt_valid_share": first[1] / first[0] if first[0] else 0.0,
         "lost": stats["lost"],
         "lost_rate": stats["lost_rate"],
-        "lost_ok": stats["lost_rate"] < LOST_LIMIT,
+        "lost_ok": stats["lost_rate"] <= LOST_LIMIT,  # D7: only more than 2% is invalid
         "actions": actions,
         "move_to_share": actions.get("move_to", 0) / logical if logical else 0.0,
         "move_to_share_without_delay": no_delay[1] / no_delay[0] if no_delay[0] else 0.0,
@@ -149,23 +143,18 @@ def reflection_reached(conn: sqlite3.Connection, run_id: str) -> dict[str, Any] 
     }
     if not reflections:
         return None
-    for tick, agent, attempt, ids in conn.execute(
-        "SELECT tick, agent_id, attempt, memory_ids_json FROM decisions WHERE run_id = ?"
+    for tick, agent, ids, blob in conn.execute(
+        "SELECT tick, agent_id, memory_ids_json, prompt_blob FROM decisions WHERE run_id = ?"
         " AND call_kind = 'decide' AND memory_ids_json IS NOT NULL ORDER BY tick, agent_id",
         (run_id,),
     ):
         shown = [m for m in json.loads(ids) if m in reflections and reflections[m][0] < tick]
         if not shown:
             continue
-        blob = conn.execute(
-            f"SELECT prompt_blob FROM {db.replay_source(conn)[0]} WHERE run_id = ? AND tick = ?"
-            " AND agent_id = ? AND call_kind = 'decide' AND attempt = ?",
-            (run_id, tick, agent, attempt),
-        ).fetchone()
         excerpt = None
         text = reflections[shown[0]][1]
-        if blob is not None and blob[0] is not None:
-            messages = json.loads(zlib.decompress(blob[0]).decode("utf-8"))
+        if blob is not None:
+            messages = json.loads(zlib.decompress(blob).decode("utf-8"))
             prompt = "\n".join(content for _, content in messages)
             needle = text[-40:]
             excerpt = next((line for line in prompt.splitlines() if needle in line), None)

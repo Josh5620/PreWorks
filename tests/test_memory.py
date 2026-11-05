@@ -236,6 +236,15 @@ def test_dedup_key_ignores_case_whitespace_and_edge_punctuation():
     assert dedup_key(1, "news", 3, 7, "the road is closed") == base
 
 
+def test_dedup_key_ignores_the_engine_time_stamp():
+    """FR-24: the same line heard on two ticks is one memory; expected: equal keys, though
+    the "Day N, phase:" stamps differ."""
+    line = 'A0 said to you: "Roads are jammed again today"'
+    early = dedup_key(1, MemoryKind.CONVERSATION, None, 0, f"Day 2, morning: {line}")
+    late = dedup_key(1, MemoryKind.CONVERSATION, None, 0, f"Day 3, night: {line}")
+    assert early == late
+
+
 @pytest.mark.parametrize(
     "args",
     [

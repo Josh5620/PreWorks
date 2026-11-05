@@ -14,7 +14,7 @@ the run with a typed, resumable failure.
 
 import json
 import zlib
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import IO, Any
@@ -61,7 +61,7 @@ from sandbox.domain.decision import (
 )
 from sandbox.domain.rng import derive_seed
 from sandbox.providers.base import Provider
-from sandbox.providers.errors import ProviderDownError, SpendCapError
+from sandbox.providers.errors import ProviderDownError, ProviderError, SpendCapError
 from sandbox.providers.schema import check_reply
 from sandbox.runner.db import DecisionRow, MemoryRow, TriggerRow
 
@@ -125,7 +125,10 @@ class CallLog:
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
-            cost = json.loads(line).get("cost")
+            try:
+                cost = json.loads(line).get("cost")
+            except json.JSONDecodeError:
+                continue  # torn by a crash mid-write; resume also counts the stored decisions
             calls += 1
             if cost is None:
                 missing += 1
@@ -179,7 +182,14 @@ def _batch(
     if not requests:
         return []
     budget.check(len(requests))
-    replies = provider.decide_batch(requests)
+    try:
+        replies = provider.decide_batch(requests)
+    except ProviderError as e:
+        sent = {r.key: r for r in requests}
+        budget.add(e.replies)
+        for rep in e.replies:
+            log.write(Attempt(sent[rep.key], rep, _check(sent[rep.key], rep)))
+        raise
     if len(replies) != len(requests):
         raise RuntimeError(f"{provider.name} answered {len(replies)} of {len(requests)} calls")
     budget.add(replies)
@@ -227,7 +237,6 @@ def run_calls(
     *,
     budget: CallBudget,
     log: CallLog = NO_LOG,
-    on_attempt: Callable[[Attempt], None] | None = None,
 ) -> tuple[tuple[CallOutcome, ...], tuple[Attempt, ...]]:
     """Make one tick's calls under D7. Returns the outcomes, one per request in request
     order, and every attempt in the order made."""
@@ -263,9 +272,6 @@ def run_calls(
                 req.agent_id, req.call_kind, req.trigger, tuple(tried), result, requeue, lost
             )
         )
-    if on_attempt is not None:
-        for a in attempts:
-            on_attempt(a)
     return tuple(outcomes), tuple(attempts)
 
 

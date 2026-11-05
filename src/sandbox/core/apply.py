@@ -51,7 +51,7 @@ from sandbox.domain.decision import (
 )
 from sandbox.domain.disruptions import Disruption, DisruptionType
 from sandbox.domain.memory import MemoryKind, Perception
-from sandbox.domain.routine import TICKS_PER_DAY, Phase, distance_to, phase_of
+from sandbox.domain.routine import Phase, distance_to, phase_of
 
 # Who and what a prompt lists (U6 and the plan's section 4).
 TALK_RADIUS = 5  # tiles: about one block
@@ -141,10 +141,6 @@ def place_role(cfg: WorldConfig, index: int, place_id: int) -> str:
     return cfg.city.places[place_id].kind.value
 
 
-def _when(tick: int) -> str:
-    return f"Day {tick // TICKS_PER_DAY + 1}, {phase_of(tick).name.lower()}"
-
-
 def _band_word(stimulus: burden.Stimulus) -> str:
     dband = burden.distance_band(stimulus.distance, stimulus.severity)
     return prompt.BAND_WORDS[dband if dband is not None else len(prompt.BAND_WORDS) - 1]
@@ -174,13 +170,13 @@ def event_line(
     severity = prompt.severity_word(d.severity)
     what = _what(cfg, index, d)
     if kind == "onset":
-        return f"{_when(tick)}: a {severity} {what} began {where}."
+        return f"{prompt.when(tick)}: a {severity} {what} began {where}."
     if kind == "change":
         return (
-            f"{_when(tick)}: the disruption that matters most to you is now"
+            f"{prompt.when(tick)}: the disruption that matters most to you is now"
             f" a {severity} {what} {where}."
         )
-    return f"{_when(tick)}: the {KIND_WORDS[d.kind]} {where}, has been cleared."
+    return f"{prompt.when(tick)}: the {KIND_WORDS[d.kind]} {where}, has been cleared."
 
 
 # --- Observe -----------------------------------------------------------------------------
@@ -235,11 +231,13 @@ def observe(
                 )
             )
             fresh_event = True
-            if lead.kind == "ended" and d.disruption_id in m.charged:
-                ended_charged.add(aid)
-                m.charged.discard(d.disruption_id)
+        # A disruption the agent reacted to has ended, whether or not it still led.
+        over = {c for c in m.charged if not _disruption(cfg, c).active_at(tick)}
+        if over:
+            ended_charged.add(aid)
+            m.charged -= over
         if tick > 0 and m.last_lost >= gating.DELAY_MIN_LOST:
-            line = f"{_when(tick - 1)}: your trip lost {m.last_lost} steps in traffic."
+            line = f"{prompt.when(tick - 1)}: your trip lost {m.last_lost} steps in traffic."
             mind.perceive(Perception(aid, tick, MemoryKind.OBSERVATION, line))
             mind.remember(aid, tick, MemoryKind.OBSERVATION, line)
             candidates.append(Trigger(aid, TriggerKind.DELAY, tick, detail=line))
@@ -374,7 +372,6 @@ def decision_context(
     current = perceived.current[index]
     situation = SituationView(
         tick=tick,
-        day=tick // TICKS_PER_DAY + 1,
         phase=phase_of(tick).name.lower(),
         place_id=here,
         place_role=place_role(cfg, index, here),
@@ -411,8 +408,12 @@ def decision_context(
             nearby=near_ids,
             trusted=trusted,
         )
+        # Layer 1 and the trigger line are already in the prompt; layer 2 adds only the rest.
+        seen = {m.content for m in recent} | {trigger.detail}
         ranked = mind.retrieve(aid, query, TOP_MEMORIES + mind_module.BUFFER_MAX_ITEMS)
-        older = [_view(s.memory) for s in ranked if s.memory.tick < tick][:TOP_MEMORIES]
+        older = [
+            _view(s.memory) for s in ranked if s.memory.tick < tick and s.memory.content not in seen
+        ][:TOP_MEMORIES]
         shown = prompt.fit_memories(older)
 
     places = place_options(cfg, state, perceived, index)
@@ -464,7 +465,6 @@ def reflection_context(
         agent_id=aid,
         persona_code=cfg.specs[index].code,
         tick=tick,
-        day=tick // TICKS_PER_DAY + 1,
         memories=picked,
     )
 
@@ -504,13 +504,11 @@ class Applied:
     channels: Mapping[int, Channel]
 
 
-def _deliver_talk(
-    cfg: WorldConfig, mind: MindState, speaker: int, listener: int, utterance: str, tick: int
-) -> None:
-    heard = f'{_when(tick)}: {agent_ref(speaker)} said to you: "{utterance}"'
+def _deliver_talk(mind: MindState, speaker: int, listener: int, utterance: str, tick: int) -> None:
+    heard = f'{prompt.when(tick)}: {agent_ref(speaker)} said to you: "{utterance}"'
     mind.perceive(Perception(listener, tick, MemoryKind.CONVERSATION, heard, source_agent=speaker))
     mind.remember(listener, tick, MemoryKind.CONVERSATION, heard, source_agent=speaker)
-    said = f'{_when(tick)}: you said to {agent_ref(listener)}: "{utterance}"'
+    said = f'{prompt.when(tick)}: you said to {agent_ref(listener)}: "{utterance}"'
     mind.remember(speaker, tick, MemoryKind.CONVERSATION, said, source_agent=listener)
     mind.agent(listener).inbox.append(
         Trigger(listener, TriggerKind.CONVERSATION, tick, source_agent=speaker, detail=heard)
@@ -550,7 +548,7 @@ def _deliver_news(
             f" a {prompt.severity_word(d.severity)} {KIND_WORDS[d.kind]},"
             f" {_from_anchors(distance)}."
         )
-    line = f'{_when(tick)}: {agent_ref(speaker)} shared news:{fact} They said: "{utterance}"'
+    line = f'{prompt.when(tick)}: {agent_ref(speaker)} shared news:{fact} They said: "{utterance}"'
     mind.perceive(
         Perception(
             listener, tick, MemoryKind.NEWS, line, source_agent=speaker, disruption_id=disruption_id
@@ -559,7 +557,7 @@ def _deliver_news(
     mind.remember(
         listener, tick, MemoryKind.NEWS, line, source_agent=speaker, disruption_id=disruption_id
     )
-    passed = f'{_when(tick)}: you passed news to {agent_ref(listener)}: "{utterance}"'
+    passed = f'{prompt.when(tick)}: you passed news to {agent_ref(listener)}: "{utterance}"'
     mind.remember(
         speaker, tick, MemoryKind.NEWS, passed, source_agent=listener, disruption_id=disruption_id
     )
@@ -598,7 +596,9 @@ def apply_outcomes(
         result = out.result
         if out.call_kind == CallKind.REFLECT:
             if isinstance(result, ValidatedReflection):
-                mind.remember(aid, tick, MemoryKind.REFLECTION, f"{_when(tick)}: {result.text}")
+                mind.remember(
+                    aid, tick, MemoryKind.REFLECTION, f"{prompt.when(tick)}: {result.text}"
+                )
             continue
         if not isinstance(result, ValidatedDecision):
             if out.requeue is not None:
@@ -624,7 +624,7 @@ def apply_outcomes(
             if result.upset > 0:
                 m.charged.add(current.disruption_id)
         if result.action == Action.TALK_TO and result.target is not None and result.utterance:
-            _deliver_talk(cfg, mind, aid, result.target, result.utterance, tick)
+            _deliver_talk(mind, aid, result.target, result.utterance, tick)
         elif result.action == Action.SHARE_NEWS and result.target is not None and result.utterance:
             _deliver_news(cfg, state, perceived, mind, i, result.target, result.utterance, tick)
         elif result.action == Action.MOVE_TO and result.target is not None:
@@ -634,7 +634,7 @@ def apply_outcomes(
                 aid,
                 tick,
                 MemoryKind.OBSERVATION,
-                f"{_when(tick)}: you decided to go to {place_ref(result.target)} ({role})"
+                f"{prompt.when(tick)}: you decided to go to {place_ref(result.target)} ({role})"
                 " on your next trip.",
             )
         elif result.action == Action.AVOID and result.target is not None:
@@ -644,7 +644,7 @@ def apply_outcomes(
                 aid,
                 tick,
                 MemoryKind.OBSERVATION,
-                f"{_when(tick)}: you decided to stay away from {place_ref(result.target)}"
+                f"{prompt.when(tick)}: you decided to stay away from {place_ref(result.target)}"
                 f" ({role}) for two days.",
             )
     targets = trip_targets(cfg, state, perceived, mind)

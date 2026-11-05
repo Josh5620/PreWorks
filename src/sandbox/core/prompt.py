@@ -29,13 +29,13 @@ model text collapsed. Any change to the wording bumps PROMPT_VERSION and the sna
 
 import hashlib
 import json
-import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sandbox.domain.actions import ACTION_RULES, Action, TargetKind
 from sandbox.domain.decision import (
     DECISION_SCHEMA,
+    EVENT_TRIGGERS,
     DisruptionView,
     FailureReason,
     MemoryView,
@@ -51,19 +51,19 @@ from sandbox.domain.decision import (
     agent_ref,
     place_ref,
 )
+from sandbox.domain.memory import STAMP
 from sandbox.domain.persona import Persona, decode
 from sandbox.domain.persona_text import persona_cues, persona_profile
 from sandbox.domain.routine import TICKS_PER_DAY, phase_of
 
-PROMPT_VERSION = "s3-2"  # s3-2 (2026-11-04): zone names removed; the town is one area
+PROMPT_VERSION = "s3-3"  # s3-3 (2026-11-06): memories already shown as recent are not
+# repeated, and a repeat heard on a later tick is stored once (FR-24)
 
 DECISION_BUDGET_TOKENS = 1800  # the whole request: messages plus the reply schema
 REFLECTION_BUDGET_TOKENS = 1200
 MEMORY_BUDGET_TOKENS = 400  # ranked layer-2 memories in a decision prompt
 REFLECTION_MEMORY_BUDGET_TOKENS = 800  # the memories a reflection shows
 
-# A memory or detail line that already carries the engine's time stamp.
-STAMP = re.compile(r"Day \d+, (?:morning|midday|evening|night): ")
 
 PLACE_NAME = "a Kuala Lumpur neighbourhood"  # U5: the place stays unnamed
 
@@ -255,7 +255,8 @@ def _kind_phrases(kind: str) -> tuple[str, str]:
     return KIND_PHRASES.get(kind, (f"a {words}", f"the {words}"))
 
 
-def _when(tick: int) -> str:
+def when(tick: int) -> str:
+    """The engine's "Day N, phase" time stamp (memory.STAMP reads it back)."""
     return f"Day {day_of(tick)}, {phase_of(tick).name.lower()}"
 
 
@@ -266,7 +267,7 @@ def memory_line(memory: MemoryView) -> str:
     content = _clean(memory.content)
     stamp = STAMP.match(content)
     if stamp is None:
-        head, body = f"{_when(memory.tick)}: ", content
+        head, body = f"{when(memory.tick)}: ", content
     else:
         head, body = content[: stamp.end()], content[stamp.end() :]
     if memory.kind == "reflection":
@@ -354,14 +355,11 @@ def _disruption_facts(view: DisruptionView) -> str:
     return text
 
 
-EVENT_KINDS = (TriggerKind.ONSET, TriggerKind.CHANGE, TriggerKind.ENDED)
-
-
 def _describes(trigger: Trigger, view: DisruptionView | None) -> bool:
     """Whether the trigger line is built from the situation's disruption view: an event
     trigger whose disruption is the one the view shows."""
     return (
-        trigger.kind in EVENT_KINDS
+        trigger.kind in EVENT_TRIGGERS
         and view is not None
         and trigger.disruption_id is not None
         and view.disruption_id == trigger.disruption_id

@@ -66,7 +66,6 @@ def situation(tick, phase, place_id, place_role, routine=None, disruption=None, 
     routine_id, routine_role = routine if routine else (None, None)
     return SituationView(
         tick=tick,
-        day=tick // 4 + 1,
         phase=phase,
         place_id=place_id,
         place_role=place_role,
@@ -274,7 +273,6 @@ REFLECTION = ReflectionContext(
     agent_id=7,
     persona_code="310213212211",
     tick=31,
-    day=8,
     memories=(
         MemoryView(90, 24, "event", ONSET_LINE.replace("Day 3, midday", "Day 7, morning")),
         MemoryView(91, 25, "conversation", 'Day 7, midday: A3 said to you: "I was late twice."'),
@@ -326,9 +324,9 @@ def test_prompt_matches_snapshot(name):
 
 
 def test_prompt_version_is_set():
-    """The prompt version stamped on every request; expected: "s3-2", the version without
-    zone names."""
-    assert PROMPT_VERSION == "s3-2"
+    """The prompt version stamped on every request; expected: "s3-3", the version that shows
+    no memory twice."""
+    assert PROMPT_VERSION == "s3-3"
 
 
 @pytest.mark.parametrize("name", sorted(all_cases()))
@@ -495,14 +493,9 @@ def test_trigger_must_belong_to_the_agent():
 # --- What the user message says -----------------------------------------------------------
 
 
-def test_day_comes_from_the_tick_not_the_day_field():
-    """The day shown is tick // 4 + 1 (day 3 at tick 9) whatever the context's day field
-    holds, so 0- and 1-based callers render the same prompt."""
-    shifted = replace(ONSET, situation=replace(ONSET.situation, day=99))
-    assert user_text(shifted) == user_text(ONSET)
+def test_day_comes_from_the_tick():
+    """The day shown is tick // 4 + 1; expected: day 3 at tick 9."""
     assert user_text(ONSET).startswith("It is day 3, at midday.")
-    shifted_reflection = replace(REFLECTION, day=0)
-    assert reflection_messages(shifted_reflection) == reflection_messages(REFLECTION)
 
 
 @pytest.mark.expected("line")
@@ -739,7 +732,7 @@ def test_fifteen_long_memory_reflection_fits_the_budget():
     )
     kept = fit_reflection_memories(memories)
     assert 0 < len(kept) < 15 and kept == memories[-len(kept) :]
-    ctx = ReflectionContext(1, encode(longest_persona()), tick=31, day=8, memories=kept)
+    ctx = ReflectionContext(1, encode(longest_persona()), tick=31, memories=kept)
     assert request_tokens(reflection_messages(ctx), REFLECTION_SCHEMA) <= REFLECTION_BUDGET_TOKENS
 
 
@@ -751,7 +744,7 @@ def test_full_reflection_memory_budget_fits_the_reflection_budget():
     lines = "\n".join(memory_line(m) for m in kept)
     assert REFLECTION_MEMORY_BUDGET_TOKENS - 60 < estimate_tokens(lines)
     assert estimate_tokens(lines) <= REFLECTION_MEMORY_BUDGET_TOKENS
-    ctx = ReflectionContext(1, encode(longest_persona()), tick=47, day=12, memories=kept)
+    ctx = ReflectionContext(1, encode(longest_persona()), tick=47, memories=kept)
     assert request_tokens(reflection_messages(ctx), REFLECTION_SCHEMA) <= REFLECTION_BUDGET_TOKENS
 
 

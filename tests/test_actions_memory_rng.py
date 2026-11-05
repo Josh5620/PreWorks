@@ -1,7 +1,7 @@
 import pytest
 
 from sandbox.domain.actions import ACTION_RULES, Action, TargetKind
-from sandbox.domain.memory import IMPORTANCE, MemoryKind, MemoryRecord, Perception
+from sandbox.domain.memory import IMPORTANCE, MemoryKind
 from sandbox.domain.rng import derive_seed, stream
 
 
@@ -37,15 +37,6 @@ def test_reflection_ranks_above_routine_observation():
     """Reflections and events are more important than routine observations."""
     assert IMPORTANCE[MemoryKind.REFLECTION] > IMPORTANCE[MemoryKind.OBSERVATION]
     assert IMPORTANCE[MemoryKind.EVENT] > IMPORTANCE[MemoryKind.OBSERVATION]
-
-
-def test_record_from_perception_takes_kind_importance():
-    """A stored memory copies the perception and takes its kind's fixed importance."""
-    perception = Perception(3, 12, MemoryKind.EVENT, "A roadblock went up", disruption_id=1)
-    record = MemoryRecord.from_perception(7, perception)
-    assert (record.memory_id, record.agent_id, record.tick) == (7, 3, 12)
-    assert record.importance == IMPORTANCE[MemoryKind.EVENT]
-    assert record.disruption_id == 1
 
 
 def test_named_streams_are_repeatable_and_independent():

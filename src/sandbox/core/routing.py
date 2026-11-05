@@ -38,9 +38,6 @@ class Router:
             self._fields[key] = cached
         return cached
 
-    def distance(self, start: int, goals: Iterable[int], blocked: Iterable[int] = ()) -> int:
-        return self.field(goals, blocked)[start]
-
     def next_step(self, tile: int, field: Sequence[int]) -> int | None:
         """The first neighbour, in E, S, W, N order, one step closer to a goal."""
         d = field[tile]

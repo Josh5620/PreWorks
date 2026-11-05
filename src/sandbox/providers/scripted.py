@@ -1,13 +1,12 @@
 """A scripted provider for tests, the mock count and the repair-path smoke test.
 
-`ScriptedProvider` answers each request from, in order: `inject` (a deliberate fault: any
-string it returns is the reply text, unchecked), then `script` (a dict, sent as JSON, or a
-raw string), then `talkative_policy`. Both policies are deterministic: each draw comes from
+`ScriptedProvider` answers each request from `script` (a dict, sent as JSON, or a raw
+string), else `talkative_policy`. Both policies are deterministic: each draw comes from
 a stream named by the call's tick, agent, kind and attempt, so a batch's replies do not
 depend on its order or size.
 
 `talkative_policy` takes the most social action the targets allow, which gives the upper
-bound on calls in the mock count (stage-3-plan step 7); `quiet_policy` always does nothing.
+bound on calls in the mock count (stage-3-plan step 7).
 """
 
 import json
@@ -28,7 +27,6 @@ from sandbox.domain.rng import stream
 from sandbox.providers.rulebased import offline_reply, rule_reflection
 
 Script = Callable[[CallRequest], dict[str, Any] | str]
-Inject = Callable[[CallRequest], str | None]
 
 # Triggers on which a talkative agent with nobody to talk to heads somewhere else.
 MOVE_TRIGGERS = frozenset({TriggerKind.DELAY, TriggerKind.ONSET, TriggerKind.CHANGE})
@@ -101,17 +99,8 @@ def talkative_policy(request: CallRequest, seed: int) -> dict[str, Any]:
     return _decision(Action.DO_NOTHING, None, None, upset)
 
 
-def quiet_policy(request: CallRequest, seed: int) -> dict[str, Any]:
-    """do_nothing with upset equal to the rule level (0.0 when there is none). Reflections
-    are the rule provider's template. `seed` is unused; it keeps the policies' signature."""
-    if request.call_kind == CallKind.REFLECT:
-        return rule_reflection(request.tick)
-    level = request.rule_level if request.rule_level is not None else 0.0
-    return _decision(Action.DO_NOTHING, None, None, level)
-
-
 class ScriptedProvider:
-    """Answers from an injected fault, a script, or the talkative policy. `name`
+    """Answers from a script, or the talkative policy. `name`
     "scripted", `model` ""."""
 
     name = "scripted"
@@ -122,17 +111,11 @@ class ScriptedProvider:
         script: Script | None = None,
         *,
         seed: int = 0,
-        inject: Inject | None = None,
     ) -> None:
         self.script = script
         self.seed = seed
-        self.inject = inject
 
     def reply_text(self, request: CallRequest) -> str:
-        if self.inject is not None:
-            injected = self.inject(request)
-            if injected is not None:
-                return injected
         if self.script is not None:
             answer = self.script(request)
         else:

@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from sandbox.runner import db, readers
-from sandbox.runner import run as run_module
 from sandbox.runner.db import (
     SCHEMA_VERSION,
     AgentRow,
@@ -644,27 +643,15 @@ def test_an_upgrade_that_would_lose_a_reply_is_refused(tmp_path):
         assert "error_kind" not in columns(conn, "decisions")
 
 
-def test_a_reader_reads_a_version_4_file_without_changing_it(tmp_path):
-    """A version 4 file opened only by a reader; expected: it opens read-only at version 4,
-    the index reads as the town's "all" series alone (the zone rows are ignored), agents and
-    their profiles read as usual, the run's name and the replay entries come from the old
-    run_names and replay_log tables, a write is refused, and the file is left as it was:
-    zone columns kept and no backup made."""
+def test_a_reader_refuses_a_version_4_file_and_says_how_to_upgrade_it(tmp_path):
+    """A version 4 file opened by a reader; expected: SchemaVersionError naming the upgrade,
+    and the file is left as it was (version 4, no backup made)."""
     path = tmp_path / "old.db"
     make_old_file(path, 4)
-    with closing(connect_reader(path)) as conn:
-        assert db.schema_version(conn) == 4
-        assert readers.list_runs(conn) == ["old"]
-        assert readers.index_table(conn, "old") == {"all": [readers.IndexPoint(0, 10.0)]}
-        assert readers.agent_profile(conn, "old", 1) == readers.AgentProfile(1, "C2")
-        assert [r.agent_id for r in readers.agent_rows(conn, "old", 0)] == [0, 1]
-        assert readers.run_names(conn) == {"old": "kept name"}
-        assert db.replay_source(conn) == ("replay_log", "reply")
-        with pytest.raises(sqlite3.OperationalError):
-            conn.execute("ALTER TABLE places DROP COLUMN zone")
-        assert "zone" in columns(conn, "places") and "zone" in columns(conn, "agents")
-    entries = run_module._replay_entries(path, "old")
-    assert entries == [(1, a, "decide", n, h, r, e) for a, n, h, r, e, _ in OLD_CALLS]
+    with pytest.raises(SchemaVersionError, match="upgrade"):
+        connect_reader(path)
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute("SELECT version FROM schema_meta").fetchone() == (4,)
     assert not (tmp_path / "old.v4-backup.db").exists()
 
 

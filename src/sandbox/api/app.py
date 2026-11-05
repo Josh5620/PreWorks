@@ -281,11 +281,8 @@ def create_app() -> FastAPI:
     def get_index(run_id: str, settings: SettingsDep) -> IndexSeries:
         with _reader(settings) as conn:
             find_run(conn, run_id)
-            table = {} if conn is None else readers.index_table(conn, run_id)
-        series = {
-            scope: [(p.tick, p.value) for p in table.get(scope, [])] for scope in readers.SCOPES
-        }
-        return IndexSeries(**series)
+            series = [] if conn is None else readers.index_series(conn, run_id)
+        return IndexSeries(all=[(p.tick, p.value) for p in series])
 
     @app.get("/api/runs/{run_id}/frames/{tick}", response_model=FramePositions)
     def get_frame(run_id: str, tick: Tick, settings: SettingsDep) -> FramePositions:
@@ -382,19 +379,13 @@ def create_app() -> FastAPI:
                     raise HTTPException(400, f"run {run_id} is {info.status}, not complete")
                 if info.invalid:
                     raise HTTPException(400, f"run {run_id} is invalid: too many lost decisions")
-                table = readers.index_table(conn, run_id)
-                series = {s: table.get(s, []) for s in readers.SCOPES}
+                series = readers.index_series(conn, run_id)
                 out.append(
                     CompareRun(
                         run=info,
-                        index=IndexSeries(
-                            **{s: [(p.tick, p.value) for p in pts] for s, pts in series.items()}
-                        ),
+                        index=IndexSeries(all=[(p.tick, p.value) for p in series]),
                         summary=IndexSummaries(
-                            **{
-                                s: ScopeSummary(**asdict(readers.summarise_index(pts)))
-                                for s, pts in series.items()
-                            }
+                            all=ScopeSummary(**asdict(readers.summarise_index(series)))
                         ),
                     )
                 )

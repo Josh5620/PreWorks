@@ -125,7 +125,8 @@ def test_killed_process_resumes_to_the_same_fingerprint(db_path, reference):
             assert proc.poll() is None, "the run finished before it could be killed"
             try:
                 with readers.open_reader(db_path) as conn:
-                    tick = readers.last_tick(conn, "k")
+                    run = readers.run_summary(conn, "k")
+                    tick = None if run is None else run.last_tick
             except Exception:  # file or schema not there yet
                 tick = None
             if tick is not None and tick >= 5:

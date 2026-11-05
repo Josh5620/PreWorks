@@ -81,7 +81,7 @@ def test_no_disruption_index_is_low():
     """Without disruptions only traffic adds burden, and the index stays below 1."""
     _, outputs = run(config())
     assert all(o.stimuli == () for o in outputs)
-    assert max(v.value for o in outputs for v in o.index) < 1.0
+    assert max(o.index for o in outputs) < 1.0
 
 
 def test_roadblock_raises_burden_near_more_than_far():
@@ -97,7 +97,7 @@ def test_roadblock_raises_burden_near_more_than_far():
     far = [r for r, d in zip(rise, distances, strict=True) if d > radius]
     assert near and far
     assert sum(near) / len(near) > sum(far) / len(far) + 0.03
-    assert outputs[-1].index[0].value > 1.0
+    assert outputs[-1].index > 1.0
 
 
 def test_resume_from_canonical_state_equals_uninterrupted():

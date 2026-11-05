@@ -382,8 +382,9 @@ def test_200_carrying_a_fatal_error_code_raises():
 
 
 def test_fatal_error_in_a_batch_raises_and_the_provider_stays_usable():
-    """One request in a batch of four hitting 401 makes decide_batch raise AuthError; the
-    provider's pool still answers the next batch."""
+    """One request in a batch of four hitting 401 makes decide_batch raise AuthError, which
+    carries the three replies that did finish (they were paid for); the provider's pool
+    still answers the next batch."""
 
     def handler(request):
         if "Agent A2:" in request.content.decode():
@@ -391,9 +392,11 @@ def test_fatal_error_in_a_batch_raises_and_the_provider_stays_usable():
         return httpx.Response(200, json=load("decide_ok.json"))
 
     with make_provider(Script(handler)) as provider:
-        with pytest.raises(AuthError):
+        with pytest.raises(AuthError) as caught:
             provider.decide_batch([make_request(agent_id=i) for i in range(4)])
         replies = provider.decide_batch([make_request(agent_id=5)])
+
+    assert sorted(r.key[1] for r in caught.value.replies) == [0, 1, 3]
 
     assert replies[0].error is None
 

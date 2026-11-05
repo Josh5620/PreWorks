@@ -22,7 +22,7 @@ from sandbox.providers.errors import ReplayError, ReplayMismatchError, ReplayMis
 from sandbox.providers.replay import ReplayEntry, ReplayProvider
 from sandbox.providers.rulebased import RuleBasedProvider, rule_reflection
 from sandbox.providers.schema import check_reply
-from sandbox.providers.scripted import ScriptedProvider, quiet_policy, talkative_policy
+from sandbox.providers.scripted import ScriptedProvider, talkative_policy
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "calibrate_garble.py"
 spec = importlib.util.spec_from_file_location("calibrate_garble", SCRIPT)
@@ -217,33 +217,6 @@ def test_talkative_replies_always_pass_the_checks():
                 req = request(agent_id=agent_id, tick=agent_id * 3, targets=targets)
                 validation = check_reply(req, json.dumps(talkative_policy(req, seed)))
                 assert validation.ok, (validation, req)
-
-
-def test_quiet_policy_does_nothing():
-    """The quiet policy is do_nothing with upset equal to the rule level, or 0.0 without
-    one; reflections are the rule template."""
-    assert quiet_policy(request(rule_level=0.9 * 0.83), 0)["upset"] == 0.9 * 0.83
-    decision = quiet_policy(request(), 0)
-    assert decision["action"] == "do_nothing" and decision["upset"] == 0.0
-    reflect = request(call_kind=CallKind.REFLECT, tick=8)
-    assert quiet_policy(reflect, 0) == rule_reflection(8)
-    provider = ScriptedProvider(lambda r: quiet_policy(r, 0))
-    (reply,) = provider.decide_batch([request()])
-    assert check_reply(request(), reply.text).result.action == Action.DO_NOTHING
-
-
-def test_inject_overrides_the_script():
-    """A string from `inject` is the reply text as given; when inject returns None, the
-    script answers. An injected fault fails the checks as the repair test needs."""
-
-    def inject(req):
-        return "{not json" if req.attempt == 1 else None
-
-    provider = ScriptedProvider(seed=2, inject=inject)
-    first, repair = provider.decide_batch([request(attempt=1), request(attempt=2)])
-    assert first.text == "{not json"
-    assert check_reply(request(attempt=1), first.text).failure == FailureReason.PARSE_ERROR
-    assert check_reply(request(attempt=2), repair.text).ok
 
 
 def test_script_may_return_a_dict_or_a_string():

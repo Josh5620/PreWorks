@@ -59,6 +59,7 @@ from sandbox.domain.population import MATCH_GATE, AgentSpec, sample_population
 from sandbox.domain.routine import Destinations, assign_destinations
 from sandbox.providers.base import Provider
 from sandbox.providers.errors import ProviderError
+from sandbox.providers.models import DEEPSEEK_V41_FLASH
 from sandbox.runner import db, frames
 from sandbox.runner.db import (
     AgentRow,
@@ -101,11 +102,17 @@ StopCallback = Callable[[int], bool]
 DECIDERS = ("none", "rule", "scripted", "live", "replay")
 ACTIVATIONS = ("gated", "full")
 LOST_LIMIT = 0.02  # D7: a run with more lost decisions than this is invalid
+# D7's accounting, shared by every query that counts decisions: a stored attempt is applied
+# when it has no failure or only an out-of-range level (clamped and applied, D13), and the
+# logical decision a decide row belongs to is its first attempt's tick (D7's re-queue is
+# always made the tick after).
+APPLIED = "(failure_reason IS NULL OR failure_reason = 'out_of_range')"
+GROUP = "agent_id, tick - (attempt = 3)"
 # A live run's default call cap, as a share of agent-ticks: the 40% budget plus margin when
 # gated, every agent-tick plus reflections in full activation. Backstop for the spend cap
 # when a provider leaves the cost out.
 CALL_CAP_SHARE = {"gated": 0.5, "full": 1.2}
-DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"  # D1 working default
+DEFAULT_MODEL = DEEPSEEK_V41_FLASH  # D1 working default
 
 
 class RunError(RuntimeError):
@@ -372,10 +379,9 @@ def _disruption_rows(disruptions: tuple[Disruption, ...]) -> list[DisruptionRow]
 
 def _replay_entries(db_path: Path, run_id: str) -> list[tuple]:
     with closing(db.connect_reader(db_path)) as conn:
-        table, reply = db.replay_source(conn)
         rows = conn.execute(
-            f"SELECT tick, agent_id, call_kind, attempt, prompt_hash, {reply}, error_kind"
-            f" FROM {table} WHERE run_id = ? ORDER BY tick, agent_id, call_kind, attempt",
+            "SELECT tick, agent_id, call_kind, attempt, prompt_hash, raw_reply, error_kind"
+            " FROM decisions WHERE run_id = ? ORDER BY tick, agent_id, call_kind, attempt",
             (run_id,),
         ).fetchall()
     if not rows:
@@ -406,7 +412,6 @@ def make_provider(
         assert replay_of is not None
         return ReplayProvider.from_rows(_replay_entries(db_path, replay_of))
     if decider == "live":
-        from sandbox.providers.models import capabilities_for
         from sandbox.providers.openrouter import ClientConfig, OpenRouterProvider
 
         key = settings.openrouter_api_key
@@ -416,7 +421,6 @@ def make_provider(
         return OpenRouterProvider(
             key.get_secret_value(),
             model,
-            capabilities=capabilities_for(model),
             config=ClientConfig.from_settings(settings),
         )
     raise ValueError(f"no provider for decider {decider!r}")
@@ -808,7 +812,7 @@ def _write(
         out.tick,
         [AgentTickRow(*astuple(a)) for a in out.agents],
         [StimulusRow(*astuple(s)) for s in out.stimuli],
-        [IndexRow(i.scope, i.value) for i in out.index],
+        [IndexRow("all", out.index)],
         _frame_blob(out),
         Checkpoint(state.to_json(), state.fingerprint(), mind_json, mind_fingerprint),
         **extra,
@@ -821,15 +825,14 @@ def decision_stats(conn: sqlite3.Connection, run_id: str) -> dict[str, Any]:
     always made the next tick (one call per agent per tick, re-queues first). It is lost
     when none of its attempts was applied (failed after the re-queue, dropped as stale, or
     still pending when the run ended)."""
-    applied = "failure_reason IS NULL OR failure_reason = 'out_of_range'"
     decide = conn.execute(
-        f"SELECT COUNT(*), COALESCE(SUM(1 - ok), 0) FROM (SELECT MAX(CASE WHEN {applied}"
+        f"SELECT COUNT(*), COALESCE(SUM(1 - ok), 0) FROM (SELECT MAX(CASE WHEN {APPLIED}"
         " THEN 1 ELSE 0 END) AS ok FROM decisions WHERE run_id = ? AND call_kind = 'decide'"
-        " GROUP BY agent_id, tick - (attempt = 3))",
+        f" GROUP BY {GROUP})",
         (run_id,),
     ).fetchone()
     reflect = conn.execute(
-        f"SELECT COUNT(*), COALESCE(SUM(1 - ok), 0) FROM (SELECT MAX(CASE WHEN {applied}"
+        f"SELECT COUNT(*), COALESCE(SUM(1 - ok), 0) FROM (SELECT MAX(CASE WHEN {APPLIED}"
         " THEN 1 ELSE 0 END) AS ok FROM decisions WHERE run_id = ? AND call_kind = 'reflect'"
         " GROUP BY agent_id, tick)",
         (run_id,),
@@ -885,6 +888,9 @@ def _loop(
             if stop is not None and state.tick < cfg.n_ticks and stop(out.tick):
                 db.set_run_status(conn, run_id, "stopped", f"stopped after tick {out.tick}")
                 return
+        if loop is not None:
+            _finish_decisions(conn, run_id, loop)
+        db.set_run_status(conn, run_id, "complete", final_fingerprint=state.fingerprint())
     except traffic.GridlockError as e:
         _fail(conn, run_id, e, "gridlock")
         raise
@@ -898,6 +904,3 @@ def _loop(
     except Exception as e:
         _fail(conn, run_id, e, e.code if isinstance(e, RunError) else "error")
         raise
-    if loop is not None:
-        _finish_decisions(conn, run_id, loop)
-    db.set_run_status(conn, run_id, "complete", final_fingerprint=state.fingerprint())

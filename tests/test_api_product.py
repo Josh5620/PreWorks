@@ -107,6 +107,20 @@ def test_a_stored_run_can_be_renamed_and_cleared(two_runs):
     assert client.patch(f"/api/runs/{second}", json={"name": ""}).status_code == 422
 
 
+def test_a_name_cleared_during_the_run_stays_cleared(client):
+    """A run named at the start, cleared while it runs (after the name was saved), then
+    stopped; expected: the stored run has no name."""
+    run_id = start(client, ticks=480, name="A")
+    deadline = time.monotonic() + POLL_LIMIT_S
+    while client.get(f"/api/runs/{run_id}").json()["ticks_done"] < 2:
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    assert client.patch(f"/api/runs/{run_id}", json={"name": None}).status_code == 200
+    assert client.post(f"/api/runs/{run_id}/stop").status_code == 202
+    assert wait_for(client, run_id)["status"] == "stopped"
+    assert client.get(f"/api/runs/{run_id}").json()["name"] is None
+
+
 def test_stopping_a_run_lists_it_as_stopped_never_complete(client):
     """POST stop on a run in progress is accepted; the run ends stopped with fewer ticks than
     asked for and a reason. Stopping it again is 409, and so is an unknown run 404."""
@@ -444,8 +458,8 @@ def test_the_tick_pause_slows_a_run_without_changing_its_result(tmp_path):
 
 
 def test_a_version_3_file_is_upgraded_and_keeps_its_runs(tmp_path):
-    """A database from before run names: a reader can still read it, and a writer adds the
-    name column and version without touching the runs already stored."""
+    """A database from before run names: a reader refuses it until it is upgraded, and a
+    writer adds the name column and version without touching the runs already stored."""
     path = tmp_path / "old.db"
     with closing(db.connect_writer(path)) as conn:
         conn.execute("ALTER TABLE runs DROP COLUMN name")
@@ -454,8 +468,8 @@ def test_a_version_3_file_is_upgraded_and_keeps_its_runs(tmp_path):
             "INSERT INTO runs (run_id, config_json, config_hash, seed, map_seed,"
             " map_fingerprint, code_version) VALUES ('old', '{}', 'h', 1, 1, 'f', 'v')"
         )
-    with closing(db.connect_reader(path)) as reader:
-        assert db.schema_version(reader) == 3
+    with pytest.raises(db.SchemaVersionError, match="upgrade"):
+        db.connect_reader(path)
     with closing(db.connect_writer(path)) as conn:
         assert db.schema_version(conn) == db.SCHEMA_VERSION
         assert conn.execute("SELECT run_id FROM runs").fetchall() == [("old",)]

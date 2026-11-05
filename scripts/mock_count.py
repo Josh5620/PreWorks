@@ -82,7 +82,7 @@ def measure(conn: sqlite3.Connection, run_id: str, ticks: int) -> dict:
                 conn,
                 "SELECT tick, COUNT(*) FROM triggers WHERE run_id = ? AND kind IN"
                 " ('news', 'conversation', 'delay') AND attempt = 1"
-                " AND (outcome = 'served' OR reason = 'cap') GROUP BY tick",
+                " AND (outcome = 'served' OR reason IN ('cap', 'carried')) GROUP BY tick",
                 run_id,
             )
         )

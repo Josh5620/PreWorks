@@ -183,17 +183,6 @@ def test_reflection_resets_the_counter_and_sets_last_reflection():
     assert [m.content for m in mind.unreflected(0)] == ["seen at 8"]
 
 
-def test_memories_since_is_strictly_after():
-    """memories_since(tick) gives the agent's memories from later ticks only; None gives
-    all of them."""
-    mind = MindState.empty([0, 1])
-    for t in range(5):
-        mind.remember(0, t, OBS, f"seen at {t}")
-    mind.remember(1, 4, OBS, "someone else's")
-    assert [m.tick for m in mind.memories_since(0, 2)] == [3, 4]
-    assert len(mind.memories_since(0, None)) == 5
-
-
 def test_retrieve_ranks_the_agent_own_memories():
     """retrieve() equals domain.memory.rank over that agent's memories, never another's;
     a query before a stored memory's tick is a ValueError."""

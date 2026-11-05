@@ -404,6 +404,29 @@ def test_failed_call_is_requeued_then_lost_with_its_attempts(decided):
     assert entry["earlier_failures"] == ["parse_error", "parse_error"]
 
 
+def test_a_call_whose_requeue_never_came_shows_lost(fresh):
+    """A failing run whose roadblock ends on its last tick (8): the "ended" calls there fail
+    and their re-queue never comes. Expected: those show "lost", not "requeued", and the
+    decide entries shown lost equal the run's D7 lost count."""
+    client, db_path = fresh
+    block = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 2, 6, tuple(ROADBLOCK["tiles"]))
+    bad_id = run.start_run(
+        db_path,
+        run.RunConfig(n_ticks=9, disruptions=(block,), decider="scripted"),
+        provider=ScriptedProvider(lambda request: "not json"),
+        settings=app_settings(db_path),
+    )
+    shown = [
+        e
+        for tick in range(9)
+        for e in client.get(f"/api/runs/{bad_id}/decisions/{tick}").json()
+        if e["call_kind"] == "decide"
+    ]
+    assert any(e["outcome"] == "lost" and e["attempt"] < 3 for e in shown)
+    lost = client.get(f"/api/runs/{bad_id}/stats").json()["lost"]
+    assert sum(e["outcome"] == "lost" for e in shown) == lost
+
+
 def test_injected_attempt_is_marked_on_its_repaired_decision(fresh):
     """A run with an injected garbled first attempt for agent 2 at tick 2 (the lowest agent
     id the roadblock's onset reaches on the one-town map); expected: that call shows as applied

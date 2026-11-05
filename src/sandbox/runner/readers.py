@@ -17,12 +17,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sandbox.domain.decision import REQUEUE_ATTEMPT
 from sandbox.runner import db
 from sandbox.runner.db import AgentTickRow, RunStatus
 from sandbox.runner.frames import Position, decode_frames
 from sandbox.runner.run import decision_stats as _decision_stats
 
-SCOPES = ("all",)  # the whole town; files from before 2026-11-04 also hold zone rows
 AGENT_TICK_COLUMNS = (
     "agent_id, place_id, burden, d_distance, d_traffic, lost, waits, blocked, detour,"
     " slow_steps, late, travelled"
@@ -35,7 +35,6 @@ DECISION_COLUMNS = (
 # A call whose last attempt failed with out_of_range still stands (D13: only its upset was
 # clamped). D7: attempt 3 is the next-tick re-queue, which is never re-queued again.
 APPLIED_FAILURES = frozenset({None, "out_of_range"})
-REQUEUE_ATTEMPT = 3
 
 
 class NotReadOnlyError(RuntimeError):
@@ -165,14 +164,9 @@ def list_runs(conn: sqlite3.Connection, *, newest_first: bool = False) -> list[s
 
 
 def run_names(conn: sqlite3.Connection) -> dict[str, str]:
-    """Every named run's name. Versions 4 and 5 keep names in a `run_names` table; a version
-    3 file has none."""
-    conn = _read_only(conn)
-    if db.has_column(conn, "runs", "name"):
-        return dict(conn.execute("SELECT run_id, name FROM runs WHERE name IS NOT NULL"))
-    if db.has_table(conn, "run_names"):
-        return dict(conn.execute("SELECT run_id, name FROM run_names"))
-    return {}
+    """Every named run's name."""
+    rows = _read_only(conn).execute("SELECT run_id, name FROM runs WHERE name IS NOT NULL")
+    return dict(rows)
 
 
 def run_summary(conn: sqlite3.Connection, run_id: str) -> RunSummary | None:
@@ -209,35 +203,14 @@ def run_summary(conn: sqlite3.Connection, run_id: str) -> RunSummary | None:
     )
 
 
-def last_tick(conn: sqlite3.Connection, run_id: str) -> int | None:
-    """The last tick written, None before the first (or for a missing run)."""
-    row = (
-        _read_only(conn)
-        .execute("SELECT last_tick FROM runs WHERE run_id = ?", (run_id,))
-        .fetchone()
-    )
-    return None if row is None else row[0]
-
-
-def index_series(conn: sqlite3.Connection, run_id: str, scope: str = "all") -> list[IndexPoint]:
-    """The burden index for the town ("all", the one scope), in tick order."""
-    if scope not in SCOPES:
-        raise ValueError(f"scope is one of {SCOPES}, got {scope!r}")
+def index_series(conn: sqlite3.Connection, run_id: str) -> list[IndexPoint]:
+    """The burden index for the whole town, in tick order. Files from before 2026-11-04
+    also hold zone rows, which are left out."""
     rows = _read_only(conn).execute(
-        "SELECT tick, value FROM index_series WHERE run_id = ? AND scope = ? ORDER BY tick",
-        (run_id, scope),
+        "SELECT tick, value FROM index_series WHERE run_id = ? AND scope = 'all' ORDER BY tick",
+        (run_id,),
     )
     return [IndexPoint(t, v) for t, v in rows]
-
-
-def index_table(conn: sqlite3.Connection, run_id: str) -> dict[str, list[IndexPoint]]:
-    """Every scope's series, by scope; scopes with no rows are left out."""
-    out: dict[str, list[IndexPoint]] = {}
-    for scope in SCOPES:
-        series = index_series(conn, run_id, scope)
-        if series:
-            out[scope] = series
-    return out
 
 
 def frames_for_tick(
@@ -250,14 +223,6 @@ def frames_for_tick(
         .fetchone()
     )
     return None if row is None else decode_frames(row[0])
-
-
-def frame_ticks(conn: sqlite3.Connection, run_id: str) -> list[int]:
-    """Ticks that have a frame, in order."""
-    rows = _read_only(conn).execute(
-        "SELECT tick FROM frames WHERE run_id = ? ORDER BY tick", (run_id,)
-    )
-    return [r[0] for r in rows]
 
 
 def _agent_tick(row: tuple) -> AgentTickRow:
@@ -289,24 +254,13 @@ def iter_agent_ticks(conn: sqlite3.Connection, run_id: str) -> Iterator[tuple[in
 def decision_stats(conn: sqlite3.Connection, run_id: str) -> DecisionStats:
     """The run's decisions, lost decisions, reflections, calls and cost so far, counted
     from its stored attempts (all zero for a run without decisions)."""
-    stats = _decision_stats(_read_only(conn), run_id)
-    return DecisionStats(
-        decisions=stats["decisions"],
-        lost=stats["lost"],
-        lost_rate=stats["lost_rate"],
-        reflections=stats["reflections"],
-        reflections_lost=stats["reflections_lost"],
-        calls=stats["calls"],
-        cost=stats["cost"],
-    )
+    return DecisionStats(**_decision_stats(_read_only(conn), run_id))
 
 
-def _outcome(call_kind: str, attempt: int, trigger_kind: str | None, failure: str | None) -> str:
+def _outcome(failure: str | None, requeued: bool) -> str:
     if failure in APPLIED_FAILURES:
         return "applied"
-    if call_kind == "decide" and trigger_kind is not None and attempt < REQUEUE_ATTEMPT:
-        return "requeued"
-    return "lost"
+    return "requeued" if requeued else "lost"
 
 
 def tick_decisions(conn: sqlite3.Connection, run_id: str, tick: int) -> list[TickDecision]:
@@ -333,6 +287,16 @@ def tick_decisions(conn: sqlite3.Connection, run_id: str, tick: int) -> list[Tic
         (run_id, tick, REQUEUE_ATTEMPT),
     ):
         before.setdefault(agent_id, []).append((failure, injected))
+    # A failed call counts as re-queued only if its re-queue was made; one dropped as stale,
+    # or still pending when the run ended, is lost (as run.decision_stats counts it).
+    requeued_next = {
+        a
+        for (a,) in conn.execute(
+            "SELECT agent_id FROM decisions WHERE run_id = ? AND tick = ?"
+            " AND call_kind = 'decide' AND attempt = ?",
+            (run_id, tick + 1, REQUEUE_ATTEMPT),
+        )
+    }
     out = []
     for (agent_id, call_kind), tried in groups.items():
         last = tried[-1]
@@ -355,7 +319,12 @@ def tick_decisions(conn: sqlite3.Connection, run_id: str, tick: int) -> list[Tic
                 burden_channel=bool(last[12]),
                 attempt=attempt,
                 attempts=len(earlier) + 1,
-                outcome=_outcome(call_kind, attempt, trigger_kind, failure),
+                outcome=_outcome(
+                    failure,
+                    call_kind == "decide"
+                    and attempt < REQUEUE_ATTEMPT
+                    and agent_id in requeued_next,
+                ),
                 failure_reason=failure,
                 earlier_failures=tuple(f for f, _ in earlier if f is not None),
                 injected=bool(last[14]) or any(bool(i) for _, i in earlier),

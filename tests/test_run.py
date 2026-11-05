@@ -13,7 +13,6 @@ from sandbox.domain.population import sample_population
 from sandbox.domain.routine import Phase, assign_destinations, phase_of
 from sandbox.runner import readers, run
 from sandbox.runner.db import connect_writer
-from sandbox.runner.export import export_run
 from sandbox.runner.frames import InPlace, OnRoad
 from sandbox.runner.run import RunConfig, config_hash, start_run
 from sandbox.tables import load_respondents
@@ -76,17 +75,13 @@ def test_runner_matches_the_bare_tick_loop(completed):
 
 
 def test_index_rows_for_every_tick_of_the_town(completed):
-    """The stored 120-tick run's index; expected: one scope, "all" (the whole town), with a
-    value 0-100 for every tick, and asking for a zone scope is refused with ValueError."""
+    """The stored 120-tick run's index for the whole town; expected: a value 0-100 for every
+    tick."""
     path, run_id = completed
     with readers.open_reader(path) as conn:
-        table = readers.index_table(conn, run_id)
-        with pytest.raises(ValueError):
-            readers.index_series(conn, run_id, "inner")
-    assert list(table) == list(readers.SCOPES) == ["all"]
-    for series in table.values():
-        assert [p.tick for p in series] == list(range(120))
-        assert all(0 <= p.value <= 100 for p in series)
+        series = readers.index_series(conn, run_id)
+    assert [p.tick for p in series] == list(range(120))
+    assert all(0 <= p.value <= 100 for p in series)
 
 
 def test_every_day_tick_has_a_frame_that_decodes(completed):
@@ -95,7 +90,6 @@ def test_every_day_tick_has_a_frame_that_decodes(completed):
     path, run_id = completed
     day_ticks = [t for t in range(120) if phase_of(t) != Phase.NIGHT]
     with readers.open_reader(path) as conn:
-        assert readers.frame_ticks(conn, run_id) == day_ticks
         for tick in range(120):
             positions = readers.frames_for_tick(conn, run_id, tick)
             if tick not in day_ticks:
@@ -118,7 +112,7 @@ def test_only_the_last_checkpoint_is_kept_and_it_matches_its_fingerprint(complet
         rows = conn.execute(
             "SELECT tick, state_json, fingerprint FROM checkpoints WHERE run_id = ?", (run_id,)
         ).fetchall()
-        last = readers.last_tick(conn, run_id)
+        last = readers.run_summary(conn, run_id).last_tick
     [(tick, state_json, fingerprint)] = rows
     state = WorldState.from_json(state_json)
     assert tick == last and state.tick == tick + 1 and state.fingerprint() == fingerprint
@@ -182,7 +176,7 @@ def test_readers_read_during_a_run_and_never_write(db_path):
     def look(tick):
         with readers.open_reader(db_path) as conn:
             s = readers.run_summary(conn, "live")
-            series = readers.index_series(conn, "live", "all")
+            series = readers.index_series(conn, "live")
             frame = readers.frames_for_tick(conn, "live", tick)
             rows = readers.agent_rows(conn, "live", tick)
             seen.append((s.status, s.last_tick, len(series), frame is None, len(rows)))
@@ -206,35 +200,14 @@ def test_readers_refuse_a_writer_connection(completed):
             readers.run_summary(conn, run_id)
 
 
-def test_export_writes_index_and_agent_rows(completed, tmp_path):
-    """Export of the stored run; expected: the index (120 ticks, one scope "all") and the
-    agent rows (40 x 120) in CSV and JSON Lines, plus the run summary."""
-    path, run_id = completed
-    files = {p.name: p for p in export_run(path, run_id, tmp_path / "out")}
-    assert set(files) == {
-        "index_series.csv", "index_series.jsonl", "agent_ticks.csv", "agent_ticks.jsonl",
-        "run.json",
-    }  # fmt: skip
-    lines = {name: p.read_text(encoding="utf-8").splitlines() for name, p in files.items()}
-    assert len(lines["index_series.csv"]) == 1 + 120
-    assert len(lines["index_series.jsonl"]) == 120
-    assert len(lines["agent_ticks.csv"]) == 1 + 40 * 120
-    assert len(lines["agent_ticks.jsonl"]) == 40 * 120
-    assert lines["agent_ticks.csv"][0].startswith("tick,agent_id,place_id,burden")
-    assert COMMITTED_FINGERPRINT in files["run.json"].read_text(encoding="utf-8")
-
-
 def test_cli_run_and_export(tmp_path, capsys):
-    """The command line runs a short run, prints its id, status and fingerprint, and exports
-    it."""
+    """The command line runs a short run and prints its id, status and fingerprint."""
     from sandbox.runner.__main__ import main
 
     db = str(tmp_path / "cli.db")
     assert main(["--db", db, "run", "--ticks", "8", "--run-id", "cli", "--no-gate"]) == 0
     out = capsys.readouterr().out
     assert "run id: cli" in out and "status: complete" in out and "final fingerprint: " in out
-    assert main(["--db", db, "export", "cli", str(tmp_path / "out")]) == 0
-    assert (tmp_path / "out" / "agent_ticks.csv").is_file()
     args = ["--db", db, "run", "--ticks", "4", "--run-id", "off", "--no-distance-rule"]
     assert main(args) == 0
     assert summary(db, "off").config["distance_rule"] is False

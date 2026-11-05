@@ -83,12 +83,6 @@ class CityMap:
     def tile(self, x: int, y: int) -> int:
         return y * self.width + x
 
-    def block_of(self, tile: int, block: int) -> tuple[int, int]:
-        """The city block a tile belongs to: roads go with the block below and to the right."""
-        x, y = self.xy(tile)
-        last_x, last_y = (self.width - 1) // block - 1, (self.height - 1) // block - 1
-        return min(x // block, last_x), min(y // block, last_y)
-
     def neighbours(self, tile: int) -> list[int]:
         """The four orthogonal neighbours inside the grid."""
         x, y = self.xy(tile)

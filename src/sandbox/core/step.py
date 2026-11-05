@@ -31,7 +31,6 @@ from sandbox.core.effects import (
     transition,
     world_at,
 )
-from sandbox.core.index import IndexValue, tick_index
 from sandbox.core.state import AgentState, WorldConfig, WorldState
 from sandbox.core.traffic import (
     NO_HEADING,
@@ -78,7 +77,7 @@ class TickOutput:
     tick: int
     agents: tuple[AgentTick, ...]
     stimuli: tuple[StimulusRecord, ...]
-    index: tuple[IndexValue, ...]
+    index: float  # the burden index for the whole town (D4 revised)
     positions: tuple[tuple[int, ...], ...] | None
     headings: tuple[tuple[int, ...], ...] | None = None
 
@@ -273,7 +272,7 @@ def resolve(
                 record = replace(record, delta_applied=d_decision)
             stimuli.append(record)
 
-    index = tick_index([(a.agent_id, a.burden) for a in agents])
+    index = burden.burden_index([a.burden for a in agents])
     new_state = WorldState(tick + 1, tuple(agents))
     return new_state, TickOutput(tick, tuple(rows), tuple(stimuli), index, positions, headings)
 

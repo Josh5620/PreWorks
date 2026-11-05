@@ -262,14 +262,6 @@ def has_table(conn: sqlite3.Connection, table: str) -> bool:
     )
 
 
-def replay_source(conn: sqlite3.Connection) -> tuple[str, str]:
-    """(table, reply column) holding a file's replay entries: `decisions` from version 6,
-    the separate `replay_log` before (a reader may open an older file)."""
-    if has_column(conn, "decisions", "error_kind"):
-        return "decisions", "raw_reply"
-    return "replay_log", "reply"
-
-
 def _upgrade(conn: sqlite3.Connection, path: Path) -> None:
     """Bring an older file up to this version: add missing tables, drop the zone columns,
     fold replay_log and run_names into decisions and runs, drop the trust log, the older
@@ -324,12 +316,17 @@ def _upgrade(conn: sqlite3.Connection, path: Path) -> None:
         conn.execute("UPDATE schema_meta SET version = ?", (SCHEMA_VERSION,))
 
 
-def _check_version(
-    conn: sqlite3.Connection, path: Path, also: frozenset[int] = frozenset()
-) -> None:
+def _check_version(conn: sqlite3.Connection, path: Path) -> None:
     found = schema_version(conn)
-    if found != SCHEMA_VERSION and found not in also:
-        raise SchemaVersionError(f"{path} has schema version {found}, expected {SCHEMA_VERSION}")
+    if found != SCHEMA_VERSION:
+        fix = (
+            " (start the app or a run once to upgrade it; a backup is kept)"
+            if found in UPGRADABLE_VERSIONS
+            else ""
+        )
+        raise SchemaVersionError(
+            f"{path} has schema version {found}, expected {SCHEMA_VERSION}{fix}"
+        )
 
 
 def connect_writer(path: Path) -> sqlite3.Connection:
@@ -365,7 +362,7 @@ def connect_reader(path: Path) -> sqlite3.Connection:
     try:
         conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         conn.execute("PRAGMA query_only = ON")
-        _check_version(conn, path, also=UPGRADABLE_VERSIONS)
+        _check_version(conn, path)
     except BaseException:
         conn.close()
         raise

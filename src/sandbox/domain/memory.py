@@ -19,6 +19,7 @@ is the same on every operating system.
 
 import hashlib
 import json
+import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -69,19 +70,6 @@ class MemoryRecord:
     importance: float
     source_agent: int | None = None
     disruption_id: int | None = None
-
-    @classmethod
-    def from_perception(cls, memory_id: int, perception: Perception) -> "MemoryRecord":
-        return cls(
-            memory_id=memory_id,
-            agent_id=perception.agent_id,
-            tick=perception.tick,
-            kind=perception.kind,
-            content=perception.content,
-            importance=IMPORTANCE[perception.kind],
-            source_agent=perception.source_agent,
-            disruption_id=perception.disruption_id,
-        )
 
 
 # --- Recency (plan section 4: x 0.92 per tick, from a table) ----------------------------
@@ -225,6 +213,10 @@ def rank(
 
 # --- De-duplication (FR-24) -------------------------------------------------------------
 
+# The engine's time stamp at the start of a line. The key leaves it out, so the same line
+# on a later tick is still a repeat.
+STAMP = re.compile(r"Day \d+, (?:morning|midday|evening|night): ")
+
 
 def _is_edge_char(ch: str) -> bool:
     """Whitespace or any Unicode punctuation (so curly quotes and ellipses count too)."""
@@ -255,8 +247,10 @@ def dedup_key(
     Two memories of one agent with the same kind, disruption, source and normalised
     content share a key, whatever their tick: the same thing heard twice is stored once.
     """
+    stamp = STAMP.match(content)
+    body = content[stamp.end() :] if stamp else content
     canonical = json.dumps(
-        [agent_id, MemoryKind(kind).value, disruption_id, source_agent, normalise_content(content)],
+        [agent_id, MemoryKind(kind).value, disruption_id, source_agent, normalise_content(body)],
         separators=(",", ":"),
         ensure_ascii=True,
     )

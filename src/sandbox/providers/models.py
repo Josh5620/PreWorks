@@ -51,10 +51,6 @@ CAPABILITIES: dict[str, ModelCapabilities] = {
     ),
 }
 
-# Entries whose flags the probe has not confirmed yet. Remove a model from here once the
-# probe has written its flags.
-PROVISIONAL: frozenset[str] = frozenset()
-
 
 def capabilities_for(model: str) -> ModelCapabilities:
     """The flags for `model`; the defaults, with no provider pinning, for an unknown one."""

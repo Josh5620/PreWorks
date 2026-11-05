@@ -1,6 +1,5 @@
 import pytest
 
-from sandbox.core.index import IndexValue, tick_index
 from sandbox.domain.burden import (
     DECAY,
     RECOVERY_FACTOR,
@@ -246,13 +245,3 @@ def test_burden_index_needs_agents():
     """An empty population has no index."""
     with pytest.raises(ValueError):
         burden_index([])
-
-
-def test_tick_index_has_one_scope_for_the_whole_town():
-    """tick_index over four (agent_id, burden) pairs given out of id order; expected: exactly
-    one value, scope "all", equal to burden_index of the burdens in agent-id order (30.0)."""
-    pairs = [(3, 0.1), (0, 0.2), (2, 0.4), (1, 0.5)]
-    result = tick_index(pairs)
-    assert result == (IndexValue("all", burden_index([0.2, 0.5, 0.4, 0.1])),)
-    assert result[0].value == pytest.approx(30.0, abs=1e-12)
-    assert tick_index(sorted(pairs)) == result

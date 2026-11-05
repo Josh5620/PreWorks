@@ -268,7 +268,7 @@ class RunQueue:
                 def stop(_tick: int) -> bool:
                     # Saved as soon as the run has a row, so a crash does not lose the name.
                     nonlocal saved_name
-                    if job.name is not None and job.name != saved_name:
+                    if job.name != saved_name:  # a cleared name is saved too
                         saved_name = job.name
                         with closing(connect_writer(db_path)) as conn:
                             set_run_name(conn, job.run_id, saved_name)
@@ -283,10 +283,9 @@ class RunQueue:
                     failure = f"error: {e}"
         with self._jobs_lock:
             stored = failure is None or _stored(db_path, job.run_id)
-            if stored and job.name is not None:
+            if stored:
                 with closing(connect_writer(db_path)) as conn:
                     set_run_name(conn, job.run_id, job.name)
-            if stored:
                 del self._jobs[job.run_id]
             else:
                 job.status = "stopped" if failure.startswith("stopped") else "failed"

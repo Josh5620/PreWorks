@@ -8,9 +8,11 @@ Everything here is fatal for the run. `code` becomes the run's failure-reason pr
 
 
 class ProviderError(RuntimeError):
-    """A provider failure the run cannot continue past."""
+    """A provider failure the run cannot continue past. `replies` holds the batch's calls
+    that did finish (and were paid for) before it was raised."""
 
     code = "provider_error"
+    replies: tuple = ()
 
 
 class AuthError(ProviderError):

@@ -363,9 +363,11 @@ class OpenRouterProvider:
             for future in futures:
                 future.cancel()
             wait(futures)
-            for future in futures:
-                if not future.cancelled() and future.exception() is not None:
-                    raise future.exception()
+            finished = [f for f in futures if not f.cancelled()]
+            for future in finished:
+                if (error := future.exception()) is not None:
+                    error.replies = tuple(f.result() for f in finished if f.exception() is None)
+                    raise error
         return [future.result() for future in futures]
 
     def close(self) -> None:

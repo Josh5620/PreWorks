@@ -55,10 +55,6 @@ TALK_TRUST = 0.05
 NEWS_TRUST = 0.03
 TRUSTED_ABOVE = 0.5
 
-# Debounce groups for AgentMind.clocks (gating, plan section 2 step 5 and BD2).
-DELAY_CLOCK = "delay"
-SOCIAL_CLOCK = "social"
-
 # The hash-chain head before any memory is written.
 CHAIN_START = "0" * 64
 
@@ -235,12 +231,6 @@ class MindState:
         self.agent(agent_id)
         return tuple(self._by_agent[agent_id])
 
-    def memories_since(self, agent_id: int, tick: int | None) -> tuple[MemoryRecord, ...]:
-        """One agent's memories from strictly after `tick` (all of them for None), in
-        memory-id order."""
-        self.agent(agent_id)
-        return tuple(m for m in self._by_agent[agent_id] if tick is None or m.tick > tick)
-
     def unreflected(self, agent_id: int) -> tuple[MemoryRecord, ...]:
         """One agent's memories written after its latest reflection memory (all of them if
         it has none), in memory-id order. Its length is `new_since_reflection` whenever the
@@ -403,19 +393,6 @@ def memory_to_dict(m: MemoryRecord) -> dict[str, Any]:
         "source_agent": m.source_agent,
         "disruption_id": m.disruption_id,
     }
-
-
-def memory_from_dict(d: Mapping[str, Any]) -> MemoryRecord:
-    return MemoryRecord(
-        memory_id=int(d["memory_id"]),
-        agent_id=int(d["agent_id"]),
-        tick=int(d["tick"]),
-        kind=MemoryKind(d["kind"]),
-        content=str(d["content"]),
-        importance=float(d["importance"]),
-        source_agent=_opt_int(d.get("source_agent")),
-        disruption_id=_opt_int(d.get("disruption_id")),
-    )
 
 
 def extend_chain(chain: str, m: MemoryRecord) -> str:

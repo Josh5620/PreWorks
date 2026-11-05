@@ -17,7 +17,7 @@ import pytest
 
 from sandbox.core.mind import MindState
 from sandbox.domain.decision import CallKind, FailureReason, RawReply
-from sandbox.providers.errors import ProviderDownError, SpendCapError
+from sandbox.providers.errors import CreditError, ProviderDownError, SpendCapError
 from sandbox.providers.scripted import ScriptedProvider, talkative_policy
 from sandbox.runner import db
 from sandbox.runner import run as run_module
@@ -277,3 +277,84 @@ def test_the_listed_targets_are_stored_with_each_decision(db_path, settings):
     assert rows
     for action, target, listed in rows:
         assert int(target[1:]) in json.loads(listed)[action]
+
+
+# --- The 2026-11-06 audit ----------------------------------------------------------------
+
+
+class Recording:
+    """A scripted provider that keeps every request it is sent."""
+
+    name, model = "scripted", ""
+
+    def __init__(self) -> None:
+        self.inner = ScriptedProvider(seed=3)
+        self.requests = []
+
+    def decide_batch(self, requests):
+        self.requests += requests
+        return self.inner.decide_batch(requests)
+
+    def close(self):
+        pass
+
+
+def _section(text, header):
+    return set(text.split(f"{header}\n", 1)[1].split("\n\n", 1)[0].splitlines())
+
+
+def test_no_memory_is_shown_twice_in_one_prompt(db_path, settings):
+    """A line under "Things you noticed recently" is not repeated under "What you remember";
+    expected: the two sections share no line in any decide prompt."""
+    ticks, disruptions = scenario("stage3")
+    cfg = RunConfig(seed=1, n_agents=40, n_ticks=ticks, disruptions=disruptions, decider="scripted")
+    rec = Recording()
+    start_run(db_path, cfg, run_id="twice", provider=rec, settings=settings)
+    decides = [r for r in rec.requests if r.call_kind == CallKind.DECIDE]
+    assert decides
+    for r in decides:
+        text = r.messages[-1].content
+        recent = _section(text, "Things you noticed recently:")
+        assert not recent & _section(text, "What you remember:"), r.key
+
+
+class PaysThenFails:
+    """A provider whose every batch is served except one call, which hits a fatal 402."""
+
+    name, model = "scripted", ""
+
+    def __init__(self) -> None:
+        self.inner = Priced(0.01)
+
+    def decide_batch(self, requests):
+        error = CreditError("402")
+        error.replies = tuple(self.inner.decide_batch(requests[1:]))
+        raise error
+
+    def close(self):
+        pass
+
+
+def test_calls_served_before_a_fatal_error_are_counted(db_path, settings):
+    """A batch where one call is fatal and the rest were served and paid for; expected: the
+    call log counts every served call and its cost."""
+    provider = PaysThenFails()
+    with pytest.raises(CreditError):
+        start_run(
+            db_path,
+            replace(BASE, decider="scripted"),
+            run_id="paid",
+            provider=provider,
+            settings=settings,
+        )
+    spent, calls, _ = CallLog.totals(settings.call_log_dir, "paid")
+    assert calls == provider.inner.served > 0
+    assert spent == pytest.approx(0.01 * calls)
+
+
+def test_a_torn_call_log_line_does_not_block_a_resume(tmp_path):
+    """A hard power-off can leave the last log line half written or zero-filled; expected:
+    the totals skip it and count the whole lines."""
+    lines = ['{"cost": 0.01}', '{"cost": 0.02}', '{"cost": 0.0', "\x00\x00\x00"]
+    (tmp_path / "torn.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert CallLog.totals(tmp_path, "torn") == (pytest.approx(0.03), 2, 0)

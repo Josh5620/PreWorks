@@ -13,6 +13,8 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from sandbox.runner.run import APPLIED
+
 RESAMPLES = 10_000
 BOOT_SEED = 2026
 MIN_CELL = 20  # fewer matched decisions than this: untestable (pre-registered)
@@ -126,7 +128,7 @@ def onset_change_upsets(
         for agent, origin, disruption, kind, raw in conn.execute(
             "SELECT agent_id, origin_tick, disruption_id, trigger_kind, delta_raw FROM decisions"
             " WHERE run_id = ? AND call_kind = 'decide' AND trigger_kind IN ('onset', 'change')"
-            " AND (failure_reason IS NULL OR failure_reason = 'out_of_range')",
+            f" AND {APPLIED}",
             (run_id,),
         )
     }
@@ -236,7 +238,7 @@ def action_tvd(conn: sqlite3.Connection, a: Sequence[str], b: Sequence[str]) -> 
             for action, n in conn.execute(
                 "SELECT action, COUNT(*) FROM decisions WHERE run_id = ? AND call_kind = 'decide'"
                 " AND trigger_kind IN ('onset', 'change', 'delay') AND action IS NOT NULL"
-                " AND (failure_reason IS NULL OR failure_reason = 'out_of_range') GROUP BY 1",
+                f" AND {APPLIED} GROUP BY 1",
                 (run_id,),
             ):
                 counts[action] += n

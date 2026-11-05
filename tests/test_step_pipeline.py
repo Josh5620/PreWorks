@@ -7,6 +7,8 @@ reproduces the Stage 2 run bit for bit. The model-vs-baseline comparison rests o
 
 import pytest
 
+from sandbox.core.apply import observe
+from sandbox.core.mind import MindState
 from sandbox.core.state import WorldConfig, initial_state
 from sandbox.core.step import Decided, perceive, resolve, step
 from sandbox.domain import burden
@@ -238,3 +240,19 @@ def test_cap_level_leaves_the_rule_unchanged(severity):
                             continue
                         value = burden.onset_increase(p, severity, distance)
                         assert burden.cap_level(value, dband) == value
+
+
+def test_a_reacted_to_disruption_that_ends_behind_another_leader_still_ends():
+    """The roadblock (0) ends at tick 24 while disruptions 1 and 2 are still on, so for many
+    agents it is not the leader when it ends. Every agent that reacted to it still gets its
+    end-of-disruption reflection; expected: all agents flagged, nothing left as reacted-to."""
+    cfg = config("pipeline")
+    state = initial_state(cfg)
+    while state.tick < 24:
+        state, _ = resolve(cfg, state, perceive(cfg, state), Decided())
+    mind = MindState.empty([a.agent_id for a in state.agents])
+    for a in state.agents:
+        mind.agent(a.agent_id).charged.add(0)
+    seen = observe(cfg, state, perceive(cfg, state), mind)
+    assert seen.ended_charged == {a.agent_id for a in state.agents}
+    assert not any(mind.agent(a.agent_id).charged for a in state.agents)

@@ -77,10 +77,6 @@ class Trigger:
     source_agent: int | None = None
     detail: str = ""
 
-    @property
-    def opens_burden_channel(self) -> bool:
-        return self.kind in BURDEN_TRIGGERS
-
 
 # --- Target references ------------------------------------------------------------------
 
@@ -191,7 +187,6 @@ class SituationView:
     at night or when the agent is already there)."""
 
     tick: int
-    day: int
     phase: str
     place_id: int
     place_role: str
@@ -232,7 +227,6 @@ class ReflectionContext:
     agent_id: int
     persona_code: str
     tick: int
-    day: int
     memories: tuple[MemoryView, ...]
 
 

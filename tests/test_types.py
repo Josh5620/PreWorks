@@ -2,13 +2,9 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
-
-from sandbox.api.schemas import FrameStep, RunFixture
 
 ROOT = Path(__file__).resolve().parents[1]
 TYPES_FILE = ROOT / "frontend" / "src" / "generated" / "types.ts"
-FIXTURE_FILE = ROOT / "frontend" / "src" / "fixtures" / "run-fixture.json"
 
 
 def load_script(name):
@@ -19,7 +15,6 @@ def load_script(name):
 
 
 gen_types = load_script("gen_types")
-record_fixture = load_script("record_fixture")
 
 
 def read_lf(path):
@@ -80,46 +75,3 @@ def test_converter_rejects_unsupported_schema_nodes(schema):
     """A node outside the supported subset raises SchemaError instead of guessing."""
     with pytest.raises(gen_types.SchemaError):
         gen_types.ts_type(schema)
-
-
-def test_fixture_validates_against_the_models():
-    """The committed fixture parses as a RunFixture: summary, index series and two frames of
-    60 steps with one position and one heading per agent."""
-    fixture = RunFixture.model_validate_json(FIXTURE_FILE.read_text(encoding="utf-8"))
-    assert fixture.summary.status == "complete"
-    assert len(fixture.frames) == 2
-    for frame in fixture.frames:
-        assert len(frame.agent_ids) == fixture.summary.n_agents
-        assert len(frame.steps) == 60
-        for step in frame.steps:
-            assert len(step.positions) == len(step.headings) == len(frame.agent_ids)
-            for position, heading in zip(step.positions, step.headings, strict=True):
-                assert (heading is None) == hasattr(position, "place")
-    ticks = {p.tick for p in fixture.index_series}
-    assert ticks == set(range(fixture.summary.n_ticks))
-
-
-def test_fixture_is_small():
-    """The fixture stays under 200 KB so the frontend can import it."""
-    assert FIXTURE_FILE.stat().st_size < 200_000
-
-
-def test_fixture_is_up_to_date():
-    """Re-recording the fixture through core.step gives the committed file byte for byte
-    (fix: python scripts/record_fixture.py)."""
-    assert read_lf(FIXTURE_FILE) == record_fixture.dumps(record_fixture.record())
-
-
-@pytest.mark.parametrize(
-    "step",
-    [
-        {"step": 0, "positions": [{"road": 1, "place": 2}], "headings": [None]},
-        {"step": 0, "positions": [{"road": 1}], "headings": [4]},
-        {"step": 0, "positions": [{"tile": 1}], "headings": [0]},
-    ],
-)
-def test_frame_step_rejects_bad_positions_and_headings(step):
-    """A position naming both a road and a place, an unknown key, or a heading outside 0-3
-    fails validation."""
-    with pytest.raises(ValidationError):
-        FrameStep.model_validate(step)

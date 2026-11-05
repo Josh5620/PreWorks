@@ -1,11 +1,10 @@
-"""Command line for runs: `python -m sandbox.runner run | resume | export`.
+"""Command line for runs: `python -m sandbox.runner run | resume | replay`.
 
     python -m sandbox.runner run --seed 1 --agents 40 --ticks 120 --roadblock 20,15,4,24,0.8
     python -m sandbox.runner run --scenario stage3 --decider rule
     python -m sandbox.runner run --scenario stage3-dev --seed 101 --decider live --spend-cap 1
     python -m sandbox.runner resume RUN_ID [--spend-cap 2]
     python -m sandbox.runner replay RUN_ID
-    python -m sandbox.runner export RUN_ID OUTDIR
 
 The database is `--db`, or the configured `database_path` (resolved from the repo root).
 Prints the run id, status, final fingerprint, decision statistics and timing. Exits 1 when
@@ -23,7 +22,6 @@ from sandbox.domain.population import MATCH_GATE
 from sandbox.providers.errors import ProviderError
 from sandbox.runner import readers
 from sandbox.runner.db import resolve_db_path
-from sandbox.runner.export import export_run
 from sandbox.runner.run import (
     DECIDERS,
     DEFAULT_MODEL,
@@ -116,9 +114,6 @@ def _parser() -> argparse.ArgumentParser:
     replay.add_argument("run_id")
     replay.add_argument("--run-id", dest="new_run_id", help="the replay's run id")
 
-    export = sub.add_parser("export", help="write a run's index and agent rows to files")
-    export.add_argument("run_id")
-    export.add_argument("out_dir", type=Path)
     return parser
 
 
@@ -225,11 +220,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     db_path = _db_path(args)
-    if args.command == "export":
-        for path in export_run(db_path, args.run_id, args.out_dir):
-            print(path)
-        return 0
-
     started = time.perf_counter()
     try:
         if args.command == "run":
@@ -238,7 +228,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"run id: {args.run_id}", flush=True)
             run_id = start_run(db_path, config, run_id=args.run_id)
         elif args.command == "replay":
-            config = replay_config(db_path, args.run_id)
+            source, args.run_id = args.run_id, None  # a failed lookup reports no run
+            config = replay_config(db_path, source)
             args.run_id = args.new_run_id or new_run_id()
             print(f"run id: {args.run_id} (replay of {config.replay_of})", flush=True)
             run_id = start_run(db_path, config, run_id=args.run_id)
