@@ -16,7 +16,8 @@ from sandbox.providers.errors import ReplayError, ReplayMismatchError, ReplayMis
 REPLAY_OUTPUT_MODE = "replay"
 _ERROR_KINDS = frozenset(reason.value for reason in FailureReason)
 
-# A replay_log row: (tick, agent_id, call_kind, attempt, prompt_hash, reply, error_kind).
+# A replay entry from a decisions row (replay_log before schema version 6):
+# (tick, agent_id, call_kind, attempt, prompt_hash, reply, error_kind).
 ReplayRow = tuple[int, int, str, int, str, str | None, str | None]
 
 

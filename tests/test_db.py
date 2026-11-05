@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from sandbox.runner import db, readers
+from sandbox.runner import run as run_module
 from sandbox.runner.db import (
     SCHEMA_VERSION,
     AgentRow,
@@ -31,8 +32,7 @@ from sandbox.runner.frames import InPlace, OnRoad, encode_frames
 ERD_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "gen_erd.py"
 TABLES = {
     "schema_meta", "runs", "agents", "places", "disruptions", "agent_ticks", "stimuli",
-    "index_series", "frames", "checkpoints", "decisions", "replay_log", "memories", "trust",
-    "triggers", "run_names",
+    "index_series", "frames", "checkpoints", "decisions", "memories", "triggers",
 }  # fmt: skip
 RUN_TABLES = sorted(TABLES - {"schema_meta", "runs"})
 
@@ -104,17 +104,12 @@ def last_tick(conn, run_id="r1"):
 
 
 def fill_stage3_tables(conn, run_id="r1"):
-    conn.execute("INSERT INTO run_names (run_id, name) VALUES (?, 'A name')", (run_id,))
     with transaction(conn):
         conn.execute(
-            "INSERT INTO decisions (run_id, tick, agent_id, call_kind, prompt_hash, action,"
-            " delta_raw, delta_clamped, failure_reason, action_top5_json)"
-            " VALUES (?, 0, 0, 'decide', 'h', 'avoid', -0.4, 0.25, 'out_of_range', '[]')",
-            (run_id,),
-        )
-        conn.execute(
-            "INSERT INTO replay_log (run_id, tick, agent_id, call_kind, attempt, prompt_hash,"
-            " reply) VALUES (?, 0, 0, 'decide', 1, 'h', '{}')",
+            "INSERT INTO decisions (run_id, tick, agent_id, call_kind, prompt_hash, raw_reply,"
+            " action, delta_raw, delta_clamped, failure_reason, action_top5_json, prompt_blob)"
+            " VALUES (?, 0, 0, 'decide', 'h', '{}', 'avoid', -0.4, 0.25, 'out_of_range', '[]',"
+            " x'00')",
             (run_id,),
         )
         conn.execute(
@@ -126,7 +121,6 @@ def fill_stage3_tables(conn, run_id="r1"):
             "INSERT INTO memories VALUES (?, 0, 0, 0, 'event', 'roadblock nearby', 0.7, 1, 0)",
             (run_id,),
         )
-        conn.execute("INSERT INTO trust VALUES (?, 0, 0, 1, 0.5)", (run_id,))
 
 
 # Schema
@@ -252,8 +246,8 @@ def test_new_run_starts_pending_with_no_tick(writer):
 
 def test_write_tick_stores_everything_and_advances_last_tick(writer):
     """Two write_tick calls (ticks 0 and 3) for two agents; expected: agent rows, stimuli,
-    one index row per tick (the town's "all"), the frame and the checkpoint are stored,
-    runs.last_tick is 3, and the night tick stores no frame."""
+    one index row per tick (the town's "all") and the frame are stored, runs.last_tick is
+    3, only the latest checkpoint (tick 3) is kept, and the night tick stores no frame."""
     add_run(writer)
     add_tick(writer, 0)
     add_tick(writer, 3, frame=False)
@@ -261,7 +255,7 @@ def test_write_tick_stores_everything_and_advances_last_tick(writer):
     assert count(writer, "agent_ticks") == 4
     assert count(writer, "stimuli") == 2
     assert count(writer, "index_series") == 2
-    assert count(writer, "checkpoints") == 2
+    assert [r[0] for r in writer.execute("SELECT tick FROM checkpoints")] == [3]
     assert [r[0] for r in writer.execute("SELECT tick FROM frames")] == [0]
     late = writer.execute("SELECT late, lost FROM agent_ticks WHERE agent_id = 0 AND tick = 0")
     assert late.fetchone() == (0, 2)
@@ -398,6 +392,18 @@ def test_reader_cannot_write(writer, reader, sql):
     assert count(writer, "agents") == 2
 
 
+def test_run_name_is_set_cleared_and_refused_for_a_missing_run(writer, reader):
+    """set_run_name stores a name on the run, None clears it, and a run that does not
+    exist is a KeyError."""
+    add_run(writer)
+    db.set_run_name(writer, "r1", "Rush hour")
+    assert readers.run_names(reader) == {"r1": "Rush hour"}
+    db.set_run_name(writer, "r1", None)
+    assert readers.run_names(reader) == {}
+    with pytest.raises(KeyError):
+        db.set_run_name(writer, "ghost", "x")
+
+
 def test_reader_needs_an_existing_file(tmp_path):
     """The reader never creates a database."""
     with pytest.raises(FileNotFoundError):
@@ -443,6 +449,51 @@ CREATE TABLE index_series (
     PRIMARY KEY (run_id, tick, scope)
 );
 """
+# What version 6 (2026-11-06) changed: versions 3 to 5 kept the replies in replay_log, the
+# run names in run_names (from version 4) and a trust log, had no runs.name and no
+# decisions.error_kind or prompt_blob, and held these indexes.
+V5_TABLES = """
+ALTER TABLE runs DROP COLUMN name;
+ALTER TABLE decisions DROP COLUMN error_kind;
+ALTER TABLE decisions DROP COLUMN prompt_blob;
+CREATE TABLE replay_log (
+    run_id      TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
+    tick        INTEGER NOT NULL CHECK (tick >= 0),
+    agent_id    INTEGER NOT NULL,
+    call_kind   TEXT NOT NULL CHECK (call_kind IN ('decide', 'reflect')),
+    attempt     INTEGER NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 3),
+    prompt_hash TEXT NOT NULL,
+    reply       TEXT,
+    error_kind  TEXT,
+    prompt_blob BLOB,
+    CHECK (reply IS NOT NULL OR error_kind IS NOT NULL),
+    PRIMARY KEY (run_id, tick, agent_id, call_kind, attempt),
+    FOREIGN KEY (run_id, agent_id) REFERENCES agents (run_id, agent_id) ON DELETE CASCADE
+);
+CREATE TABLE trust (
+    run_id  TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
+    tick    INTEGER NOT NULL CHECK (tick >= 0),
+    truster INTEGER NOT NULL,
+    trustee INTEGER NOT NULL CHECK (trustee <> truster),
+    value   REAL NOT NULL CHECK (value BETWEEN 0 AND 1),
+    PRIMARY KEY (run_id, tick, truster, trustee),
+    FOREIGN KEY (run_id, truster) REFERENCES agents (run_id, agent_id) ON DELETE CASCADE,
+    FOREIGN KEY (run_id, trustee) REFERENCES agents (run_id, agent_id) ON DELETE CASCADE
+);
+CREATE TABLE run_names (
+    run_id TEXT NOT NULL PRIMARY KEY REFERENCES runs (run_id) ON DELETE CASCADE,
+    name   TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80)
+);
+CREATE INDEX idx_memories_tick ON memories (run_id, tick);
+CREATE INDEX idx_runs_status ON runs (status);
+CREATE INDEX idx_agent_ticks_place ON agent_ticks (run_id, place_id);
+CREATE INDEX idx_agents_home ON agents (run_id, home_place);
+CREATE INDEX idx_agents_work ON agents (run_id, work_place);
+CREATE INDEX idx_disruptions_place ON disruptions (run_id, place_id);
+CREATE INDEX idx_memories_source ON memories (run_id, source_agent);
+CREATE INDEX idx_memories_disruption ON memories (run_id, disruption_id);
+CREATE INDEX idx_trust_trustee ON trust (run_id, trustee);
+"""
 OLD_PLACES = [
     (0, "home", 100, 2, "[59]"),
     (1, "work", 200, 0, "[160]"),
@@ -450,79 +501,155 @@ OLD_PLACES = [
 ]
 OLD_AGENTS = [(0, "S001", "C1", 2, 0, 1, "[2]"), (1, "S002", "C2", 1, 0, 1, "[2]")]
 OLD_INDEX = [("all", 10.0), ("inner", 11.0), ("established", 12.0), ("outer", 13.0)]
-PLACE_COLUMNS = ["run_id", "place_id", "kind", "building", "entrances_json"]
-AGENT_COLUMNS = [
-    "run_id", "agent_id", "respondent_id", "code", "home_place", "work_place", "shops_json",
-]  # fmt: skip
+# Two calls at tick 1, as replay_log held them: a reply, and a timeout with no reply.
+# (agent_id, attempt, prompt_hash, reply, error_kind, prompt_blob)
+OLD_CALLS = [(0, 1, "h0", "{}", None, b"prompt-0"), (1, 2, "h1", None, "timeout", b"prompt-1")]
+
+
+def unzoned(rows, zone_at):
+    return [row[:zone_at] + row[zone_at + 1 :] for row in rows]
 
 
 def make_old_file(path, version):
-    """A file as version 3 or 4 left it, holding run "old" with one tick written: zone
-    columns on places and agents, zone rows in the index, and (version 3) no run_names."""
+    """A file as version 3, 4 or 5 left it, holding run "old" with ticks 0 and 1 written:
+    the tick 1 replies in replay_log beside their decision rows, a trust row, a checkpoint
+    for each tick, the run's name in run_names (versions 4 and 5) and, before version 5,
+    zone columns on places and agents and zone rows in the index."""
+    zoned = version < 5
+    places = OLD_PLACES if zoned else unzoned(OLD_PLACES, 3)
+    agents = OLD_AGENTS if zoned else unzoned(OLD_AGENTS, 3)
     with closing(connect_writer(path)) as conn:
-        conn.executescript(OLD_ZONE_TABLES)
-        db.apply_schema(conn)  # puts back the indexes the dropped tables took with them
+        if zoned:
+            conn.executescript(OLD_ZONE_TABLES)
+            db.apply_schema(conn)  # puts back the indexes the dropped tables took with them
+        conn.executescript(V5_TABLES)
         if version == 3:
             conn.execute("DROP TABLE run_names")
         conn.execute("UPDATE schema_meta SET version = ?", (version,))
         insert_run(conn, run_row("old"), [], [])
         with transaction(conn):
-            conn.executemany("INSERT INTO places VALUES ('old', ?, ?, ?, ?, ?)", OLD_PLACES)
-            conn.executemany("INSERT INTO agents VALUES ('old', ?, ?, ?, ?, ?, ?, ?)", OLD_AGENTS)
-        agents = [AgentTickRow(0, 0, 0.1), AgentTickRow(1, 1, 0.1)]
-        index = [IndexRow(scope, value) for scope, value in OLD_INDEX]
-        write_tick(conn, "old", 0, agents, [], index, None, Checkpoint("{}", "fp"))
+            marks = ", ".join("?" * len(places[0]))
+            conn.executemany(f"INSERT INTO places VALUES ('old', {marks})", places)
+            marks = ", ".join("?" * len(agents[0]))
+            conn.executemany(f"INSERT INTO agents VALUES ('old', {marks})", agents)
+        rows = [AgentTickRow(0, 0, 0.1), AgentTickRow(1, 1, 0.1)]
+        index = [IndexRow(scope, value) for scope, value in OLD_INDEX[: 4 if zoned else 1]]
+        write_tick(conn, "old", 0, rows, [], index, None, Checkpoint("{}", "fp0"))
+        write_tick(conn, "old", 1, [], [], [], None, Checkpoint("{}", "fp1"))
+        with transaction(conn):
+            conn.execute(
+                "INSERT INTO checkpoints (run_id, tick, state_json, fingerprint)"
+                " VALUES ('old', 0, '{}', 'fp0')"
+            )
+            for agent, attempt, prompt_hash, reply, error, blob in OLD_CALLS:
+                conn.execute(
+                    "INSERT INTO decisions (run_id, tick, agent_id, call_kind, attempt,"
+                    " prompt_hash, raw_reply, failure_reason)"
+                    " VALUES ('old', 1, ?, 'decide', ?, ?, ?, ?)",
+                    (agent, attempt, prompt_hash, reply, error),
+                )
+                conn.execute(
+                    "INSERT INTO replay_log VALUES ('old', 1, ?, 'decide', ?, ?, ?, ?, ?)",
+                    (agent, attempt, prompt_hash, reply, error, blob),
+                )
+            conn.execute("INSERT INTO trust VALUES ('old', 1, 0, 1, 0.55)")
+            if version > 3:
+                conn.execute("INSERT INTO run_names VALUES ('old', 'kept name')")
 
 
 def columns(conn, table):
     return [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
 
 
-@pytest.mark.parametrize("version", [3, 4])
-def test_an_old_file_is_backed_up_then_upgraded_without_its_zone_columns(tmp_path, version):
-    """A version 3 or 4 file (zone columns on places and agents, zone rows in the index)
-    opened by the writer; expected: a copy old.v<N>-backup.db beside it keeps version N and
-    the zone columns with their values; the file itself is version 5 with no zone column,
-    every stored row (zone index rows included) is still there, foreign keys still hold, and
-    a new run and a run name can be stored in it."""
+def shape(conn):
+    """Every table's columns, in order, and every named index."""
+    tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    indexes = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%' ORDER BY name"
+    )
+    return {t: columns(conn, t) for t in tables}, [r[0] for r in indexes]
+
+
+@pytest.mark.parametrize("version", [3, 4, 5])
+def test_an_old_file_is_backed_up_then_upgraded_to_the_current_schema(tmp_path, version):
+    """A version 3, 4 or 5 file opened by the writer; expected: a copy old.v<N>-backup.db
+    beside it keeps version N as it was; the file itself is version 6 with exactly the
+    tables, columns and indexes of a new file; places, agents, index rows and tick rows are
+    all kept; each call's reply, failure kind and prompt are on its decisions row; the
+    run's name is on runs (none for version 3); only the last checkpoint is left; foreign
+    keys hold; and a new run and a run name can be stored in it."""
     path = tmp_path / "old.db"
     make_old_file(path, version)
+    with closing(connect_writer(tmp_path / "new.db")) as fresh:
+        new_shape = shape(fresh)
+    assert set(new_shape[0]) == TABLES
     with closing(connect_writer(path)) as conn:
-        assert db.schema_version(conn) == SCHEMA_VERSION == 5
-        assert (columns(conn, "places"), columns(conn, "agents")) == (PLACE_COLUMNS, AGENT_COLUMNS)
+        assert db.schema_version(conn) == SCHEMA_VERSION == 6
+        assert shape(conn) == new_shape
         places = conn.execute(
             "SELECT place_id, kind, building, entrances_json FROM places ORDER BY place_id"
         )
-        assert places.fetchall() == [(p, k, b, e) for p, k, b, _, e in OLD_PLACES]
+        assert places.fetchall() == unzoned(OLD_PLACES, 3)
         agents = conn.execute(
             "SELECT agent_id, respondent_id, code, home_place, work_place, shops_json"
             " FROM agents ORDER BY agent_id"
         )
-        assert agents.fetchall() == [(a, r, c, h, w, s) for a, r, c, _, h, w, s in OLD_AGENTS]
+        assert agents.fetchall() == unzoned(OLD_AGENTS, 3)
         index = conn.execute("SELECT scope, value FROM index_series ORDER BY value")
-        assert index.fetchall() == OLD_INDEX
-        assert (count(conn, "agent_ticks", "old"), last_tick(conn, "old")) == (2, 0)
+        assert index.fetchall() == OLD_INDEX[: 4 if version < 5 else 1]
+        assert (count(conn, "agent_ticks", "old"), last_tick(conn, "old")) == (2, 1)
+        calls = conn.execute(
+            "SELECT agent_id, attempt, prompt_hash, raw_reply, error_kind, prompt_blob"
+            " FROM decisions ORDER BY agent_id"
+        )
+        assert calls.fetchall() == OLD_CALLS
+        name = conn.execute("SELECT name FROM runs WHERE run_id = 'old'").fetchone()[0]
+        assert name == (None if version == 3 else "kept name")
+        assert [r[0] for r in conn.execute("SELECT fingerprint FROM checkpoints")] == ["fp1"]
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         add_run(conn, "new")
         assert count(conn, "agents", "new") == 2
-        conn.execute("INSERT INTO run_names VALUES ('old', 'kept')")
+        db.set_run_name(conn, "new", "A new run")
     backup = tmp_path / f"old.v{version}-backup.db"
     assert backup.is_file()
     with closing(sqlite3.connect(backup)) as old:
         assert old.execute("SELECT version FROM schema_meta").fetchone() == (version,)
-        assert "zone" in columns(old, "places") and "zone" in columns(old, "agents")
-        zones = old.execute("SELECT place_id, zone FROM places ORDER BY place_id").fetchall()
-        assert zones == [(0, 2), (1, 0), (2, 1)]
-        zones = old.execute("SELECT agent_id, zone FROM agents ORDER BY agent_id").fetchall()
-        assert zones == [(0, 2), (1, 1)]
-        assert old.execute("SELECT COUNT(*) FROM index_series").fetchone() == (4,)
+        assert old.execute("SELECT COUNT(*) FROM replay_log").fetchone() == (2,)
+        assert old.execute("SELECT COUNT(*) FROM trust").fetchone() == (1,)
+        assert old.execute("SELECT COUNT(*) FROM checkpoints").fetchone() == (2,)
+        if version < 5:
+            zones = old.execute("SELECT place_id, zone FROM places ORDER BY place_id").fetchall()
+            assert zones == [(0, 2), (1, 0), (2, 1)]
+            zones = old.execute("SELECT agent_id, zone FROM agents ORDER BY agent_id").fetchall()
+            assert zones == [(0, 2), (1, 1)]
+            assert old.execute("SELECT COUNT(*) FROM index_series").fetchone() == (4,)
+
+
+def test_an_upgrade_that_would_lose_a_reply_is_refused(tmp_path):
+    """A version 5 file whose replay_log holds a reply with no matching decision row;
+    expected: the writer refuses it with SchemaVersionError, and the file is left at
+    version 5 with every replay_log row, so no reply is lost."""
+    path = tmp_path / "old.db"
+    make_old_file(path, 5)
+    with closing(sqlite3.connect(path)) as conn:
+        conn.execute(
+            "INSERT INTO replay_log VALUES ('old', 1, 1, 'reflect', 1, 'h9', '{}', NULL, NULL)"
+        )
+        conn.commit()
+    with pytest.raises(SchemaVersionError, match="replay_log"):
+        connect_writer(path).close()
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute("SELECT version FROM schema_meta").fetchone() == (5,)
+        assert conn.execute("SELECT COUNT(*) FROM replay_log").fetchone() == (3,)
+        assert "error_kind" not in columns(conn, "decisions")
 
 
 def test_a_reader_reads_a_version_4_file_without_changing_it(tmp_path):
     """A version 4 file opened only by a reader; expected: it opens read-only at version 4,
     the index reads as the town's "all" series alone (the zone rows are ignored), agents and
-    their profiles read as usual, a write is refused, and the file is left as it was: zone
-    columns kept and no backup made."""
+    their profiles read as usual, the run's name and the replay entries come from the old
+    run_names and replay_log tables, a write is refused, and the file is left as it was:
+    zone columns kept and no backup made."""
     path = tmp_path / "old.db"
     make_old_file(path, 4)
     with closing(connect_reader(path)) as conn:
@@ -531,9 +658,13 @@ def test_a_reader_reads_a_version_4_file_without_changing_it(tmp_path):
         assert readers.index_table(conn, "old") == {"all": [readers.IndexPoint(0, 10.0)]}
         assert readers.agent_profile(conn, "old", 1) == readers.AgentProfile(1, "C2")
         assert [r.agent_id for r in readers.agent_rows(conn, "old", 0)] == [0, 1]
+        assert readers.run_names(conn) == {"old": "kept name"}
+        assert db.replay_source(conn) == ("replay_log", "reply")
         with pytest.raises(sqlite3.OperationalError):
             conn.execute("ALTER TABLE places DROP COLUMN zone")
         assert "zone" in columns(conn, "places") and "zone" in columns(conn, "agents")
+    entries = run_module._replay_entries(path, "old")
+    assert entries == [(1, a, "decide", n, h, r, e) for a, n, h, r, e, _ in OLD_CALLS]
     assert not (tmp_path / "old.v4-backup.db").exists()
 
 

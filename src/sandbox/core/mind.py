@@ -132,7 +132,6 @@ class MindState:
         self.chain = CHAIN_START
         # Outputs since the last drain, for the tick's database write.
         self._new_memories: list[MemoryRecord] = []
-        self._trust_changes: dict[tuple[int, int], float] = {}
 
     @classmethod
     def empty(cls, agent_ids: Iterable[int]) -> "MindState":
@@ -274,7 +273,7 @@ class MindState:
 
     def adjust_trust(self, truster: int, trustee: int, delta: float) -> float:
         """Add `delta` to `truster`'s trust in `trustee` (from TRUST_START on first contact),
-        clamp to [0, 1], queue the pair for `drain_trust_changes()`, and return the value."""
+        clamp to [0, 1] and return the value."""
         if truster == trustee:
             raise ValueError(f"agent {truster} cannot trust itself")
         self.agent(truster)
@@ -284,7 +283,6 @@ class MindState:
         pair = (truster, trustee)
         value = max(TRUST_MIN, min(TRUST_MAX, self._trust.get(pair, TRUST_START) + delta))
         self._trust[pair] = value
-        self._trust_changes[pair] = value
         return value
 
     def contacts(self, agent_id: int) -> tuple[int, ...]:
@@ -305,13 +303,6 @@ class MindState:
         """The memories written since the last drain, in memory-id order; then clears them."""
         out = tuple(self._new_memories)
         self._new_memories.clear()
-        return out
-
-    def drain_trust_changes(self) -> tuple[tuple[int, int, float], ...]:
-        """(truster, trustee, value) for each pair changed since the last drain, with its
-        latest value, sorted by (truster, trustee); then clears them."""
-        out = tuple((a, b, v) for (a, b), v in sorted(self._trust_changes.items()))
-        self._trust_changes.clear()
         return out
 
     # --- Checkpoints --------------------------------------------------------------------
@@ -394,7 +385,6 @@ class MindState:
         other.next_memory_id = self.next_memory_id
         other.chain = self.chain
         other._new_memories = list(self._new_memories)
-        other._trust_changes = dict(self._trust_changes)
         return other
 
 

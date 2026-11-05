@@ -202,9 +202,9 @@ def test_a_run_name_is_saved_while_the_run_is_going(client, tmp_path):
         assert time.monotonic() < deadline
         time.sleep(0.02)
     with closing(db.connect_reader(tmp_path / "sandbox.db")) as conn:
-        assert conn.execute(
-            "SELECT name FROM run_names WHERE run_id = ?", (run_id,)
-        ).fetchone() == ("Kept",)
+        assert conn.execute("SELECT name FROM runs WHERE run_id = ?", (run_id,)).fetchone() == (
+            "Kept",
+        )
     client.post(f"/api/runs/{run_id}/stop")
     assert wait_for(client, run_id)["name"] == "Kept"
 
@@ -445,10 +445,10 @@ def test_the_tick_pause_slows_a_run_without_changing_its_result(tmp_path):
 
 def test_a_version_3_file_is_upgraded_and_keeps_its_runs(tmp_path):
     """A database from before run names: a reader can still read it, and a writer adds the
-    new table and version without touching the runs already stored."""
+    name column and version without touching the runs already stored."""
     path = tmp_path / "old.db"
     with closing(db.connect_writer(path)) as conn:
-        conn.execute("DROP TABLE run_names")
+        conn.execute("ALTER TABLE runs DROP COLUMN name")
         conn.execute("UPDATE schema_meta SET version = 3")
         conn.execute(
             "INSERT INTO runs (run_id, config_json, config_hash, seed, map_seed,"
@@ -459,4 +459,4 @@ def test_a_version_3_file_is_upgraded_and_keeps_its_runs(tmp_path):
     with closing(db.connect_writer(path)) as conn:
         assert db.schema_version(conn) == db.SCHEMA_VERSION
         assert conn.execute("SELECT run_id FROM runs").fetchall() == [("old",)]
-        conn.execute("INSERT INTO run_names VALUES ('old', 'kept')")
+        db.set_run_name(conn, "old", "kept")

@@ -403,7 +403,7 @@ def test_a_replay_takes_its_cost_and_latency_from_the_run_it_replays(tmp_path):
             )
             conn.execute(
                 "INSERT INTO decisions (run_id, tick, agent_id, call_kind, attempt, prompt_hash,"
-                " latency_ms, cost) VALUES (?, 1, 0, 'decide', 1, 'h', ?, ?)",
+                " raw_reply, latency_ms, cost) VALUES (?, 1, 0, 'decide', 1, 'h', '{}', ?, ?)",
                 (run_id, 900 if replay_of is None else None, 0.01 if replay_of is None else None),
             )
         conn.commit()

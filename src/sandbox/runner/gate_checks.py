@@ -19,6 +19,7 @@ from typing import Any
 
 from sandbox.domain import burden
 from sandbox.domain.persona import decode
+from sandbox.runner import db
 from sandbox.runner.run import LOST_LIMIT, decision_stats
 
 MIN_DECISIONS = 500
@@ -157,8 +158,8 @@ def reflection_reached(conn: sqlite3.Connection, run_id: str) -> dict[str, Any] 
         if not shown:
             continue
         blob = conn.execute(
-            "SELECT prompt_blob FROM replay_log WHERE run_id = ? AND tick = ? AND agent_id = ?"
-            " AND call_kind = 'decide' AND attempt = ?",
+            f"SELECT prompt_blob FROM {db.replay_source(conn)[0]} WHERE run_id = ? AND tick = ?"
+            " AND agent_id = ? AND call_kind = 'decide' AND attempt = ?",
             (run_id, tick, agent, attempt),
         ).fetchone()
         excerpt = None

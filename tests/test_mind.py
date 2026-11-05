@@ -74,7 +74,7 @@ def test_empty_mind_has_sorted_agents_and_nothing_else():
     assert all(mind.agent(a) == AgentMind() for a in mind.agent_ids)
     assert mind.memories == () and dict(mind.trust) == {}
     assert (mind.next_memory_id, mind.chain) == (0, CHAIN_START)
-    assert mind.drain_new_memories() == () and mind.drain_trust_changes() == ()
+    assert mind.drain_new_memories() == ()
 
 
 def test_unknown_and_duplicate_agents_are_rejected():
@@ -258,19 +258,13 @@ def test_contacts_and_trusted():
 # --- Pending outputs --------------------------------------------------------------------
 
 
-def test_drains_return_the_pending_outputs_then_clear_them():
-    """drain_new_memories gives the new memories in id order and drain_trust_changes the
-    latest value of each changed pair sorted by (truster, trustee); a second drain is
-    empty."""
+def test_drain_returns_the_new_memories_then_clears_them():
+    """drain_new_memories gives the new memories in id order; a second drain is empty."""
     mind = MindState.empty([0, 1, 2])
     mind.remember(1, 0, OBS, "first")
     mind.remember(0, 0, OBS, "second")
-    mind.adjust_trust(2, 0, 0.05)
-    mind.adjust_trust(0, 1, 0.05)
-    mind.adjust_trust(0, 1, 0.05)
     assert [m.content for m in mind.drain_new_memories()] == ["first", "second"]
-    assert mind.drain_trust_changes() == ((0, 1, 0.5 + 0.05 + 0.05), (2, 0, 0.55))
-    assert mind.drain_new_memories() == () and mind.drain_trust_changes() == ()
+    assert mind.drain_new_memories() == ()
     mind.remember(0, 1, OBS, "third")
     assert [m.memory_id for m in mind.drain_new_memories()] == [2]
 
@@ -289,7 +283,7 @@ def test_canonical_round_trip_is_exact():
     assert restored.memories == original.memories
     assert restored.agent(0) == original.agent(0)
     assert restored.trust_of(2, 0) == original.trust_of(2, 0) == 0.5 + 1 / 3
-    assert restored.drain_new_memories() == () and restored.drain_trust_changes() == ()
+    assert restored.drain_new_memories() == ()
     again = "a roadblock went up on jalan ampang."
     assert restored.remember(0, 6, MemoryKind.EVENT, again, disruption_id=4) is None
     for mind in (original, restored):
@@ -325,7 +319,6 @@ def test_canonical_form_holds_only_the_checkpointed_part():
     assert "Jalan Ampang" not in mind.to_json()
     drained = mind.copy()
     drained.drain_new_memories()
-    drained.drain_trust_changes()
     assert drained.to_json() == mind.to_json()
 
 
@@ -407,10 +400,8 @@ def test_copy_is_independent():
     a.inbox.append(Trigger(0, TriggerKind.NEWS, 6))
     a.buffer.clear()
     clone.drain_new_memories()
-    clone.drain_trust_changes()
     assert (original.to_json(), original.fingerprint(), original.memories) == before
     assert original.drain_new_memories() == pending_before.drain_new_memories()
-    assert original.drain_trust_changes() == pending_before.drain_trust_changes()
 
 
 def test_trigger_and_perception_dicts_round_trip():
@@ -449,7 +440,6 @@ def run_pattern(n_ticks):
                 mind.remember(a, tick, MemoryKind.REFLECTION, f"reflection t{tick:04d}")
             max_buffer = max(max_buffer, len(mind.agent(a).buffer))
         mind.drain_new_memories()
-        mind.drain_trust_changes()
     return mind, max_buffer
 
 

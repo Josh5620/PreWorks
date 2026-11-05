@@ -23,13 +23,29 @@ from pathlib import Path
 from typing import Literal
 
 INTERRUPTED = "stopped: the server stopped before this run finished"
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 # Version 4 added `run_names`. Version 5 (2026-11-04) drops the `zone` column from `places`
-# and `agents`: the town has no zones. A writer upgrades a version 3 or 4 file in place,
-# after copying it to a backup beside it (`<name>.v<N>-backup.db`); readers (which never
-# write) can still read an older file, so results already recorded stay usable.
-UPGRADABLE_VERSIONS = frozenset({3, 4})
+# and `agents`: the town has no zones. Version 6 (2026-11-06) folds `replay_log` into
+# `decisions` (one row per call in both) and `run_names` into `runs.name`, drops the unread
+# `trust` log (resume takes trust from the checkpoint), keeps only each run's latest
+# checkpoint and drops indexes no query uses. A writer upgrades a version 3, 4 or 5 file in
+# place, after copying it to a backup beside it (`<name>.v<N>-backup.db`); readers (which
+# never write) can still read an older file, so results already recorded stay usable.
+UPGRADABLE_VERSIONS = frozenset({3, 4, 5})
 ZONE_COLUMNS = (("places", "zone"), ("agents", "zone"))
+# Declarations as in schema.sql, where these columns come last so the order matches. An
+# upgraded file's error_kind has no CHECK: SQLite tests it against the existing rows before
+# replay_log's values are copied in, and failed calls have no reply yet.
+ADDED_COLUMNS = (
+    ("runs", "name", "TEXT CHECK (name IS NULL OR length(name) BETWEEN 1 AND 80)"),
+    ("decisions", "error_kind", "TEXT"),
+    ("decisions", "prompt_blob", "BLOB"),
+)
+DROPPED_TABLES = ("replay_log", "run_names", "trust")
+DROPPED_INDEXES = (
+    "idx_agent_ticks_place", "idx_agents_home", "idx_agents_work", "idx_disruptions_place",
+    "idx_memories_source", "idx_memories_disruption", "idx_memories_tick", "idx_runs_status",
+)  # fmt: skip
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BUSY_TIMEOUT_MS = 5000
 
@@ -169,15 +185,6 @@ class DecisionRow:
     latency_ms: int | None = None
     cost: float | None = None
     injected: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class ReplayRow:
-    agent_id: int
-    call_kind: Literal["decide", "reflect"]
-    attempt: int
-    prompt_hash: str
-    reply: str | None
     error_kind: str | None = None
     prompt_blob: bytes | None = None
 
@@ -204,13 +211,6 @@ class MemoryRow:
     importance: float | None = None
     source_agent: int | None = None
     disruption_id: int | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class TrustRow:
-    truster: int
-    trustee: int
-    value: float
 
 
 def resolve_db_path(settings_path: Path | str) -> Path:
@@ -249,13 +249,33 @@ def schema_version(conn: sqlite3.Connection) -> int | None:
     return None if row is None else row[0]
 
 
-def _has_column(conn: sqlite3.Connection, table: str, column: str) -> bool:
+def has_column(conn: sqlite3.Connection, table: str, column: str) -> bool:
     return any(row[1] == column for row in conn.execute(f"PRAGMA table_info({table})"))
 
 
+def has_table(conn: sqlite3.Connection, table: str) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+        ).fetchone()
+        is not None
+    )
+
+
+def replay_source(conn: sqlite3.Connection) -> tuple[str, str]:
+    """(table, reply column) holding a file's replay entries: `decisions` from version 6,
+    the separate `replay_log` before (a reader may open an older file)."""
+    if has_column(conn, "decisions", "error_kind"):
+        return "decisions", "raw_reply"
+    return "replay_log", "reply"
+
+
 def _upgrade(conn: sqlite3.Connection, path: Path) -> None:
-    """Bring an older file up to this version: add missing tables, then drop the zone
-    columns. The file is first copied to a backup beside it, once."""
+    """Bring an older file up to this version: add missing tables, drop the zone columns,
+    fold replay_log and run_names into decisions and runs, drop the trust log, the older
+    checkpoints and the unused indexes. The file is first copied to a backup beside it,
+    once. Any replay entry without its matching decision row stops the upgrade, so no
+    reply is lost."""
     found = schema_version(conn)
     if found not in UPGRADABLE_VERSIONS:
         return
@@ -266,8 +286,41 @@ def _upgrade(conn: sqlite3.Connection, path: Path) -> None:
     apply_schema(conn)
     with transaction(conn):
         for table, column in ZONE_COLUMNS:
-            if _has_column(conn, table, column):
+            if has_column(conn, table, column):
                 conn.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+        for table, column, declaration in ADDED_COLUMNS:
+            if not has_column(conn, table, column):
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
+        if has_table(conn, "run_names"):
+            conn.execute(
+                "UPDATE runs SET name = n.name FROM run_names AS n WHERE n.run_id = runs.run_id"
+            )
+        if has_table(conn, "replay_log"):
+            unmatched = conn.execute(
+                "SELECT COUNT(*) FROM replay_log AS r LEFT JOIN decisions AS d"
+                " USING (run_id, tick, agent_id, call_kind, attempt)"
+                " WHERE d.run_id IS NULL OR d.prompt_hash IS NOT r.prompt_hash"
+                " OR d.raw_reply IS NOT r.reply"
+            ).fetchone()[0]
+            if unmatched:
+                raise SchemaVersionError(
+                    f"{path}: {unmatched} replay_log rows have no matching decision row;"
+                    " not upgraded"
+                )
+            conn.execute(
+                "UPDATE decisions SET error_kind = r.error_kind, prompt_blob = r.prompt_blob"
+                " FROM replay_log AS r WHERE r.run_id = decisions.run_id"
+                " AND r.tick = decisions.tick AND r.agent_id = decisions.agent_id"
+                " AND r.call_kind = decisions.call_kind AND r.attempt = decisions.attempt"
+            )
+        conn.execute(
+            "DELETE FROM checkpoints WHERE tick <"
+            " (SELECT last_tick FROM runs WHERE runs.run_id = checkpoints.run_id)"
+        )
+        for table in DROPPED_TABLES:
+            conn.execute(f"DROP TABLE IF EXISTS {table}")
+        for index in DROPPED_INDEXES:
+            conn.execute(f"DROP INDEX IF EXISTS {index}")
         conn.execute("UPDATE schema_meta SET version = ?", (SCHEMA_VERSION,))
 
 
@@ -394,14 +447,9 @@ def stop_interrupted_runs(conn: sqlite3.Connection) -> int:
 
 def set_run_name(conn: sqlite3.Connection, run_id: str, name: str | None) -> None:
     """Name a stored run, or clear its name with None."""
-    if name is None:
-        conn.execute("DELETE FROM run_names WHERE run_id = ?", (run_id,))
-    else:
-        conn.execute(
-            "INSERT INTO run_names (run_id, name) VALUES (?, ?)"
-            " ON CONFLICT (run_id) DO UPDATE SET name = excluded.name",
-            (run_id, name),
-        )
+    cur = conn.execute("UPDATE runs SET name = ? WHERE run_id = ?", (name, run_id))
+    if cur.rowcount != 1:
+        raise KeyError(run_id)
 
 
 def set_run_stats(
@@ -435,16 +483,15 @@ def write_tick(
     checkpoint: Checkpoint,
     *,
     decision_rows: Iterable[DecisionRow] = (),
-    replay_rows: Iterable[ReplayRow] = (),
     trigger_rows: Iterable[TriggerRow] = (),
     memory_rows: Iterable[MemoryRow] = (),
-    trust_rows: Iterable[TrustRow] = (),
 ) -> None:
     """Write one tick's rows, frame and checkpoint and advance `runs.last_tick`, all in one
-    transaction: either the whole tick is stored or none of it is. `frame_blob` is None on
-    night ticks. The Stage 3 rows (decisions, replies, triggers, memories, trust) are
-    written in the same transaction. Raises `TickOrderError` if the run is missing or
-    `tick` is not after its last written tick."""
+    transaction: either the whole tick is stored or none of it is. The run's older
+    checkpoints are deleted in the same transaction. `frame_blob` is None on night ticks.
+    The Stage 3 rows (decisions with their replay entries, triggers, memories) are written
+    in the same transaction. Raises `TickOrderError` if the run is missing or `tick` is not
+    after its last written tick."""
     with transaction(conn):
         cur = conn.execute(
             "UPDATE runs SET last_tick = ?"
@@ -464,7 +511,6 @@ def write_tick(
             )
         _insert(conn, "triggers", trigger_rows, scope)
         _insert(conn, "decisions", decision_rows, scope)
-        _insert(conn, "replay_log", replay_rows, scope)
         _insert(conn, "memories", memory_rows, scope)
-        _insert(conn, "trust", trust_rows, scope)
         _insert(conn, "checkpoints", [checkpoint], scope)
+        conn.execute("DELETE FROM checkpoints WHERE run_id = ? AND tick < ?", (run_id, tick))

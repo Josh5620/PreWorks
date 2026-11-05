@@ -186,14 +186,10 @@ def test_talk_to_delivers_a_conversation_and_builds_trust(db_path, settings):
         speaker,
     )[0][0]
     assert heard == 1
-    trust = dict(
-        ((a, b), v)
-        for a, b, v in query(
-            db_path,
-            "SELECT truster, trustee, value FROM trust WHERE run_id = 'talk' AND tick = ?",
-            tick,
-        )
-    )
+    # Trust lives in the mind checkpoint (only the last is kept); it never falls, so the
+    # end-of-run value is at least what the talk gave.
+    [(mind_json,)] = query(db_path, "SELECT mind_json FROM checkpoints WHERE run_id = 'talk'")
+    trust = {(a, b): v for a, b, v in json.loads(mind_json)["trust"]}
     assert trust[(speaker, listener)] >= 0.55 and trust[(listener, speaker)] >= 0.55
     later = query(
         db_path,

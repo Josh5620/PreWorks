@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS schema_meta (
     version INTEGER NOT NULL
 );
 
--- One row per run. last_tick is NULL until the first tick is written.
+-- One row per run. last_tick is NULL until the first tick is written. name is a name a
+-- person gave the run, for the interface only: never part of its config or hash.
 CREATE TABLE IF NOT EXISTS runs (
     run_id            TEXT PRIMARY KEY CHECK (length(run_id) > 0),
     status            TEXT NOT NULL DEFAULT 'pending'
@@ -30,7 +31,8 @@ CREATE TABLE IF NOT EXISTS runs (
     -- invalid run, the structured-output fallback); the mind's final fingerprint.
     lost_rate              REAL CHECK (lost_rate IS NULL OR lost_rate BETWEEN 0 AND 1),
     flags_json             TEXT,
-    final_mind_fingerprint TEXT
+    final_mind_fingerprint TEXT,
+    name                   TEXT CHECK (name IS NULL OR length(name) BETWEEN 1 AND 80)
 );
 
 -- Setup: the map's places, the population and the disruptions, stored once per run.
@@ -133,8 +135,10 @@ CREATE TABLE IF NOT EXISTS frames (
     PRIMARY KEY (run_id, tick)
 );
 
--- World state after each tick, for resume. state_json holds full-precision burden.
--- mind_json and mind_fingerprint hold the agents' minds (Stage 3), NULL without decisions.
+-- World state after the run's last written tick, for resume: write_tick deletes the older
+-- ones, since resume reads only the latest. state_json holds full-precision burden.
+-- mind_json and mind_fingerprint hold the agents' minds (Stage 3, trust included), NULL
+-- without decisions.
 CREATE TABLE IF NOT EXISTS checkpoints (
     run_id           TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
     tick             INTEGER NOT NULL CHECK (tick >= 0),
@@ -159,6 +163,10 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 -- standing). action_top5_json: [[action, probability], ...] at the action token.
 -- memory_ids_json is the retrieval log: the ranked memory ids shown in the prompt;
 -- targets_json the valid targets the prompt listed, per action (E2 P4 needs them).
+-- The row is also the replay entry (D12): raw_reply is replayed as stored, error_kind says
+-- why a call failed before any reply (so failures replay too), and prompt_blob is the
+-- zlib-compressed canonical JSON of the messages sent. A missing entry, or a prompt hash
+-- that differs, is an error on replay.
 CREATE TABLE IF NOT EXISTS decisions (
     run_id           TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
     tick             INTEGER NOT NULL CHECK (tick >= 0),
@@ -202,25 +210,8 @@ CREATE TABLE IF NOT EXISTS decisions (
     latency_ms       INTEGER CHECK (latency_ms IS NULL OR latency_ms >= 0),
     cost             REAL CHECK (cost IS NULL OR cost >= 0),
     injected         INTEGER NOT NULL DEFAULT 0 CHECK (injected IN (0, 1)),
-    PRIMARY KEY (run_id, tick, agent_id, call_kind, attempt),
-    FOREIGN KEY (run_id, agent_id) REFERENCES agents (run_id, agent_id) ON DELETE CASCADE
-);
-
--- Every model reply, keyed for exact replay (D12, with the attempt number). reply is NULL
--- when the call failed before a reply (error_kind says why), so failures replay too.
--- prompt_blob is the zlib-compressed canonical JSON of the messages sent. A missing entry,
--- or a prompt hash that differs, is an error on replay.
-CREATE TABLE IF NOT EXISTS replay_log (
-    run_id      TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
-    tick        INTEGER NOT NULL CHECK (tick >= 0),
-    agent_id    INTEGER NOT NULL,
-    call_kind   TEXT NOT NULL CHECK (call_kind IN ('decide', 'reflect')),
-    attempt     INTEGER NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 3),
-    prompt_hash TEXT NOT NULL,
-    reply       TEXT,
-    error_kind  TEXT,
-    prompt_blob BLOB,
-    CHECK (reply IS NOT NULL OR error_kind IS NOT NULL),
+    error_kind       TEXT CHECK (error_kind IS NOT NULL OR raw_reply IS NOT NULL),
+    prompt_blob      BLOB,
     PRIMARY KEY (run_id, tick, agent_id, call_kind, attempt),
     FOREIGN KEY (run_id, agent_id) REFERENCES agents (run_id, agent_id) ON DELETE CASCADE
 );
@@ -263,38 +254,12 @@ CREATE TABLE IF NOT EXISTS memories (
         REFERENCES disruptions (run_id, disruption_id) ON DELETE CASCADE
 );
 
--- Trust of one agent in another after a tick; only changed values need a row.
-CREATE TABLE IF NOT EXISTS trust (
-    run_id  TEXT NOT NULL REFERENCES runs (run_id) ON DELETE CASCADE,
-    tick    INTEGER NOT NULL CHECK (tick >= 0),
-    truster INTEGER NOT NULL,
-    trustee INTEGER NOT NULL CHECK (trustee <> truster),
-    value   REAL NOT NULL CHECK (value BETWEEN 0 AND 1),
-    PRIMARY KEY (run_id, tick, truster, trustee),
-    FOREIGN KEY (run_id, truster) REFERENCES agents (run_id, agent_id) ON DELETE CASCADE,
-    FOREIGN KEY (run_id, trustee) REFERENCES agents (run_id, agent_id) ON DELETE CASCADE
-);
-
--- A name a person gave a run, for the interface only: never part of its config or hash.
-CREATE TABLE IF NOT EXISTS run_names (
-    run_id TEXT NOT NULL PRIMARY KEY REFERENCES runs (run_id) ON DELETE CASCADE,
-    name   TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80)
-);
-
 -- Reads by (run_id, tick) are served by the primary keys above, which start with
--- (run_id, tick) on every per-tick table. These cover the other common lookups.
+-- (run_id, tick) on every per-tick table. These cover the other lookups the code makes.
+-- shortcut: no child-side indexes for the foreign keys, so deleting a run scans the child
+-- tables; nothing in the product deletes runs. Add them if the interface ever does.
 CREATE INDEX IF NOT EXISTS idx_agent_ticks_agent ON agent_ticks (run_id, agent_id, tick);
 CREATE INDEX IF NOT EXISTS idx_stimuli_disruption ON stimuli (run_id, disruption_id, tick);
 CREATE INDEX IF NOT EXISTS idx_decisions_agent ON decisions (run_id, agent_id, tick);
 CREATE INDEX IF NOT EXISTS idx_triggers_kind ON triggers (run_id, kind, tick);
 CREATE INDEX IF NOT EXISTS idx_memories_agent ON memories (run_id, agent_id, tick);
-CREATE INDEX IF NOT EXISTS idx_memories_tick ON memories (run_id, tick);
-CREATE INDEX IF NOT EXISTS idx_runs_status ON runs (status);
--- Child-side indexes for foreign keys not led by a primary key, so cascades stay fast.
-CREATE INDEX IF NOT EXISTS idx_agent_ticks_place ON agent_ticks (run_id, place_id);
-CREATE INDEX IF NOT EXISTS idx_agents_home ON agents (run_id, home_place);
-CREATE INDEX IF NOT EXISTS idx_agents_work ON agents (run_id, work_place);
-CREATE INDEX IF NOT EXISTS idx_disruptions_place ON disruptions (run_id, place_id);
-CREATE INDEX IF NOT EXISTS idx_memories_source ON memories (run_id, source_agent);
-CREATE INDEX IF NOT EXISTS idx_memories_disruption ON memories (run_id, disruption_id);
-CREATE INDEX IF NOT EXISTS idx_trust_trustee ON trust (run_id, trustee);

@@ -5,7 +5,7 @@ as one batch; each reply is checked (`providers.schema.check_reply`); a repairab
 gets one same-tick repair at a cooler temperature, as a second batch. A decision that still
 fails, or failed transiently, is re-queued for the next tick as attempt 3; a re-queued call
 that fails is lost. Reflections get the repair but no re-queue. Every attempt becomes a
-`decisions` row, a `replay_log` row and one line in the call log (NFR-06).
+`decisions` row (which is also its replay entry) and one line in the call log (NFR-06).
 
 The spend cap and the call cap are checked before each batch (U4: $2 per run by default);
 the circuit breaker opens when half or more of a batch's calls fail transiently. Both stop
@@ -63,7 +63,7 @@ from sandbox.domain.rng import derive_seed
 from sandbox.providers.base import Provider
 from sandbox.providers.errors import ProviderDownError, SpendCapError
 from sandbox.providers.schema import check_reply
-from sandbox.runner.db import DecisionRow, MemoryRow, ReplayRow, TriggerRow, TrustRow
+from sandbox.runner.db import DecisionRow, MemoryRow, TriggerRow
 
 REPAIR_TEMPERATURE = 0.6
 BREAKER_SHARE = 0.5  # half or more of a batch failing transiently opens the breaker...
@@ -362,30 +362,17 @@ def decision_rows(
                 latency_ms=rep.latency_ms,
                 cost=rep.cost,
                 injected=req.injected,
+                error_kind=rep.error.value if rep.error is not None else None,
+                prompt_blob=prompt_blob(req),
             )
         )
     return rows
 
 
 def prompt_blob(request: CallRequest) -> bytes:
-    """The messages sent, as zlib-compressed canonical JSON (for the replay log)."""
+    """The messages sent, as zlib-compressed canonical JSON (for replay)."""
     data: list[Any] = [[m.role, m.content] for m in request.messages]
     return zlib.compress(canonical_json(data).encode("utf-8"), 9)
-
-
-def replay_rows(attempts: Sequence[Attempt]) -> list[ReplayRow]:
-    return [
-        ReplayRow(
-            agent_id=a.request.agent_id,
-            call_kind=a.request.call_kind.value,
-            attempt=a.request.attempt,
-            prompt_hash=a.request.prompt_hash,
-            reply=a.reply.text,
-            error_kind=a.reply.error.value if a.reply.error is not None else None,
-            prompt_blob=prompt_blob(a.request),
-        )
-        for a in attempts
-    ]
 
 
 # The per-tick loop ----------------------------------------------------------------------
@@ -447,10 +434,8 @@ class TickRows:
     """The Stage 3 rows of one tick and the mind's checkpoint after it."""
 
     decisions: list[DecisionRow]
-    replay: list[ReplayRow]
     triggers: list[TriggerRow]
     memories: list[MemoryRow]
-    trust: list[TrustRow]
     mind_json: str
     mind_fingerprint: str
 
@@ -579,7 +564,6 @@ class DecisionLoop:
                 raise RuntimeError(f"memory {m.memory_id} has tick {m.tick} in tick {tick}")
         rows = TickRows(
             decisions=decision_rows(attempts, applied.channels),
-            replay=replay_rows(attempts),
             triggers=_trigger_rows(gated, observed.stale, carried),
             memories=[
                 MemoryRow(
@@ -593,7 +577,6 @@ class DecisionLoop:
                 )
                 for m in memories
             ],
-            trust=[TrustRow(a, b, v) for a, b, v in self.mind.drain_trust_changes()],
             mind_json=self.mind.to_json(),
             mind_fingerprint=self.mind.fingerprint(),
         )

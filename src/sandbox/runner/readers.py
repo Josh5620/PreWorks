@@ -165,13 +165,14 @@ def list_runs(conn: sqlite3.Connection, *, newest_first: bool = False) -> list[s
 
 
 def run_names(conn: sqlite3.Connection) -> dict[str, str]:
-    """Every named run's name. Empty on a version 3 file, which has no names yet."""
+    """Every named run's name. Versions 4 and 5 keep names in a `run_names` table; a version
+    3 file has none."""
     conn = _read_only(conn)
-    if not conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'run_names'"
-    ).fetchone():
-        return {}
-    return dict(conn.execute("SELECT run_id, name FROM run_names"))
+    if db.has_column(conn, "runs", "name"):
+        return dict(conn.execute("SELECT run_id, name FROM runs WHERE name IS NOT NULL"))
+    if db.has_table(conn, "run_names"):
+        return dict(conn.execute("SELECT run_id, name FROM run_names"))
+    return {}
 
 
 def run_summary(conn: sqlite3.Connection, run_id: str) -> RunSummary | None:

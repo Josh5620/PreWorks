@@ -52,14 +52,15 @@ def summary(path, run_id):
 
 def test_full_run_completes_with_no_model(completed):
     """A 40-agent, 120-tick run with one roadblock runs to the end without any model: status
-    complete, every tick written, and the committed final fingerprint."""
+    complete, every tick written, one checkpoint (the last) kept, and the committed final
+    fingerprint."""
     path, run_id = completed
     s = summary(path, run_id)
     assert (s.status, s.failure_reason, s.last_tick) == ("complete", None, 119)
     assert s.final_fingerprint == COMMITTED_FINGERPRINT
     with readers.open_reader(path) as conn:
         assert count(conn, "agent_ticks", run_id) == 40 * 120
-        assert count(conn, "checkpoints", run_id) == 120
+        assert count(conn, "checkpoints", run_id) == 1
         assert count(conn, "stimuli", run_id) > 0
 
 
@@ -108,19 +109,20 @@ def test_every_day_tick_has_a_frame_that_decodes(completed):
                 assert p == InPlace(row.place_id) or (row.late and isinstance(p, OnRoad))
 
 
-def test_every_checkpoint_matches_its_fingerprint(completed):
-    """Each tick's checkpoint holds the state after that tick and recomputes to its stored
-    fingerprint; the last one is the run's final fingerprint."""
+def test_only_the_last_checkpoint_is_kept_and_it_matches_its_fingerprint(completed):
+    """A finished run keeps one checkpoint, for its last tick: it holds the state after
+    that tick, recomputes to its stored fingerprint, and that is the run's final
+    fingerprint."""
     path, run_id = completed
     with readers.open_reader(path) as conn:
         rows = conn.execute(
-            "SELECT tick, state_json, fingerprint FROM checkpoints WHERE run_id = ? ORDER BY tick",
-            (run_id,),
+            "SELECT tick, state_json, fingerprint FROM checkpoints WHERE run_id = ?", (run_id,)
         ).fetchall()
-    for tick, state_json, fingerprint in rows:
-        state = WorldState.from_json(state_json)
-        assert state.tick == tick + 1 and state.fingerprint() == fingerprint
-    assert rows[-1][2] == COMMITTED_FINGERPRINT
+        last = readers.last_tick(conn, run_id)
+    [(tick, state_json, fingerprint)] = rows
+    state = WorldState.from_json(state_json)
+    assert tick == last and state.tick == tick + 1 and state.fingerprint() == fingerprint
+    assert fingerprint == COMMITTED_FINGERPRINT
 
 
 def test_config_hash_is_stable_and_tracks_the_config(completed):

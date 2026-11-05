@@ -372,9 +372,10 @@ def _disruption_rows(disruptions: tuple[Disruption, ...]) -> list[DisruptionRow]
 
 def _replay_entries(db_path: Path, run_id: str) -> list[tuple]:
     with closing(db.connect_reader(db_path)) as conn:
+        table, reply = db.replay_source(conn)
         rows = conn.execute(
-            "SELECT tick, agent_id, call_kind, attempt, prompt_hash, reply, error_kind"
-            " FROM replay_log WHERE run_id = ? ORDER BY tick, agent_id, call_kind, attempt",
+            f"SELECT tick, agent_id, call_kind, attempt, prompt_hash, {reply}, error_kind"
+            f" FROM {table} WHERE run_id = ? ORDER BY tick, agent_id, call_kind, attempt",
             (run_id,),
         ).fetchall()
     if not rows:
@@ -797,10 +798,8 @@ def _write(
     if rows is not None:
         extra = {
             "decision_rows": rows.decisions,
-            "replay_rows": rows.replay,
             "trigger_rows": rows.triggers,
             "memory_rows": rows.memories,
-            "trust_rows": rows.trust,
         }
         mind_json, mind_fingerprint = rows.mind_json, rows.mind_fingerprint
     db.write_tick(
