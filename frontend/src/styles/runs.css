@@ -1,0 +1,75 @@
+.runs-page .toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--hair);
+}
+.runs-page .toolbar .search {
+  width: 280px;
+}
+.runs-page .toolbar .picked {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.runs-page td.sel {
+  width: 44px;
+}
+.runs-page .name a {
+  font: 600 15px/1.25 var(--ui);
+  color: var(--ink);
+  text-decoration: none;
+}
+.runs-page .name a:hover {
+  color: var(--navy);
+  text-decoration: underline;
+}
+.runs-page .name .set {
+  display: block;
+  font: 400 11px/1.4 var(--mono);
+  color: var(--ink-3);
+  margin-top: 3px;
+}
+.runs-page .renamebox {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.runs-page .renamebox .input {
+  height: 34px;
+  max-width: 320px;
+}
+.runs-page .statuscell {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.runs-page .statuscell .why {
+  font: 400 12px/1.35 var(--ui);
+  color: var(--ink-2);
+  max-width: 34ch;
+}
+.runs-page .acts {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.runs-page .signs {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.runs-page .nowrap,
+.runs-page .made {
+  white-space: nowrap;
+}
+.runs-page .made {
+  font-size: 12px;
+}
+.runs-page .skrow td {
+  padding: 16px 12px;
+}

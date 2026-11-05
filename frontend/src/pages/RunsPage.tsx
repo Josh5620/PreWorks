@@ -1,4 +1,404 @@
-/** Placeholder until this screen is built in its own step. */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  DECIDER_LABELS,
+  KIND_LABELS,
+  fetchIndex,
+  listRuns,
+  mapSeedOf,
+  plainError,
+  renameRun,
+  runLabel,
+  type DisruptionKind,
+  type RunListItem,
+} from '../api';
+import { useHealth } from '../lib/health';
+import { href } from '../router';
+import { Icon, SignIcon, type SignName } from '../ui/Icons';
+import { Progress, StatusBadge } from '../ui/kit';
+import { useToast } from '../ui/toast';
+import '../styles/runs.css';
+
+type SortKey = 'made' | 'name' | 'worst';
+const SIGN: Record<DisruptionKind, SignName> = { roadblock: 'rb', road_closure: 'cl', construction: 'cn' };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function madeText(iso: string | null): string {
+  if (!iso) return 'Queued';
+  const d = new Date(iso);
+  return `${d.getDate()} ${MON[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+const comparable = (r: RunListItem) => r.status === 'complete' && !r.invalid;
+function whyNotComparable(r: RunListItem): string {
+  if (r.status === 'running') return 'Still running. Wait until it finishes.';
+  if (r.status === 'pending') return 'Not started yet.';
+  if (r.status === 'stopped') return 'Stopped early, so it can’t be compared. It can still be replayed.';
+  if (r.status === 'failed') return 'This run failed.';
+  return 'More than 2% of AI replies were lost, so it is left out of comparisons.';
+}
+
+function StatusCell({ r }: { r: RunListItem }) {
+  const why =
+    r.status === 'pending'
+      ? 'Starts when the run before it finishes.'
+      : r.status === 'stopped'
+        ? r.ticks_done > 0
+          ? 'Can be replayed, can’t be compared.'
+          : 'Stopped before it started, so there is nothing to replay.'
+        : r.status === 'failed'
+          ? plainError(r.failure_reason ?? 'It stopped with an error.')
+          : r.status === 'complete' && r.invalid
+            ? 'More than 2% of AI replies were lost, so it is left out of comparisons.'
+            : null;
+  return (
+    <div className="statuscell">
+      <StatusBadge status={r.status} invalid={r.invalid} done={r.ticks_done} total={r.n_ticks} />
+      {r.status === 'running' && <Progress small done={r.ticks_done} total={r.n_ticks} />}
+      {why && <span className="why">{why}</span>}
+    </div>
+  );
+}
+
+/** Runs: every run in a table, with compare, rename and reuse. The home screen. */
 export default function RunsPage() {
-  return <div className="page"><p className="subtle">This screen is being rebuilt ({String('runs')}).</p></div>;
+  const { down, retry } = useHealth();
+  const say = useToast();
+  const [runs, setRuns] = useState<RunListItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [worst, setWorst] = useState<Record<string, number>>({});
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'made', dir: -1 });
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const asked = useRef(new Set<string>());
+
+  const load = useCallback(async () => {
+    try {
+      setRuns(await listRuns());
+      setError(null);
+    } catch (e) {
+      setError(plainError((e as Error).message));
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const active = runs?.some((r) => r.status === 'running' || r.status === 'pending') ?? false;
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => void load(), 2000);
+    return () => window.clearInterval(id);
+  }, [active, load]);
+  useEffect(() => {
+    if (!down) void load();
+  }, [down, load]);
+
+  // The worst index of each finished run (a finished run never changes, so ask once).
+  useEffect(() => {
+    for (const r of runs ?? []) {
+      if (r.status !== 'complete' || asked.current.has(r.run_id)) continue;
+      asked.current.add(r.run_id);
+      fetchIndex(r.run_id)
+        .then((s) => setWorst((w) => ({ ...w, [r.run_id]: Math.round(Math.max(0, ...s.all.map(([, v]) => v))) })))
+        .catch(() => asked.current.delete(r.run_id));
+    }
+  }, [runs]);
+
+  const shown = useMemo(() => {
+    const list = (runs ?? []).filter((r) => runLabel(r).toLowerCase().includes(q.trim().toLowerCase()));
+    const val = (r: RunListItem): string | number =>
+      sort.key === 'name' ? runLabel(r).toLowerCase() : sort.key === 'worst' ? (worst[r.run_id] ?? -1) : (r.created_at ?? '9999');
+    return [...list].sort((a, b) => {
+      const x = val(a);
+      const y = val(b);
+      return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
+    });
+  }, [runs, q, sort, worst]);
+
+  const togglePick = (r: RunListItem, on: boolean) => {
+    if (on && picked.length >= 4) {
+      say('You can compare up to 4 runs at once.');
+      return;
+    }
+    setPicked((p) => (on ? [...p, r.run_id] : p.filter((x) => x !== r.run_id)));
+  };
+  const saveName = async () => {
+    if (!renaming) return;
+    const name = renaming.value.trim();
+    try {
+      const updated = await renameRun(renaming.id, name || null);
+      setRuns((rs) => rs?.map((r) => (r.run_id === updated.run_id ? updated : r)) ?? rs);
+      say(name ? `Renamed to “${name}”.` : 'Name cleared.');
+      setRenaming(null);
+    } catch (e) {
+      say(plainError((e as Error).message));
+    }
+  };
+  const sortHead = (key: SortKey, label: string, cls?: string) => {
+    const on = sort.key === key;
+    return (
+      <th scope="col" className={cls} aria-sort={on ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}>
+        <button type="button" onClick={() => setSort({ key, dir: on ? ((-sort.dir) as 1 | -1) : key === 'name' ? 1 : -1 })}>
+          {label}
+          <Icon small name={on ? (sort.dir > 0 ? 'up' : 'down') : 'sort'} />
+        </button>
+      </th>
+    );
+  };
+
+  const n = picked.length;
+  const canCompare = n >= 2 && n <= 4;
+  const empty = runs !== null && runs.length === 0;
+
+  return (
+    <div className="page runs-page">
+      <div className="pagehead">
+        <h1>Runs</h1>
+        <span className="count">
+          {runs === null ? 'Loading runs…' : `${runs.length} run${runs.length === 1 ? '' : 's'}${q ? ` · ${shown.length} shown` : ''}`}
+        </span>
+        <div className="actions">
+          <a className="btn primary" href={href({ name: 'new', from: null })}>
+            <Icon name="plus" />
+            New run
+          </a>
+        </div>
+      </div>
+
+      {(down || (error && runs === null)) && (
+        <div className="offline" role="alert">
+          <Icon name="plug" />
+          <div>
+            <b>Can’t reach the simulator</b>
+            <div className="subtle">
+              It may not be running. Start the backend (see the README), then try again. Your runs are safe; they are stored on this computer.
+            </div>
+          </div>
+          <button
+            type="button"
+            className={retrying ? 'btn busy' : 'btn'}
+            onClick={async () => {
+              setRetrying(true);
+              const ok = await retry();
+              if (ok) await load();
+              else say('Still can’t reach the simulator.');
+              setRetrying(false);
+            }}
+          >
+            {retrying ? 'Trying…' : 'Try again'}
+          </button>
+        </div>
+      )}
+
+      <section className="card" aria-labelledby="runs-title">
+        <h2 className="sr" id="runs-title">
+          All runs
+        </h2>
+        {!empty && (
+          <div className="toolbar">
+            <label className="sr" htmlFor="run-search">
+              Find a run by name
+            </label>
+            <input
+              id="run-search"
+              className="input search"
+              type="search"
+              placeholder="Find a run by name"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <div className="picked">
+              <span className="tiny" aria-live="polite">
+                {n === 0 ? 'Tick 2 to 4 finished runs to compare them' : n === 1 ? 'Tick one more finished run' : `${n} picked`}
+              </span>
+              {canCompare ? (
+                <a className="btn" href={href({ name: 'compare', runs: picked })}>
+                  <Icon name="compare" />
+                  Compare {n} runs
+                </a>
+              ) : (
+                <button type="button" className="btn" aria-disabled="true" onClick={() => say('Tick at least two finished runs first.')}>
+                  <Icon name="compare" />
+                  Compare
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {runs === null ? (
+          <div className="tablewrap">
+            <table className="data" aria-busy="true" aria-label="Loading runs">
+              <tbody>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <tr key={i} className="skrow">
+                    <td className="sel" />
+                    <td>
+                      <span className="sk" style={{ width: 220, height: 14 }} />
+                      <span className="sk" style={{ width: 160, height: 10, marginTop: 8 }} />
+                    </td>
+                    <td>
+                      <span className="sk" style={{ width: 90, height: 22, borderRadius: 999 }} />
+                    </td>
+                    <td>
+                      <span className="sk" style={{ width: 70, height: 12 }} />
+                    </td>
+                    <td>
+                      <span className="sk" style={{ width: 50, height: 14 }} />
+                    </td>
+                    <td>
+                      <span className="sk" style={{ width: 28, height: 12, marginLeft: 'auto' }} />
+                    </td>
+                    <td>
+                      <span className="sk" style={{ width: 90, height: 12 }} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : empty ? (
+          <div className="state">
+            <h2>No runs yet</h2>
+            <p>Set up the town and its disruptions, choose who decides how residents react, then press Run. Finished runs are listed here.</p>
+            <a className="guidesign" href={href({ name: 'new', from: null })}>
+              <Icon name="turn" />
+              Set up your first run
+            </a>
+          </div>
+        ) : shown.length === 0 ? (
+          <div className="state">
+            <h2>No run matches “{q}”</h2>
+            <p>Check the spelling, or clear the search to see all runs.</p>
+            <button type="button" className="btn" onClick={() => setQ('')}>
+              Clear search
+            </button>
+          </div>
+        ) : (
+          <div className="tablewrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th className="sel">
+                    <span className="sr">Pick to compare</span>
+                  </th>
+                  {sortHead('name', 'Run')}
+                  <th scope="col">Status</th>
+                  <th scope="col">Decided by</th>
+                  <th scope="col">Disruptions</th>
+                  {sortHead('worst', 'Worst', 'n')}
+                  {sortHead('made', 'Made')}
+                  <th scope="col">
+                    <span className="sr">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const label = runLabel(r);
+                  const can = comparable(r);
+                  const isPicked = picked.includes(r.run_id);
+                  const live = r.status === 'running' || r.status === 'pending';
+                  const kinds = (r.config.disruptions ?? []).map((d) => d.kind);
+                  const days = Math.round((r.config.n_ticks ?? r.n_ticks) / 4);
+                  return (
+                    <tr key={r.run_id} aria-selected={isPicked || undefined}>
+                      <td className="sel">
+                        <label className="check" title={can ? 'Pick to compare' : whyNotComparable(r)}>
+                          <input
+                            type="checkbox"
+                            checked={isPicked}
+                            disabled={!can}
+                            onChange={(e) => togglePick(r, e.target.checked)}
+                            aria-label={`Pick ${label} to compare`}
+                          />
+                        </label>
+                      </td>
+                      <td className="name">
+                        {renaming?.id === r.run_id ? (
+                          <div className="renamebox">
+                            <label className="sr" htmlFor={`rn-${r.run_id}`}>
+                              New name
+                            </label>
+                            <input
+                              id={`rn-${r.run_id}`}
+                              className="input"
+                              value={renaming.value}
+                              maxLength={80}
+                              autoFocus
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => setRenaming({ id: r.run_id, value: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') void saveName();
+                                if (e.key === 'Escape') setRenaming(null);
+                              }}
+                            />
+                            <button type="button" className="btn small" onClick={() => void saveName()}>
+                              Save
+                            </button>
+                            <button type="button" className="btn small quiet" onClick={() => setRenaming(null)}>
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <a href={href({ name: 'run', id: r.run_id })}>{label}</a>
+                        )}
+                        <span className="set">
+                          residents seed {r.config.seed ?? '?'} · map seed {mapSeedOf(r.config)} · {r.config.n_agents ?? '?'} residents · {days} day
+                          {days === 1 ? '' : 's'}
+                        </span>
+                      </td>
+                      <td>
+                        <StatusCell r={r} />
+                      </td>
+                      <td className="nowrap">{DECIDER_LABELS[r.decider]}</td>
+                      <td>
+                        <span className="signs" aria-label={kinds.length ? kinds.map((k) => KIND_LABELS[k]).join(', ') : 'No disruptions'}>
+                          {kinds.length ? kinds.map((k, i) => <SignIcon key={i} name={SIGN[k]} />) : <span className="tiny">None</span>}
+                        </span>
+                      </td>
+                      <td className="n">
+                        {worst[r.run_id] !== undefined ? (
+                          <>
+                            {worst[r.run_id]}
+                            <span className="tiny"> of 100</span>
+                          </>
+                        ) : (
+                          <span className="tiny" title="Only finished runs have a worst moment">
+                            –
+                          </span>
+                        )}
+                      </td>
+                      <td className="mono made">{madeText(r.created_at)}</td>
+                      <td>
+                        <div className="acts">
+                          <a className="btn small" href={href({ name: 'run', id: r.run_id })}>
+                            <Icon small name="open" />
+                            {live ? 'Watch' : 'Open'}
+                          </a>
+                          <button
+                            type="button"
+                            className="iconbtn"
+                            aria-label={`Rename ${label}`}
+                            title="Rename"
+                            onClick={() => setRenaming({ id: r.run_id, value: r.name ?? label })}
+                          >
+                            <Icon small name="edit" />
+                          </button>
+                          <a className="iconbtn" href={href({ name: 'new', from: r.run_id })} aria-label={`Reuse the settings of ${label}`} title="Reuse these settings">
+                            <Icon small name="copy" />
+                          </a>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }
