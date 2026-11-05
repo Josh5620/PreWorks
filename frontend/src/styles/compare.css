@@ -46,7 +46,8 @@
   display: block;
   margin-top: 4px;
 }
-.pick .item.off {
+.pick .item.off .check,
+.pick .item.off b {
   opacity: 0.55;
 }
 .compare .key {

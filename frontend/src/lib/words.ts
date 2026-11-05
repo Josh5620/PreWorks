@@ -55,6 +55,11 @@ export const MEMORY_KINDS: Record<string, string> = {
   reflection: 'Concluded',
 };
 
+/** Short facts joined by middle dots, kept whole so a line only breaks between facts. */
+export function facts(parts: string[]): string {
+  return parts.map((p) => p.replace(/ /g, ' ')).join(' · ');
+}
+
 /** "mild", "moderate" or "severe" for a 0-1 strength. */
 export function strengthWord(v: number): string {
   return v < 0.3 ? 'mild' : v < 0.7 ? 'moderate' : 'severe';

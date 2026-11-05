@@ -92,6 +92,7 @@ function Finder({ ids, selected, onPick }: { ids: number[]; selected: number | n
               onClick={() => choose(i)}
             >
               Resident {id}
+              {id === selected && <Icon name="check" small label="Showing now" />}
             </li>
           ))}
         </ul>

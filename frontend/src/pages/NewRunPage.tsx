@@ -436,16 +436,16 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   value: 'rule',
                   title: 'Distance rule (no AI)',
                   text: 'Residents get upset by how close they live or work to a disruption.',
-                  cost: 'Free',
+                  cost: 'Instant · free',
                 },
                 {
                   value: 'ai',
                   title: 'AI model',
                   text: 'An AI picks each resident’s reaction and says why, in their own words.',
-                  cost: 'Costs money · stops at the limit below',
+                  cost: 'About 1½ to 3 minutes · a few cents',
                   disabled: noKey,
                   extra: noKey ? (
-                    <span className="d">
+                    <span className="d why">
                       <b>Off: no AI key is set on the backend.</b> Add one to the backend’s settings file and restart it.
                     </span>
                   ) : undefined,

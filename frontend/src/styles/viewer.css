@@ -380,9 +380,17 @@ button.runplate[aria-expanded='true'] {
   background: var(--wash);
   color: var(--navy);
 }
+.finderlist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .finderlist li.current {
   font-weight: 650;
-  box-shadow: inset 2px 0 0 var(--navy);
+}
+.finderlist li svg {
+  color: var(--navy);
 }
 
 .newbar {
@@ -770,10 +778,13 @@ details.about[open] summary::before {
   white-space: nowrap;
 }
 .statusrow .txt {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   min-width: 0;
+  flex: 0 1 auto;
+}
+.statusrow .pill.failed {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

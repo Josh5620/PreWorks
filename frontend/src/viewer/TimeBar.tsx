@@ -23,7 +23,8 @@ interface Props {
   index: number[];
   peak: number | null;
   disruptions: ConfigDisruption[];
-  stopped: boolean;
+  /** The label on the part that was never run: "Not run yet", or why it never will be. */
+  notRun: string;
   statusRow?: ReactNode;
   onPlay: () => void;
   onBack: () => void;
@@ -121,7 +122,7 @@ function TimeBar(p: Props) {
           <>
             <rect x={cx(p.done)} y={TOP} width={cx(p.nTicks) - cx(p.done)} height={LINE_H} fill="url(#ch-notyet)" />
             <text x={cx(p.done) + 8} y={TOP + 14} className="axis" textAnchor="start">
-              {p.stopped ? 'Not run: stopped' : 'Not run yet'}
+              {p.notRun}
             </text>
           </>
         )}
@@ -146,7 +147,7 @@ function TimeBar(p: Props) {
       </>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.index, p.nTicks, p.done, p.stopped, p.peak, p.disruptions, w, max]);
+  }, [p.index, p.nTicks, p.done, p.notRun, p.peak, p.disruptions, w, max]);
 
   const frac = Math.min(p.step, 59.999) / 60;
   const playX = cx(p.tick + (isNight(p.tick) ? 0 : frac));

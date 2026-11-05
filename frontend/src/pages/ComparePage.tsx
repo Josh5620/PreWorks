@@ -14,6 +14,7 @@ import {
   type RunStatusResponse,
 } from '../api';
 import { href } from '../router';
+import { facts } from '../lib/words';
 import { RUN_SLOTS, token } from '../lib/colour';
 import { useHealth } from '../lib/health';
 import { Icon } from '../ui/Icons';
@@ -193,7 +194,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                         </span>
                       ) : (
                         <span className="m" id={`why-${r.run_id}`}>
-                          {deciderWord(r)} · residents seed {r.config.seed ?? '?'} · {r.n_ticks / 4} days
+                          {facts([r.decider === 'none' || r.decider === 'live' ? deciderWord(r) : 'Test decider', `residents seed ${r.config.seed ?? '?'}`, `${r.n_ticks / 4} days`])}
                         </span>
                       )}
                     </span>

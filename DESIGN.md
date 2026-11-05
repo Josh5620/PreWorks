@@ -440,7 +440,7 @@ These four colours are used for run lines, their direct labels and leader lines,
 - **Hint** (400, 12px, 1.4, ink-tertiary): the line under a field; error messages replace it at 600, 13px in ink.
 - **Resident name** (600, 14px, 1.25): the "Resident N does X" line on each decision; run names in the picker use the same.
 - **Readout** (Fragment Mono 400, 12px, tabular): timestamps ("Day 6, morning"), the quarter-day and step readout, run settings lines, the New run summary, the live run line, the "made" time, speed buttons, counts next to titles, stepper values (14px).
-- **Readout small** (Fragment Mono 400, 11px): chart axis labels (10px), keyboard keys, badges, the settings line under a run name, the map-key ramp ends. Uppercase with 0.05 to 0.1em tracking is used only on data labels in mono: the part of day ("MORNING"), memory types ("NOTICED"), resident trait names, and the "Made-up data" tag.
+- **Readout small** (Fragment Mono 400, 11px): chart axis labels (10px), keyboard keys, badges, the settings line under a run name, the map-key ramp ends. Uppercase with 0.05 to 0.1em tracking is used only on data labels in mono: the part of day ("MORNING"), memory types ("NOTICED"), resident trait names, and the "Made-up residents" tag.
 - **Voice** (Brygada 1918 italic 400, 19px, 1.38): residents' own words, always inside curly quotes.
 
 ### Named Rules
@@ -452,7 +452,7 @@ These four colours are used for run lines, their direct labels and leader lines,
 
 Design target: a laptop screen about 1280 to 1440px wide, and a projector. Every page is designed and reviewed at those widths. Narrow and phone widths are not a requirement.
 
-Every page sits under the same 64px navy header band: the brand on the left, then nav links (Runs, New run, Viewer, Compare), and the "Made-up data" tag on the far right.
+Every page sits under the same 64px navy header band: the brand on the left, then nav links (Runs, New run, Viewer, Compare), and the "Made-up residents" tag on the far right when the backend uses made-up residents. The Viewer link appears once a run has been opened.
 
 **Map pages (run viewer, New run).** A full-screen stage under the band. The map is a canvas filling the stage behind everything else; the map grid is scaled to fit the space left between the top row of signs, the side panel and (in the viewer) the time bar, and centred in it. Floating pieces sit 16px in from the stage edges. The top row is laid out left to right with a 12px gap. The side panel is 448px wide on the right, running from 16px below the band to 16px from the bottom (in the viewer it starts 12px below the signs); the viewer's time bar runs along the bottom from 16px on the left to the panel's edge.
 
@@ -462,7 +462,7 @@ Every page sits under the same 64px navy header band: the brand on the left, the
 
 Inside cards the padding is 16 to 18px; card headers have 12px below them and a hairline rule; table cells have 12px padding; decision entries are separated by 14px of padding and a light divider; chips sit 6px apart. Spacing values in use are 6, 12, 16, 18 and 24px, with smaller one-off gaps inside components.
 
-As built, not a requirement: the viewer still collapses its side panel behind a "Residents" button at 1120px and below, and tightens the header and signs at 860px and below. These are kept only because the code has them; do not design new narrow layouts.
+The React build has no narrow layouts (the prototype's collapse at 1120px was not carried over). The side panel is `clamp(384px, 30vw, 448px)` wide, so the map keeps its room at 1280px.
 
 ## Elevation & Depth
 
@@ -492,8 +492,10 @@ Diagonal hatching means "not there yet": the 45° navy hatch on the part of the 
 ### Signs (signature component)
 Road signs laid over the map. They are the system's main way to show headline state.
 - **Navy guide sign:** navy fill, 4px navy border with a 2px white inset keyline, 12px radius, Lift. Holds the town state as label-and-value rows divided by thin white rules (35% opacity), with the magenta ramp at the end.
-- **White sign:** white fill, 4px white border with a 1.5px ink inset keyline, 12px radius, Lift. Holds the day and part of day, the speed switch and the map key button in the viewer, and the tool picker in the map editor.
-- **Run plate:** in the header band, a 2px white outline at 8px radius holding the run name (600, 15px) and its settings in readout type.
+- **White sign:** white fill, 4px white border with a 1.5px ink inset keyline, 12px radius, Lift. Holds the day and part of day and the map key button in the viewer, and the tool picker in the map editor. (The speed switch moved to the time bar, next to play.)
+- **Run plate:** in the header band, a 2px white outline at 8px radius holding the run name (600, 15px) and its settings in readout type. It is a button: it opens the run details popover. An unnamed run is already called after its setup, so its second line gives its length, residents and map instead.
+- **Run details popover:** a white popover under the run plate, 440px wide: the run name with a small Rename button (which turns into a name field and Save name), then label-and-value pairs in two columns (residents and their source, seeds, length, who decided and the model, each disruption with its timing and strength, the AI replies line for runs with a decider, the run ID in mono), and small Reuse settings and Compare with another run buttons under a divider. Esc closes it and puts focus back on the plate; a click outside also closes it.
+- **Worst-block label:** at the peak (and after "Worst moment"), a dashed navy outline (6 on, 4 off, 2.5px) round the block whose residents are most upset on average, with a small navy sign label above it naming the nearest disruption ("Most upset: homes near the road closure"). Blocks where two or more residents live are preferred, so one person does not decide it.
 - **Verdict sign (Compare):** a navy guide sign at full column width: a Sign Ink Blue label ("Disruption index, averaged over the run"), the verdict sentence in the verdict style naming the worst and calmest run with their averages, and a one-line Sign Ink Blue footnote saying what the index means.
 - **Guide-sign link (empty states):** a navy guide sign that is a link: a 26px turn-arrow icon and a short destination in 600 at 18px ("Set up your first run"). Hover deepens the navy. It is the single way forward from an empty page.
 
@@ -506,7 +508,7 @@ Road signs laid over the map. They are the system's main way to show headline st
 - **Play:** a 54px navy circle with a white inset ring; hover deepens the navy. The icon swaps between play and pause.
 - **Step back and forward:** 38px circles with a 1.5px ink ring; hover fills with wash.
 - **Outline button** (on white surfaces): 1.5px ink border, 6px radius, at least 30px tall. When pressed or expanded it fills with ink and the text turns white.
-- **Speed switch:** a segmented group of outline buttons in readout type with shared borders; the selected speed is filled with ink.
+- **Speed switch:** a segmented group of outline buttons in readout type with shared borders; the selected speed is filled with ink. It sits right after step forward in the time bar, so play and speed are found together. Keys 1 to 4 set it from anywhere on the page, the timeline included.
 - **On-navy button** ("Export data"): white fill, navy text and icon, 600 at 14px; hover goes to wash-strong.
 - **Icon button:** a 32px square with 8px radius, ink-secondary icon; hover gives a wash fill and ink icon. Always has a label for screen readers and a tooltip title ("Rename", "Reuse these settings").
 - **Text link button:** navy, 600 at 13px, underlined with a 3px offset ("Show 16 later reactions", "Follow live").
@@ -514,7 +516,7 @@ Road signs laid over the map. They are the system's main way to show headline st
 
 ### Chips
 - **Jump chip:** a white pill with a hairline border, a 16px disruption sign icon and a label ("Construction · day 3"). Hover turns the border and text navy. The "Worst moment" chip is navy-outlined at rest, and only appears once a run is complete.
-- **Made-up data tag:** a white pill on the navy band with navy uppercase readout text. It marks that the data is not from a real run.
+- **Made-up residents tag:** a white pill on the navy band with navy uppercase readout text. It marks that the backend is using made-up test residents, not ones copied from the survey.
 - **Badge:** a small outlined rectangle in readout type (4px radius) for facts about a decision ("AI needed 2 tries"). A navy-outlined variant marks a "Later" reaction.
 
 ### Run status badges
@@ -546,7 +548,8 @@ One button per resident decision in the side panel: the resident's dot (their cu
 Every field is a label (500, 13px, ink) above the control and, where useful, a hint below it (400, 12px, ink-tertiary), 6px apart. Optional fields say so in the label ("Name (optional)").
 - **Text input:** white, 1px field border, 6px radius, 38px tall, 15px body text, 10px side padding. Hover darkens the border; focus gives a 2px navy outline 1px out and a navy border. A meaningful placeholder may show the default that will be used (the auto name).
 - **Number stepper:** a 38px box with the field border: a 36px minus button, the value centred in mono 14px with tabular figures, and a 36px plus button, separated by hairlines. Buttons hover to wash. Focus inside the box outlines the whole stepper. Units and ranges go in the hint ("1 to 200", "120 quarter-days").
-- **Select:** the text-input shape with a drawn ink-secondary chevron on the right. The resident finder keeps its older, smaller form: hairline border, 32px tall, label before it.
+- **Select:** the text-input shape with a drawn ink-secondary chevron on the right.
+- **Resident finder:** a small 32px button with a field border ("Choose…" or "Resident 6") and its label before it, opening a listbox popover (190px wide, up to 300px tall). Arrow keys only move the highlight (wash fill, navy text); Enter, Space or a click picks, so the map never jumps while someone is still looking. The resident on show is in 650 weight with a navy tick.
 - **Range (strength):** a 6px track, navy up to the value and road surface after it, with a 20px white thumb ringed in 2px navy. The value sits to the right in mono 13px with a word ("0.80 · severe"), and the same word is read to screen readers.
 - **Segmented choice:** a row of buttons inside a 1.5px ink border at 6px radius, separated by 1.5px ink lines, 500 13px, at least 34px tall; the chosen one fills with ink. A small mono suffix may follow the word at 75% opacity ("Standard 41×31").
 - **Radio cards ("Who decides"):** stacked 8px-radius cards with a 1px field border, 8px apart. Each has an 18px ring, a title (600, 14px), a description (13px, ink-secondary) and a cost line in mono 12px ink-tertiary ("Instant · free", "About 1½ to 3 minutes · a few cents"). Hover turns the edge navy; the chosen card gets a 2px navy edge, a wash-soft fill and a navy dot in its ring. Arrow keys move between cards. An unavailable card fades to 50% and says why inside it in bold, with how to fix it.
@@ -611,6 +614,10 @@ While a run is going, a row sits at the top of the time bar above the jump chips
 - **Running:** a navy "Running" pill, a mono line ("Quarter-day 37 of 120 done · about 1 min 50 s left"), an 8px chevron progress bar that fills the spare width, and "Stop run" set apart on the right. The map follows the newest finished quarter-day. If the user moves the timeline themselves, following stops and a "Follow live" text link appears to rejoin.
 - **Stopping:** after Stop is pressed the pill turns white with an ink edge and reads "Stopping…", the line says "Stops after quarter-day N. Nothing after it is charged.", and the Stop button goes away.
 - **Stopped:** a white ink-edged "Stopped" pill, a line saying how far it got and that it can be replayed but not compared, and a "Reuse these settings" link. The progress bar goes away.
+- **Failed:** an ink-filled "Failed" pill with the plain reason, and "Reuse these settings". The unrun part of the timeline reads "Not run: the run failed".
+- **Invalid:** a white ink-edged "Invalid" pill saying more than 2% of AI replies were lost, so it can't be compared.
+- **Stop confirm:** "Stop run" first asks in place, replacing the row: "Stop the run here? The quarter-days done so far are kept." with a small Stop run and a quiet Keep running. The row's text wraps rather than being cut short.
+- **Before the first quarter-day:** the viewer shows a centred state instead of the map ("Waiting to start" or "Working on the first quarter-day", full-width navy chevrons, "The map opens here as soon as the first quarter-day is done.", and Stop run).
 - **Complete:** a white navy-edged "Complete" pill, "All 120 quarter-days done.", and the links "Compare with the baseline · Reuse these settings". The worst-moment chip and the peak dot appear only now, and a toast names the worst moment.
 - **"Not run yet" hatch:** on the timeline, the part after the last finished quarter-day is a white area with a 45° navy hatch (2px stripes at 8%, every 6px) and a mono 10px ink-tertiary label at its start, "Not run yet" or, for a stopped run, "Not run: stopped". The index line, its fill and the playhead never go past the finished part.
 
@@ -620,6 +627,8 @@ The map is drawn on a canvas in the same tokens: road surface tiles with dashed 
 ### States
 - **Empty:** plain sentences in ink-secondary that say why there is nothing and what to try ("No one reacted at this moment. Residents only decide when something gives them a reason, so try the next morning or jump to a disruption."). See Empty states above for list pages.
 - **Night:** a sentence in the panel ("Night. Everyone is at home, and nobody decides anything until morning.") and the navy wash on the map.
+- **Held quotes:** during playback, while the pointer or keyboard focus is inside the residents panel, the decisions list holds still on its quarter-day, and a wash bar under the header says "New at day 7, morning" with an underlined navy "Show" that brings the list up to now.
+- **Not loaded:** when the simulator is off on Runs, the count reads "Not loaded" and the card says "Your runs aren't shown yet" (they are safe and come back with the simulator) instead of shimmering. With no runs at all, the header's New run button steps aside for the guide-sign link, so there is one way forward.
 - **Disruption not started / active / ended:** faded at 45% with no shadow / full colour / white with a black slash.
 - **Unavailable:** a control that cannot be used right now is faded (40 to 55%) and always says why, nearby or in its title.
 - **Motion:** state transitions are short ease-out fades and turns (0.15 to 0.2s), progress widths ease over 0.3 to 0.4s, chevrons and skeletons loop; all of it is switched off under reduced-motion settings.
@@ -634,7 +643,7 @@ The map is drawn on a canvas in the same tokens: road surface tiles with dashed 
 - **Do** set times, counts, steps and settings in Fragment Mono, and residents' own words in Brygada 1918 italic inside curly quotes.
 - **Do** give every floating surface the Lift shadow and white cards the hairline edge.
 - **Do** write empty and night states as plain sentences that say what to try next.
-- **Do** keep a visible "Made-up data" tag on anything that is not showing a real run.
+- **Do** keep the "Made-up residents" tag visible whenever the residents are made up rather than copied from the survey.
 - **Do** give every control the 2px navy focus outline (white on navy surfaces).
 - **Do** design and review at about 1280 to 1440px wide and on a projector.
 - **Do** keep one navy primary button with its white keyline per screen, and make everything else secondary, small or quiet.

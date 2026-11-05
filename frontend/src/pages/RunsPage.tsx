@@ -12,6 +12,7 @@ import {
   type RunListItem,
 } from '../api';
 import { useHealth } from '../lib/health';
+import { facts } from '../lib/words';
 import { href } from '../router';
 import { Icon, SignIcon, type SignName } from '../ui/Icons';
 import { Progress, StatusBadge } from '../ui/kit';
@@ -150,20 +151,25 @@ export default function RunsPage() {
   const n = picked.length;
   const canCompare = n >= 2 && n <= 4;
   const empty = runs !== null && runs.length === 0;
+  // The list never arrived: say so instead of shimmering for ever.
+  const unloaded = runs === null && !!error;
 
   return (
     <div className="page runs-page">
       <div className="pagehead">
         <h1>Runs</h1>
         <span className="count">
-          {runs === null ? 'Loading runs…' : `${runs.length} run${runs.length === 1 ? '' : 's'}${q ? ` · ${shown.length} shown` : ''}`}
+          {unloaded ? 'Not loaded' : runs === null ? 'Loading runs…' : `${runs.length} run${runs.length === 1 ? '' : 's'}${q ? ` · ${shown.length} shown` : ''}`}
         </span>
-        <div className="actions">
-          <a className="btn primary" href={href({ name: 'new', from: null })}>
-            <Icon name="plus" />
-            New run
-          </a>
-        </div>
+        {/* An empty list has its own way forward, the guide sign, so one navy button is enough. */}
+        {!empty && (
+          <div className="actions">
+            <a className="btn primary" href={href({ name: 'new', from: null })}>
+              <Icon name="plus" />
+              New run
+            </a>
+          </div>
+        )}
       </div>
 
       {(down || (error && runs === null)) && (
@@ -195,7 +201,7 @@ export default function RunsPage() {
         <h2 className="sr" id="runs-title">
           All runs
         </h2>
-        {!empty && (
+        {!empty && !unloaded && (
           <div className="toolbar">
             <label className="sr" htmlFor="run-search">
               Find a run by name
@@ -227,9 +233,29 @@ export default function RunsPage() {
           </div>
         )}
 
-        {runs === null ? (
+        {unloaded ? (
+          <div className="state">
+            <h2>Your runs aren’t shown yet</h2>
+            <p>They are safe on this computer and appear here as soon as the simulator is running again.</p>
+          </div>
+        ) : runs === null ? (
           <div className="tablewrap">
             <table className="data" aria-busy="true" aria-label="Loading runs">
+              <thead>
+                <tr>
+                  <th scope="col" className="sel">
+                    <span className="sr">Pick</span>
+                  </th>
+                  <th scope="col">Run</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Decided by</th>
+                  <th scope="col">Disruptions</th>
+                  <th scope="col" className="n">
+                    Worst
+                  </th>
+                  <th scope="col">Made</th>
+                </tr>
+              </thead>
               <tbody>
                 {Array.from({ length: 6 }, (_, i) => (
                   <tr key={i} className="skrow">
@@ -345,8 +371,12 @@ export default function RunsPage() {
                           <a href={href({ name: 'run', id: r.run_id })}>{label}</a>
                         )}
                         <span className="set">
-                          residents seed {r.config.seed ?? '?'} · map seed {mapSeedOf(r.config)} · {r.config.n_agents ?? '?'} residents · {days} day
-                          {days === 1 ? '' : 's'}
+                          {facts([
+                            `${r.config.n_agents ?? '?'} residents`,
+                            `${days} day${days === 1 ? '' : 's'}`,
+                            `residents seed ${r.config.seed ?? '?'}`,
+                            `map ${mapSeedOf(r.config)}`,
+                          ])}
                         </span>
                       </td>
                       <td>

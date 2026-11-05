@@ -284,7 +284,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await row.getByRole('link', { name: 'Watch' }).click();
     await page.getByRole('button', { name: 'Stop run' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stop run' }).click();
-    await expect(page.locator('.statusrow')).toContainText(/Stopped after quarter-day \d+ of 480/, { timeout: 60_000 });
+    await expect(page.locator('.statusrow')).toContainText(/Stopped after \d+ of 480 quarter-days/, { timeout: 60_000 });
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();
     await expect(page.locator('tr', { hasText: 'Stopped' }).first()).toBeVisible();
     await page.locator('tr', { hasText: 'Stopped' }).first().getByRole('link', { name: 'Open' }).click();

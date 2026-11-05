@@ -607,7 +607,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
     ) : null;
   const notice =
     run.status === 'stopped'
-      ? { pill: 'Stopped', text: `Stopped after quarter-day ${done} of ${nTicks}. It can be replayed here but not compared.` }
+      ? { pill: 'Stopped', text: `Stopped after ${done} of ${nTicks} quarter-days. Can be replayed, can’t be compared.` }
       : run.status === 'failed'
         ? { pill: 'Failed', text: run.failure_reason ? plainError(run.failure_reason) : `Failed after ${done} of ${nTicks} quarter-days.` }
         : run.invalid
@@ -723,12 +723,12 @@ export default function ViewerPage({ runId }: { runId: string }) {
           index={index}
           peak={isLive ? null : peak}
           disruptions={disruptions}
-          stopped={run.status === 'stopped' || run.status === 'failed'}
+          notRun={run.status === 'stopped' ? 'Not run: stopped' : run.status === 'failed' ? 'Not run: the run failed' : 'Not run yet'}
           statusRow={
             liveRow ??
             (notice ? (
               <div className="statusrow">
-                <span className="pill">{notice.pill}</span>
+                <span className={notice.pill === 'Failed' ? 'pill failed' : 'pill'}>{notice.pill}</span>
                 <span className="txt">{notice.text}</span>
                 <a className="lnk" href={href({ name: 'new', from: run.run_id })}>
                   Reuse these settings
