@@ -1,0 +1,986 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-05T19:07:07.344Z",
+  "title": "Design System: Agent sandbox",
+  "extensions": {
+    "colorMeta": {
+      "guide-navy": {
+        "role": "primary",
+        "displayName": "Guide-Sign Navy",
+        "canonical": "#102A4C",
+        "tonalRamp": [
+          "#070B12",
+          "#192535",
+          "#2C415C",
+          "#435F85",
+          "#627FA7",
+          "#87A0C3",
+          "#B4C6DE",
+          "#E7EFFA"
+        ]
+      },
+      "guide-navy-hover": {
+        "role": "primary",
+        "displayName": "Guide-Sign Navy, hover",
+        "canonical": "#1B3A63",
+        "tonalRamp": [
+          "#060B13",
+          "#172538",
+          "#294160",
+          "#3E5F8B",
+          "#5D7FAD",
+          "#83A1C9",
+          "#B2C6E1",
+          "#E6EFFC"
+        ]
+      },
+      "guide-navy-ink": {
+        "role": "primary",
+        "displayName": "Sign Ink Blue",
+        "canonical": "#C9D6E8",
+        "tonalRamp": [
+          "#090B0E",
+          "#20242B",
+          "#38404C",
+          "#535F6E",
+          "#727E8F",
+          "#959FAE",
+          "#BEC5CF",
+          "#EBEFF3"
+        ]
+      },
+      "roadworks-orange": {
+        "role": "secondary",
+        "displayName": "Roadworks Orange",
+        "canonical": "#F28C00",
+        "tonalRamp": [
+          "#170700",
+          "#3F1600",
+          "#6D2800",
+          "#9C3D00",
+          "#C15F00",
+          "#DC8830",
+          "#F0B785",
+          "#FFE9D3"
+        ]
+      },
+      "diversion-yellow": {
+        "role": "secondary",
+        "displayName": "Diversion Yellow",
+        "canonical": "#FFD200",
+        "tonalRamp": [
+          "#110A00",
+          "#332100",
+          "#593A00",
+          "#805500",
+          "#A27700",
+          "#BF9B00",
+          "#DAC377",
+          "#F8EECF"
+        ]
+      },
+      "closure-red": {
+        "role": "secondary",
+        "displayName": "Closure Red",
+        "canonical": "#D3202F",
+        "tonalRamp": [
+          "#1C0203",
+          "#4B0007",
+          "#80000C",
+          "#B70015",
+          "#DF2F39",
+          "#F96A66",
+          "#FFA69F",
+          "#FFE2DE"
+        ]
+      },
+      "ended-grey": {
+        "role": "secondary",
+        "displayName": "Ended Grey",
+        "canonical": "#9AA3AF",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#212429",
+          "#3A4048",
+          "#565E69",
+          "#757E89",
+          "#989FA9",
+          "#BFC5CB",
+          "#ECEFF2"
+        ]
+      },
+      "run-navy": {
+        "role": "run",
+        "displayName": "Run Navy (solid)",
+        "canonical": "#102A4C",
+        "tonalRamp": [
+          "#070B12",
+          "#192535",
+          "#2C415C",
+          "#435F85",
+          "#627FA7",
+          "#87A0C3",
+          "#B4C6DE",
+          "#E7EFFA"
+        ]
+      },
+      "run-green": {
+        "role": "run",
+        "displayName": "Expressway Green (dashed)",
+        "canonical": "#0B6B47",
+        "tonalRamp": [
+          "#020F07",
+          "#002C1A",
+          "#024D31",
+          "#126F4A",
+          "#3D9069",
+          "#62B28A",
+          "#9FD2B6",
+          "#DFF5E8"
+        ]
+      },
+      "run-brown": {
+        "role": "run",
+        "displayName": "Tourist-Sign Brown (dotted)",
+        "canonical": "#8A5A2B",
+        "tonalRamp": [
+          "#130902",
+          "#361E05",
+          "#5D3507",
+          "#815122",
+          "#A37142",
+          "#C59364",
+          "#E0BD9E",
+          "#FBEBDE"
+        ]
+      },
+      "run-slate": {
+        "role": "run",
+        "displayName": "Sign Slate (dash-dot)",
+        "canonical": "#5E6E86",
+        "tonalRamp": [
+          "#080B10",
+          "#1D2430",
+          "#334054",
+          "#4F5F76",
+          "#6E7E97",
+          "#8FA0B9",
+          "#BAC5D6",
+          "#EAEFF7"
+        ]
+      },
+      "map-ground": {
+        "role": "neutral",
+        "displayName": "Map Ground",
+        "canonical": "#EDF0F2",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#232425",
+          "#3E4041",
+          "#5B5E60",
+          "#7B7E7F",
+          "#9C9FA0",
+          "#C3C4C5",
+          "#EEEEEF"
+        ]
+      },
+      "road-surface": {
+        "role": "neutral",
+        "displayName": "Road Surface",
+        "canonical": "#D4D9DF",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222426",
+          "#3D4044",
+          "#5A5E63",
+          "#797E83",
+          "#9B9FA4",
+          "#C2C4C8",
+          "#EDEEF0"
+        ]
+      },
+      "lane-white": {
+        "role": "neutral",
+        "displayName": "Lane White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#7D7D7D",
+          "#9E9E9E",
+          "#C4C4C4",
+          "#EEEEEE"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#7D7D7D",
+          "#9E9E9E",
+          "#C4C4C4",
+          "#EEEEEE"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1A1A1A",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#242424",
+          "#404040",
+          "#5D5D5D",
+          "#7D7D7D",
+          "#9E9E9E",
+          "#C4C4C4",
+          "#EEEEEE"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#4A5260",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#21242A",
+          "#3A404A",
+          "#565E6C",
+          "#757E8D",
+          "#979FAC",
+          "#BFC4CD",
+          "#ECEFF3"
+        ]
+      },
+      "ink-tertiary": {
+        "role": "neutral",
+        "displayName": "Ink Tertiary",
+        "canonical": "#6B7280",
+        "tonalRamp": [
+          "#0A0B0E",
+          "#21242A",
+          "#3B404A",
+          "#575E6B",
+          "#767D8C",
+          "#989FAB",
+          "#C0C4CD",
+          "#ECEEF2"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(16,42,76,.14)",
+        "tonalRamp": [
+          "#070B12",
+          "#192535",
+          "#2C415C",
+          "#435F85",
+          "#627FA7",
+          "#87A0C3",
+          "#B4C6DE",
+          "#E7EFFA"
+        ],
+        "note": "Navy at 14% opacity; the ramp is of the navy hue."
+      },
+      "field-border": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "canonical": "rgba(16,42,76,.30)",
+        "tonalRamp": [
+          "#060B13",
+          "#162538",
+          "#294161",
+          "#435F85",
+          "#627FA7",
+          "#83A1C9",
+          "#B1C6E2",
+          "#E6EFFC"
+        ],
+        "note": "Navy at 30% opacity; the ramp is of the navy hue."
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Wash",
+        "canonical": "#EEF2F7",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222426",
+          "#3D4043",
+          "#5B5E62",
+          "#7A7E82",
+          "#9B9FA3",
+          "#C2C4C7",
+          "#EDEEF0"
+        ]
+      },
+      "wash-strong": {
+        "role": "neutral",
+        "displayName": "Wash Strong",
+        "canonical": "#E9EEF5",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222427",
+          "#3C4045",
+          "#5A5E64",
+          "#797E84",
+          "#9A9FA5",
+          "#C1C4C9",
+          "#EDEEF0"
+        ]
+      },
+      "wash-soft": {
+        "role": "neutral",
+        "displayName": "Wash Soft",
+        "canonical": "#F7F9FC",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#232425",
+          "#3E4042",
+          "#5C5E60",
+          "#7C7D80",
+          "#9D9EA1",
+          "#C3C4C6",
+          "#EEEEEF"
+        ]
+      },
+      "row-selected": {
+        "role": "neutral",
+        "displayName": "Row Selected",
+        "canonical": "#F2F5FA",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#232426",
+          "#3E4043",
+          "#5B5E62",
+          "#7B7D82",
+          "#9C9EA3",
+          "#C2C4C7",
+          "#EEEEF0"
+        ]
+      },
+      "divider": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "canonical": "#E6EAF0",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222427",
+          "#3D4044",
+          "#5A5E63",
+          "#7A7D83",
+          "#9B9FA4",
+          "#C2C4C8",
+          "#EDEEF0"
+        ]
+      },
+      "skeleton": {
+        "role": "neutral",
+        "displayName": "Skeleton",
+        "canonical": "#E6EAF0",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222427",
+          "#3D4044",
+          "#5A5E63",
+          "#7A7D83",
+          "#9B9FA4",
+          "#C2C4C8",
+          "#EDEEF0"
+        ],
+        "note": "Shimmers towards #F1F3F6."
+      },
+      "building-home": {
+        "role": "neutral",
+        "displayName": "Home tile",
+        "canonical": "#E3E7EB",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#232426",
+          "#3E4042",
+          "#5B5E61",
+          "#7A7E81",
+          "#9C9FA2",
+          "#C2C4C6",
+          "#EDEEEF"
+        ]
+      },
+      "building-work": {
+        "role": "neutral",
+        "displayName": "Workplace tile",
+        "canonical": "#DADFE7",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#222427",
+          "#3D4045",
+          "#5A5E65",
+          "#797E85",
+          "#9B9FA5",
+          "#C1C4C8",
+          "#EDEEF0"
+        ]
+      },
+      "building-shop": {
+        "role": "neutral",
+        "displayName": "Shop tile",
+        "canonical": "#E8E2D9",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262420",
+          "#433F3A",
+          "#625D55",
+          "#827C74",
+          "#A29E97",
+          "#C7C4BF",
+          "#F0EEEC"
+        ]
+      },
+      "building-public": {
+        "role": "neutral",
+        "displayName": "Public building tile",
+        "canonical": "#DCE3EE",
+        "tonalRamp": [
+          "#0A0B0D",
+          "#222428",
+          "#3C4047",
+          "#585E67",
+          "#777E88",
+          "#999FA7",
+          "#C1C4CA",
+          "#EDEEF1"
+        ]
+      },
+      "building-park": {
+        "role": "neutral",
+        "displayName": "Park tile",
+        "canonical": "#D3E4D0",
+        "tonalRamp": [
+          "#090C09",
+          "#20261F",
+          "#394337",
+          "#546251",
+          "#738270",
+          "#96A393",
+          "#BEC7BC",
+          "#ECF0EB"
+        ]
+      },
+      "building-tree": {
+        "role": "neutral",
+        "displayName": "Park tree",
+        "canonical": "#B9D3B4",
+        "tonalRamp": [
+          "#080C08",
+          "#1D271B",
+          "#354531",
+          "#4E654A",
+          "#6D8569",
+          "#91A58D",
+          "#BBC9B8",
+          "#EAF1E9"
+        ]
+      },
+      "upset-1": {
+        "role": "tertiary",
+        "displayName": "Upset step 1 of 7 (CARTO Magenta)",
+        "canonical": "#F3CBD3",
+        "tonalRamp": [
+          "#6C2167",
+          "#91357D",
+          "#B14D8E",
+          "#CA699D",
+          "#DD88AC",
+          "#EAA9BD",
+          "#F3CBD3"
+        ]
+      },
+      "upset-2": {
+        "role": "tertiary",
+        "displayName": "Upset step 2 of 7 (CARTO Magenta)",
+        "canonical": "#EAA9BD",
+        "tonalRamp": [
+          "#6C2167",
+          "#91357D",
+          "#B14D8E",
+          "#CA699D",
+          "#DD88AC",
+          "#EAA9BD",
+          "#F3CBD3"
+        ]
+      },
+      "upset-3": {
+        "role": "tertiary",
+        "displayName": "Upset step 3 of 7 (CARTO Magenta)",
+        "canonical": "#DD88AC",
+        "tonalRamp": [
+          "#6C2167",
+          "#91357D",
+          "#B14D8E",
+          "#CA699D",
+          "#DD88AC",
+          "#EAA9BD",
+          "#F3CBD3"
+        ]
+      },
+      "upset-4": {
+        "role": "tertiary",
+        "displayName": "Upset step 4 of 7 (CARTO Magenta)",
+        "canonical": "#CA699D",
+        "tonalRamp": [
+          "#6C2167",
+          "#91357D",
+          "#B14D8E",
+          "#CA699D",
+          "#DD88AC",
+          "#EAA9BD",
+          "#F3CBD3"
+        ]
+      },
+      "upset-5": {
+        "role": "tertiary",
+        "displayName": "Upset step 5 of 7 (CARTO Magenta)",
+        "canonical": "#B14D8E",
+        "tonalRamp": [
+          "#6C2167",
+          "#91357D",
+          "#B14D8E",
+          "#CA699D",
+          "#DD88AC",
+          "#EAA9BD",
+          "#F3CBD3"
+        ]
+      },
+      "upset-6": {
+        "role": "tertiary",
+        "displayName": "Upset step 6 of 7 (CARTO Magenta)",
+        "canonical": "#91357D",
+        "tonalRamp": [
+          "#6C2167",
+          "#91357D",
+          "#B14D8E",
+          "#CA699D",
+          "#DD88AC",
+          "#EAA9BD",
+          "#F3CBD3"
+        ]
+      },
+      "upset-7": {
+        "role": "tertiary",
+        "displayName": "Upset step 7 of 7 (CARTO Magenta)",
+        "canonical": "#6C2167",
+        "tonalRamp": [
+          "#6C2167",
+          "#91357D",
+          "#B14D8E",
+          "#CA699D",
+          "#DD88AC",
+          "#EAA9BD",
+          "#F3CBD3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "Product name in the header band."
+      },
+      "page-title": {
+        "displayName": "Page title",
+        "purpose": "Title of a list page, followed by a mono count."
+      },
+      "sign-value": {
+        "displayName": "Sign value",
+        "purpose": "Numbers on signs; 26px for the day. Never larger, never condensed."
+      },
+      "verdict": {
+        "displayName": "Verdict",
+        "purpose": "The one-sentence result on the Compare verdict sign."
+      },
+      "state-title": {
+        "displayName": "State title",
+        "purpose": "Heading of an empty state."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Panel titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sub-sections inside a panel."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Page default."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Explanations, map-key entries, memory text."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Button text; 13px on small buttons."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Sign labels, chips, the resident finder."
+      },
+      "hint": {
+        "displayName": "Hint",
+        "purpose": "The line under a field; replaced by an ink error message when something is wrong."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "Times, steps, counts and run settings."
+      },
+      "readout-small": {
+        "displayName": "Readout small",
+        "purpose": "Axis labels, keys, badges; uppercase only on mono data labels."
+      },
+      "voice": {
+        "displayName": "Resident voice",
+        "purpose": "Residents' own words only, in curly quotes."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lift",
+        "value": "0 1px 2px rgba(16,42,76,.10), 0 8px 22px rgba(16,42,76,.12)",
+        "purpose": "Every floating surface: signs, panel, time bar, popovers, tooltip, toast."
+      },
+      {
+        "name": "hairline-edge",
+        "value": "inset 0 0 0 1px rgba(16,42,76,.14)",
+        "purpose": "Crisp edge on white cards, combined with lift."
+      },
+      {
+        "name": "sign-keyline-navy",
+        "value": "inset 0 0 0 2px #fff",
+        "purpose": "White inset keyline inside a 4px navy border on guide signs, the verdict sign and the guide-sign link."
+      },
+      {
+        "name": "sign-keyline-white",
+        "value": "inset 0 0 0 1.5px #1A1A1A",
+        "purpose": "Ink keyline inside a 4px white border on the white sign."
+      },
+      {
+        "name": "play-ring",
+        "value": "inset 0 0 0 3px #102A4C, inset 0 0 0 5px #fff, 0 2px 6px rgba(16,42,76,.25)",
+        "purpose": "Play button keyline and drop."
+      },
+      {
+        "name": "primary-keyline",
+        "value": "inset 0 0 0 2px #102A4C, inset 0 0 0 3.5px #fff, 0 2px 6px rgba(16,42,76,.22)",
+        "purpose": "Primary button white keyline and small drop."
+      },
+      {
+        "name": "map-plate",
+        "value": "canvas shadowColor rgba(16,42,76,.28), blur 4px, offsetY 1.5px",
+        "purpose": "Under disruption signs and the selected-resident label on the map; off when not started."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-quick",
+        "value": "0.15s ease-out",
+        "purpose": "Disclosure chevron turn."
+      },
+      {
+        "name": "fade",
+        "value": "opacity 0.2s ease-out",
+        "purpose": "Toast in and out."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition: none",
+        "purpose": "All transitions, chevrons and shimmers off under prefers-reduced-motion."
+      },
+      {
+        "name": "works-chevrons",
+        "value": "background-position 24px over 1.2s linear infinite",
+        "purpose": "Navy progress chevrons sliding while work is in progress."
+      },
+      {
+        "name": "progress-width",
+        "value": "width 0.3s to 0.4s ease-out",
+        "purpose": "Progress bar growing."
+      },
+      {
+        "name": "skeleton-shimmer",
+        "value": "background-position over 1.4s ease-in-out infinite",
+        "purpose": "Loading skeleton shimmer."
+      },
+      {
+        "name": "switch",
+        "value": "0.15s ease-out",
+        "purpose": "Switch track colour and knob slide."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "design-target",
+        "value": "1280px to 1440px",
+        "note": "Owner decision 6 Nov 2026: laptop and projector only. Design and review here."
+      },
+      {
+        "name": "panel-collapse",
+        "value": "1120px",
+        "note": "As built in the run viewer, not a requirement."
+      },
+      {
+        "name": "compact",
+        "value": "860px",
+        "note": "As built in the run viewer, not a requirement."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Navy Guide Sign",
+      "kind": "custom",
+      "refersTo": "sign-navy",
+      "description": "The town-state sign: label and value rows on a navy plate with a white inset keyline, ending in the upset ramp.",
+      "html": "<section class=\"ds-sign-navy\"><div class=\"ds-row\"><span class=\"ds-lab\">Disruption index</span><span class=\"ds-val\"><b>28</b><small>of 100</small></span></div><div class=\"ds-row\"><span class=\"ds-lab\">Upset residents</span><span class=\"ds-val\"><b>6</b><small>of 40</small></span></div><div class=\"ds-row ds-key\"><span>Calm</span><span class=\"ds-ramp\"><i style=\"background:#F3CBD3\"></i><i style=\"background:#EAA9BD\"></i><i style=\"background:#DD88AC\"></i><i style=\"background:#CA699D\"></i><i style=\"background:#B14D8E\"></i><i style=\"background:#91357D\"></i><i style=\"background:#6C2167\"></i></span><span>Very upset</span></div></section>",
+      "css": ".ds-sign-navy{display:inline-flex;align-items:center;padding:9px 16px;background:#102A4C;color:#fff;border:4px solid #102A4C;border-radius:12px;box-shadow:inset 0 0 0 2px #fff,0 1px 2px rgba(16,42,76,.10),0 8px 22px rgba(16,42,76,.12);font-family:'Familjen Grotesk','Segoe UI',system-ui,sans-serif}.ds-row{display:flex;align-items:baseline;gap:8px;padding:0 13px;border-left:1px solid rgba(255,255,255,.35)}.ds-row:first-child{padding-left:0;border-left:0}.ds-lab{font-size:13px;font-weight:500;line-height:1.1;color:#C9D6E8}.ds-val{font-size:24px;font-weight:600;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}.ds-val small{font-size:12px;font-weight:400;color:#C9D6E8;margin-left:4px}.ds-key{align-items:center;gap:7px}.ds-key>span:not(.ds-ramp){font:400 11px/1 'Fragment Mono',ui-monospace,Consolas,monospace;color:#C9D6E8}.ds-ramp{display:flex;width:96px;height:8px;border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.7)}.ds-ramp i{flex:1}"
+    },
+    {
+      "name": "White Sign with Speed Switch",
+      "kind": "custom",
+      "refersTo": "sign-white",
+      "description": "Time and speed: the day on a white plate with an ink keyline, a segmented speed switch and an outline button.",
+      "html": "<section class=\"ds-sign-white\"><div class=\"ds-day\"><b>Day 6</b><span>Morning</span></div><div class=\"ds-seg\" role=\"group\" aria-label=\"Speed\"><button aria-pressed=\"false\">1x</button><button aria-pressed=\"true\">2x</button><button aria-pressed=\"false\">4x</button><button aria-pressed=\"false\">8x</button></div><button class=\"ds-tbtn\" aria-expanded=\"false\">Map key</button></section>",
+      "css": ".ds-sign-white{display:inline-flex;align-items:center;gap:14px;padding:9px 12px 9px 14px;background:#fff;color:#1A1A1A;border:4px solid #fff;border-radius:12px;box-shadow:inset 0 0 0 1.5px #1A1A1A,0 1px 2px rgba(16,42,76,.10),0 8px 22px rgba(16,42,76,.12);font-family:'Familjen Grotesk','Segoe UI',system-ui,sans-serif}.ds-day{display:flex;align-items:baseline;gap:9px}.ds-day b{font-size:26px;font-weight:600;line-height:1;letter-spacing:-.01em}.ds-day span{font:400 12px/1 'Fragment Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#4A5260}.ds-seg{display:flex;border:1.5px solid #1A1A1A;border-radius:6px;overflow:hidden}.ds-seg button{font:400 12px/1 'Fragment Mono',ui-monospace,monospace;padding:8px 9px;min-height:30px;border:0;border-left:1.5px solid #1A1A1A;background:none;color:inherit;cursor:pointer}.ds-seg button:first-child{border-left:0}.ds-seg button[aria-pressed=\"true\"]{background:#1A1A1A;color:#fff}.ds-tbtn{font:600 13px/1 'Familjen Grotesk',system-ui,sans-serif;border:1.5px solid #1A1A1A;border-radius:6px;padding:8px 10px;min-height:30px;background:none;color:inherit;cursor:pointer}.ds-tbtn:active,.ds-tbtn[aria-expanded=\"true\"]{background:#1A1A1A;color:#fff}.ds-tbtn:focus-visible,.ds-seg button:focus-visible{outline:2px solid #102A4C;outline-offset:2px}"
+    },
+    {
+      "name": "Play Button",
+      "kind": "button",
+      "refersTo": "button-play",
+      "description": "The one filled primary action: a navy circle with a white inset ring.",
+      "html": "<button class=\"ds-play\" aria-label=\"Play\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\"><path d=\"M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z\" fill=\"currentColor\"/></svg></button>",
+      "css": ".ds-play{width:54px;height:54px;border-radius:50%;border:0;background:#102A4C;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:inset 0 0 0 3px #102A4C,inset 0 0 0 5px #fff,0 2px 6px rgba(16,42,76,.25)}.ds-play:hover{background:#1B3A63;box-shadow:inset 0 0 0 3px #1B3A63,inset 0 0 0 5px #fff,0 2px 6px rgba(16,42,76,.25)}.ds-play:focus-visible{outline:2px solid #102A4C;outline-offset:2px}"
+    },
+    {
+      "name": "Step Button",
+      "kind": "button",
+      "refersTo": "button-step",
+      "description": "Step back or forward a quarter-day: a round outline button.",
+      "html": "<button class=\"ds-step\" aria-label=\"Forward a quarter-day\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 6l7 6-7 6M16 6v12\"/></svg></button>",
+      "css": ".ds-step{width:38px;height:38px;border-radius:50%;border:0;background:#fff;color:#1A1A1A;display:grid;place-items:center;cursor:pointer;box-shadow:inset 0 0 0 1.5px #1A1A1A}.ds-step:hover{background:#EEF2F7}.ds-step:focus-visible{outline:2px solid #102A4C;outline-offset:2px}"
+    },
+    {
+      "name": "On-Navy Button",
+      "kind": "button",
+      "refersTo": "button-on-navy",
+      "description": "A white action on the navy header band, such as Export data.",
+      "html": "<div class=\"ds-navy-strip\"><button class=\"ds-export\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4v11M7 11l5 5 5-5M5 20h14\"/></svg>Export data</button></div>",
+      "css": ".ds-navy-strip{display:inline-block;background:#102A4C;padding:12px}.ds-export{background:#fff;color:#102A4C;font:600 14px/1 'Familjen Grotesk',system-ui,sans-serif;border:0;border-radius:7px;padding:10px 14px;display:flex;gap:8px;align-items:center;cursor:pointer}.ds-export:hover{background:#E9EEF5}.ds-export:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one navy action on a screen, with a white inset keyline. Run, New run.",
+      "html": "<button class=\"ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>New run</button> <button class=\"ds-btn-primary\" disabled>Run</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 18px;border:0;border-radius:8px;background:#102A4C;color:#fff;font:600 14px/1 'Familjen Grotesk',system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 2px #102A4C,inset 0 0 0 3.5px #fff,0 2px 6px rgba(16,42,76,.22)}.ds-btn-primary:hover{background:#1B3A63;box-shadow:inset 0 0 0 2px #1B3A63,inset 0 0 0 3.5px #fff,0 2px 6px rgba(16,42,76,.22)}.ds-btn-primary:focus-visible{outline:2px solid #102A4C;outline-offset:2px}.ds-btn-primary:disabled{opacity:.45;cursor:not-allowed;background:#102A4C}"
+    },
+    {
+      "name": "Secondary, Small, Quiet and Stop Buttons",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ink-outlined secondary buttons, the 30px small size, the underlined quiet choice, and Stop set apart with its filled square.",
+      "html": "<button class=\"ds-btn\">Try again</button> <button class=\"ds-btn ds-sm\">Open</button> <button class=\"ds-btn ds-quiet\">Cancel</button> <button class=\"ds-btn ds-sm ds-stop\"><svg viewBox=\"0 0 10 10\" width=\"11\" height=\"11\" aria-hidden=\"true\"><rect width=\"10\" height=\"10\" rx=\"1.5\" fill=\"currentColor\"/></svg>Stop run</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:0;border-radius:6px;background:#fff;color:#1A1A1A;box-shadow:inset 0 0 0 1.5px #1A1A1A;font:600 14px/1 'Familjen Grotesk',system-ui,sans-serif;cursor:pointer}.ds-btn:hover{background:#EEF2F7}.ds-btn:focus-visible{outline:2px solid #102A4C;outline-offset:2px}.ds-sm{min-height:30px;padding:0 10px;font-size:13px}.ds-quiet{box-shadow:none;background:none;color:#102A4C;padding:0 6px;text-decoration:underline;text-underline-offset:3px}.ds-stop{margin-left:28px}"
+    },
+    {
+      "name": "Jump Chip",
+      "kind": "chip",
+      "refersTo": "chip-jump",
+      "description": "Jumps the timeline to a disruption start or the worst moment; carries the disruption sign as its icon.",
+      "html": "<button class=\"ds-jump\"><svg viewBox=\"-1 -1 2 2\" width=\"16\" height=\"16\" aria-hidden=\"true\"><rect x=\"-.6\" y=\"-.6\" width=\"1.2\" height=\"1.2\" rx=\".1\" transform=\"rotate(45)\" fill=\"#F28C00\" stroke=\"#1A1A1A\" stroke-width=\".1\"/></svg>Construction · day 3</button> <button class=\"ds-jump ds-worst\"><svg viewBox=\"-1 -1 2 2\" width=\"16\" height=\"16\" aria-hidden=\"true\"><circle r=\".72\" fill=\"#fff\" stroke=\"#102A4C\" stroke-width=\".26\"/><circle r=\".3\" fill=\"#102A4C\"/></svg>Worst moment · day 6, midday</button>",
+      "css": ".ds-jump{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(16,42,76,.14);border-radius:999px;padding:5px 10px 5px 6px;min-height:28px;background:#fff;font:500 13px/1 'Familjen Grotesk',system-ui,sans-serif;color:#1A1A1A;cursor:pointer}.ds-jump:hover,.ds-worst{border-color:#102A4C;color:#102A4C}.ds-jump:focus-visible{outline:2px solid #102A4C;outline-offset:2px}"
+    },
+    {
+      "name": "Resident Finder Select",
+      "kind": "input",
+      "refersTo": "select-field",
+      "description": "Pick a resident by keyboard from the side panel.",
+      "html": "<label class=\"ds-find\">Find a resident <select class=\"ds-select\"><option>Choose…</option><option>Resident 4</option></select></label>",
+      "css": ".ds-find{display:flex;align-items:center;gap:8px;font:500 13px/1 'Familjen Grotesk',system-ui,sans-serif;color:#4A5260}.ds-select{border:1px solid rgba(16,42,76,.14);border-radius:6px;padding:7px 28px 7px 10px;min-height:32px;font:500 13px/1 'Familjen Grotesk',system-ui,sans-serif;color:#1A1A1A;appearance:none;background:#fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234A5260' stroke-width='1.6'/%3E%3C/svg%3E\") no-repeat right 10px center}.ds-select:focus-visible{outline:2px solid #102A4C;outline-offset:2px}"
+    },
+    {
+      "name": "Header Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Nav on the navy header band, with the white keyline rule along its foot and the Made-up data tag.",
+      "html": "<header class=\"ds-band\"><strong class=\"ds-brand\">Agent sandbox</strong><nav class=\"ds-nav\" aria-label=\"Main\"><button>Runs</button><button>New run</button><button aria-current=\"page\">Viewer</button><button>Compare</button></nav><span class=\"ds-mock\">Made-up data</span></header>",
+      "css": ".ds-band{position:relative;height:64px;background:#102A4C;color:#fff;display:flex;align-items:center;gap:24px;padding:0 22px}.ds-band::after{content:\"\";position:absolute;left:8px;right:8px;bottom:5px;height:2px;border-radius:1px;background:rgba(255,255,255,.85)}.ds-brand{font:650 19px/1 'Familjen Grotesk',system-ui,sans-serif;letter-spacing:-.005em}.ds-nav{display:flex;gap:2px}.ds-nav button{font:500 15px/1 'Familjen Grotesk',system-ui,sans-serif;padding:9px 10px;border:0;border-radius:6px;background:none;color:#C9D6E8;cursor:pointer}.ds-nav button:hover{color:#fff;background:rgba(255,255,255,.08)}.ds-nav button[aria-current]{color:#fff;box-shadow:inset 0 -2px 0 #fff}.ds-nav button:focus-visible{outline:2px solid #fff;outline-offset:2px}.ds-mock{margin-left:auto;font:400 11px/1 'Fragment Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:#102A4C;background:#fff;border-radius:999px;padding:6px 10px}"
+    },
+    {
+      "name": "Decision Entry Card",
+      "kind": "card",
+      "refersTo": "card-quiet",
+      "description": "A quiet white panel card holding a resident decision: name line, their words in Brygada italic, a plain reason and a meta line.",
+      "html": "<div class=\"ds-card\"><h2>What residents decided</h2><div class=\"ds-when\">Day 6, morning</div><button class=\"ds-entry\"><span class=\"ds-who\"><span class=\"ds-dot\" style=\"background:#CA699D\"></span>Resident 39 talks to Resident 4</span><span class=\"ds-voice\">“The road to the shop is shut again. I had to walk all the way round the block.”</span><span class=\"ds-why\">Lives across town from the road closure.</span><span class=\"ds-meta\"><span>Upset 3 of 10</span><span class=\"ds-sep\">after a disruption started</span><span class=\"ds-badge\">AI needed 2 tries</span></span></button></div>",
+      "css": ".ds-card{background:#fff;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(16,42,76,.14),0 1px 2px rgba(16,42,76,.10),0 8px 22px rgba(16,42,76,.12);padding:16px 18px 18px;max-width:448px;font-family:'Familjen Grotesk','Segoe UI',system-ui,sans-serif;color:#1A1A1A}.ds-card h2{font-size:17px;font-weight:650;line-height:1.25;letter-spacing:-.005em;margin:0}.ds-when{font:400 12px/1.35 'Fragment Mono',ui-monospace,monospace;color:#6B7280;margin-top:3px}.ds-entry{display:grid;gap:7px;padding:14px 0;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ds-entry:hover .ds-who{color:#102A4C;text-decoration:underline;text-underline-offset:3px}.ds-entry:focus-visible{outline:2px solid #102A4C;outline-offset:2px;border-radius:4px}.ds-who{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:1.25}.ds-dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px #102A4C}.ds-voice{font:italic 400 19px/1.38 'Brygada 1918',Georgia,serif}.ds-why{font-size:13px;line-height:1.45;color:#4A5260}.ds-meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;line-height:1.35;color:#6B7280}.ds-sep::before{content:\"·\";margin-right:8px}.ds-badge{font:400 11px/1 'Fragment Mono',ui-monospace,monospace;border:1px solid #6B7280;border-radius:4px;padding:3px 5px;color:#4A5260}"
+    },
+    {
+      "name": "Tooltip",
+      "kind": "custom",
+      "refersTo": "tooltip",
+      "description": "Navy hover label over the map or timeline, with a readout line.",
+      "html": "<div class=\"ds-tip\">Resident 4<span>upset 3 of 10 · on the move</span></div>",
+      "css": ".ds-tip{display:inline-block;background:#102A4C;color:#fff;border-radius:8px;padding:7px 10px;font:500 13px/1.3 'Familjen Grotesk',system-ui,sans-serif;box-shadow:0 1px 2px rgba(16,42,76,.10),0 8px 22px rgba(16,42,76,.12)}.ds-tip span{display:block;font:400 11px/1.3 'Fragment Mono',ui-monospace,monospace;color:#C9D6E8}"
+    },
+    {
+      "name": "Fields: Text, Stepper, Hint and Error",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "Label above, field-border control, hint below; an error turns the edge to 2px ink and says what is wrong and how to fix it.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-n\">Name <span class=\"ds-hint\">(optional)</span></label><input class=\"ds-input\" id=\"ds-n\" placeholder=\"3 disruptions, AI model, seed 1\"><span class=\"ds-hint\">Left empty, the run is named after what's in it.</span></div><div class=\"ds-field ds-error\"><label for=\"ds-r\">Residents</label><div class=\"ds-stepper\"><button aria-label=\"Fewer residents\">−</button><input id=\"ds-r\" value=\"240\"><button aria-label=\"More residents\">+</button></div><span class=\"ds-err\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5v6M12 16.5v.01\"/></svg><span>Choose between 1 and 200 residents. <span class=\"ds-fix\">40 is the usual size.</span></span></span></div>",
+      "css": ".ds-field{display:grid;gap:6px;max-width:300px;margin-bottom:14px;font-family:'Familjen Grotesk',system-ui,sans-serif;color:#1A1A1A}.ds-field label{font:500 13px/1.2 'Familjen Grotesk',system-ui,sans-serif}.ds-hint{font:400 12px/1.4 'Familjen Grotesk',system-ui,sans-serif;color:#6B7280}.ds-input{height:38px;border:1px solid rgba(16,42,76,.30);border-radius:6px;padding:0 10px;font:400 15px/1 'Familjen Grotesk',system-ui,sans-serif;background:#fff;color:#1A1A1A}.ds-input:hover{border-color:rgba(16,42,76,.5)}.ds-input:focus-visible{outline:2px solid #102A4C;outline-offset:1px;border-color:#102A4C}.ds-stepper{display:flex;height:38px;border:1px solid rgba(16,42,76,.30);border-radius:6px;overflow:hidden;background:#fff}.ds-stepper:focus-within{outline:2px solid #102A4C;outline-offset:1px}.ds-stepper input{flex:1;min-width:0;border:0;outline:0;text-align:center;font:400 14px/1 'Fragment Mono',ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}.ds-stepper button{width:36px;border:0;background:none;color:#4A5260;font-size:16px;cursor:pointer}.ds-stepper button:hover{background:#EEF2F7;color:#1A1A1A}.ds-stepper button:first-child{border-right:1px solid rgba(16,42,76,.14)}.ds-stepper button:last-child{border-left:1px solid rgba(16,42,76,.14)}.ds-error .ds-stepper,.ds-error .ds-input{border:2px solid #1A1A1A}.ds-err{display:flex;gap:7px;align-items:flex-start;font:600 13px/1.35 'Familjen Grotesk',system-ui,sans-serif;color:#1A1A1A}.ds-err svg{flex:none;margin-top:1px}.ds-fix{font-weight:400;color:#4A5260}"
+    },
+    {
+      "name": "Radio Cards (Who decides)",
+      "kind": "input",
+      "refersTo": "radio-card",
+      "description": "Stacked choice cards with a ring, title, description and mono cost line; the chosen card has a 2px navy edge.",
+      "html": "<div class=\"ds-choices\" role=\"radiogroup\" aria-label=\"Who decides\"><button class=\"ds-choice\" role=\"radio\" aria-checked=\"false\"><span class=\"ds-ring\"></span><span><b>Distance rule (no AI)</b><span class=\"ds-d\">Residents get upset by how close they live or work to a disruption.</span><span class=\"ds-cost\">Instant · free</span></span></button><button class=\"ds-choice\" role=\"radio\" aria-checked=\"true\"><span class=\"ds-ring\"></span><span><b>AI model</b><span class=\"ds-d\">An AI picks each resident's reaction and says why, in their own words.</span><span class=\"ds-cost\">About 1½ to 3 minutes · a few cents</span></span></button></div>",
+      "css": ".ds-choices{display:grid;gap:8px;max-width:420px}.ds-choice{display:grid;grid-template-columns:20px 1fr;gap:10px;text-align:left;padding:12px 14px;border:0;border-radius:8px;background:#fff;color:#1A1A1A;box-shadow:inset 0 0 0 1px rgba(16,42,76,.30);cursor:pointer;font-family:'Familjen Grotesk',system-ui,sans-serif}.ds-choice:hover{box-shadow:inset 0 0 0 1px #102A4C}.ds-choice:focus-visible{outline:2px solid #102A4C;outline-offset:2px}.ds-choice[aria-checked=\"true\"]{box-shadow:inset 0 0 0 2px #102A4C;background:#F7F9FC}.ds-ring{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #1A1A1A;display:grid;place-items:center;margin-top:1px}.ds-choice[aria-checked=\"true\"] .ds-ring{box-shadow:inset 0 0 0 1.5px #102A4C}.ds-choice[aria-checked=\"true\"] .ds-ring::after{content:\"\";width:10px;height:10px;border-radius:50%;background:#102A4C}.ds-choice b{display:block;font:600 14px/1.25 'Familjen Grotesk',system-ui,sans-serif}.ds-d{display:block;font:400 13px/1.4 'Familjen Grotesk',system-ui,sans-serif;color:#4A5260;margin-top:2px}.ds-cost{display:block;font:400 12px/1.35 'Fragment Mono',ui-monospace,Consolas,monospace;color:#6B7280;margin-top:6px}"
+    },
+    {
+      "name": "Run Status Badges and Progress Chevrons",
+      "kind": "chip",
+      "refersTo": "status-running",
+      "description": "One look per run status; work in progress moves in navy chevrons, never orange.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-st ds-waiting\">Waiting</span><span class=\"ds-st ds-running\">Running <span class=\"ds-m\">37 of 120</span></span><span class=\"ds-prog\"><i style=\"width:31%\"></i></span><span class=\"ds-st ds-complete\">Complete</span><span class=\"ds-st ds-stopped\">Stopped <span class=\"ds-m\">after 52 of 120</span></span><span class=\"ds-st ds-failed\">Failed</span><span class=\"ds-st ds-invalid\">Invalid</span></div>",
+      "css": ".ds-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.ds-st{display:inline-flex;gap:6px;align-items:center;font:500 12px/1 'Familjen Grotesk',system-ui,sans-serif;padding:5px 9px;border-radius:999px;background:#fff;color:#4A5260;box-shadow:inset 0 0 0 1px #6B7280}.ds-m{font:400 11px 'Fragment Mono',ui-monospace,Consolas,monospace;opacity:.85}.ds-waiting{background:repeating-linear-gradient(-45deg,#fff 0 5px,#F2F4F7 5px 10px)}.ds-running{background:#102A4C;color:#fff;box-shadow:none}.ds-complete{box-shadow:inset 0 0 0 1.5px #102A4C;color:#102A4C}.ds-stopped{box-shadow:inset 0 0 0 1.5px #1A1A1A;color:#1A1A1A}.ds-failed{background:#1A1A1A;color:#fff;box-shadow:none}.ds-invalid{box-shadow:inset 0 0 0 1.5px #1A1A1A;color:#1A1A1A;background:repeating-linear-gradient(-45deg,#fff 0 4px,#EEF0F3 4px 8px)}.ds-prog{display:block;width:90px;height:6px;border-radius:3px;background:#E6EAF0;overflow:hidden}.ds-prog i{display:block;height:100%;background:#102A4C repeating-linear-gradient(120deg,transparent 0 6px,rgba(255,255,255,.28) 6px 9px);background-size:24px 100%;animation:ds-works 1.2s linear infinite}@keyframes ds-works{to{background-position:24px 0}}@media (prefers-reduced-motion:reduce){.ds-prog i{animation:none}}"
+    },
+    {
+      "name": "Notes (Info and Warning)",
+      "kind": "card",
+      "refersTo": "note-warning",
+      "description": "Info note on a soft wash, warning note with an ink keyline; both in ink, never roadworks colours.",
+      "html": "<div class=\"ds-note ds-warn\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5v6M12 16.5v.01\"/></svg><div><b>These runs differ in more than their disruptions.</b> They use different residents seeds (1 and 2). Part of the gap may come from that, not from the disruptions.</div></div><div class=\"ds-note\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v5.5M12 7.5v.01\"/></svg><div>Before trusting a small difference, repeat each run with two or three other residents seeds and compare again.</div></div>",
+      "css": ".ds-note{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;padding:12px 14px;margin-bottom:10px;border-radius:8px;background:#F7F9FC;box-shadow:inset 0 0 0 1px rgba(16,42,76,.14);font:400 14px/1.45 'Familjen Grotesk',system-ui,sans-serif;color:#1A1A1A;max-width:640px}.ds-note b{font-weight:600}.ds-warn{background:#fff;box-shadow:inset 0 0 0 1.5px #1A1A1A}"
+    },
+    {
+      "name": "Empty State with Guide-Sign Link",
+      "kind": "custom",
+      "refersTo": "guide-sign-link",
+      "description": "A plain sentence and one navy guide sign pointing the way forward.",
+      "html": "<div class=\"ds-state\"><h2>No runs yet</h2><p>Set up the town and its disruptions, choose who decides how residents react, then press Run. Finished runs are listed here.</p><a class=\"ds-guide\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 20v-7a4 4 0 0 1 4-4h7M14 5l4 4-4 4\"/></svg>Set up your first run</a></div>",
+      "css": ".ds-state{display:grid;justify-items:center;text-align:center;gap:14px;padding:56px 24px;font-family:'Familjen Grotesk',system-ui,sans-serif;color:#1A1A1A}.ds-state h2{font:650 19px/1.25 'Familjen Grotesk',system-ui,sans-serif;margin:0}.ds-state p{max-width:52ch;margin:0;color:#4A5260;font-size:15px;line-height:1.45}.ds-guide{display:inline-flex;align-items:center;gap:12px;background:#102A4C;color:#fff;border:4px solid #102A4C;border-radius:12px;padding:12px 18px;font:600 18px/1.1 'Familjen Grotesk',system-ui,sans-serif;text-decoration:none;box-shadow:inset 0 0 0 2px #fff,0 1px 2px rgba(16,42,76,.10),0 8px 22px rgba(16,42,76,.12)}.ds-guide:hover{background:#1B3A63;border-color:#1B3A63}.ds-guide:focus-visible{outline:2px solid #102A4C;outline-offset:2px}"
+    },
+    {
+      "name": "Compare Run Keys",
+      "kind": "custom",
+      "refersTo": "sign-verdict",
+      "description": "Run identity on Compare: road-sign colour, fixed line style and a direct label with the average, in slot order.",
+      "html": "<div class=\"ds-keys\"><span class=\"ds-k\"><svg viewBox=\"0 0 34 12\" width=\"34\" height=\"12\" aria-hidden=\"true\"><line x1=\"1\" y1=\"6\" x2=\"33\" y2=\"6\" stroke=\"#102A4C\" stroke-width=\"2.5\" stroke-dasharray=\"\" stroke-linecap=\"round\"/></svg><b style=\"color:#102A4C\">Roadblock and closure</b><small>average 18.8</small></span><span class=\"ds-k\"><svg viewBox=\"0 0 34 12\" width=\"34\" height=\"12\" aria-hidden=\"true\"><line x1=\"1\" y1=\"6\" x2=\"33\" y2=\"6\" stroke=\"#0B6B47\" stroke-width=\"2.5\" stroke-dasharray=\"7 4\" stroke-linecap=\"round\"/></svg><b style=\"color:#0B6B47\">Construction only</b><small>average 13.6</small></span><span class=\"ds-k\"><svg viewBox=\"0 0 34 12\" width=\"34\" height=\"12\" aria-hidden=\"true\"><line x1=\"1\" y1=\"6\" x2=\"33\" y2=\"6\" stroke=\"#8A5A2B\" stroke-width=\"2.5\" stroke-dasharray=\"2 3\" stroke-linecap=\"round\"/></svg><b style=\"color:#8A5A2B\">Construction only, seed 2</b><small>average 13.9</small></span><span class=\"ds-k\"><svg viewBox=\"0 0 34 12\" width=\"34\" height=\"12\" aria-hidden=\"true\"><line x1=\"1\" y1=\"6\" x2=\"33\" y2=\"6\" stroke=\"#5E6E86\" stroke-width=\"2.5\" stroke-dasharray=\"9 3 2 3\" stroke-linecap=\"round\"/></svg><b style=\"color:#5E6E86\">Construction, distance rule</b><small>average 12.0</small></span></div>",
+      "css": ".ds-keys{display:grid;gap:8px;font-family:'Familjen Grotesk',system-ui,sans-serif}.ds-k{display:grid;grid-template-columns:34px auto;column-gap:10px;align-items:center}.ds-k b{font-size:12.5px;font-weight:600}.ds-k small{grid-column:2;font:400 10.5px 'Fragment Mono',ui-monospace,Consolas,monospace;color:#4A5260}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Street Under Works",
+    "overview": "The screen reads like a Malaysian street with roadworks on it. The town map fills the screen and is the loudest thing on it. The information the planner needs most sits on road signs laid over the map: deep navy guide-sign plates with a white inset keyline for the town's current state, and a white regulatory-style sign for time and speed. Disruptions are drawn the way real works are signed: an orange diamond, a red closure roundel, yellow-and-black barrier boards, chevron strips. Everything else (the residents panel, the time bar) is a quiet white card, so the map and its signs carry the colour.\n\nThe system is light only. It is built for a laptop, a projector and printed report screenshots, so contrast comes from navy on white and from a cool pale ground, never from a dark theme. The layout is dense but calm: one map, a row of signs along the top, one side panel, one time bar. The words on screen are plain and everyday, and every number shown is one the simulation computed.\n\nThree typefaces each have one job. Familjen Grotesk runs the interface. Fragment Mono is kept for readouts and measurements (times, steps, counts, keys). Brygada 1918 italic is kept for residents' own words, so a quote always looks like a person talking.\n\nThe owner rejected big condensed display numbers as \"comic\". Numbers on signs are set in the interface face at a modest size (24 to 26px, weight 600).\n\nThe same world now runs four pages: Runs (a table of every run), New run (one screen: the map editor plus a settings panel), the run viewer (now also live while a run is going) and Compare. Map pages keep the full-screen stage; list pages sit on the same pale ground in white cards under the same navy band.",
+    "keyCharacteristics": [
+      "The map owns the screen; the information panels never compete with it.",
+      "Navy guide-sign plates with a white inset keyline carry the headline state.",
+      "Roadworks colours (orange, yellow, red) appear only on disruptions.",
+      "Upset is always the 7-step magenta scale, from calm pink to very-upset plum.",
+      "Three typefaces, one job each: interface, readout, resident voice.",
+      "Light only. Soft, navy-tinted lift under floating pieces; no dark mode.",
+      "Errors and warnings speak in ink; work in progress moves in navy chevrons.",
+      "Compared runs wear real road-sign colours, always with a line style and a name beside the line."
+    ],
+    "rules": [
+      {
+        "name": "The Works-Only Rule",
+        "body": "Orange, yellow and red mean a disruption, and nothing else. Never use them for buttons, warnings, errors, progress, emphasis or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Alarm Rule",
+        "body": "Errors and warnings are drawn in ink: a 2px ink edge on the field (or a 1.5px ink keyline on a note), an alert icon, and words that say what went wrong and how to fix it. Work in progress is navy chevrons. Neither ever borrows a roadworks colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Scale for Upset Rule",
+        "body": "Upset is always shown on the 7-step magenta scale. Never show upset with a traffic-light scale or with the roadworks colours.",
+        "section": "colors"
+      },
+      {
+        "name": "The Road-Sign Run Rule",
+        "body": "On Compare, runs are told apart by navy, green, brown and slate in that order, and each colour always comes with its line style and a direct label at the line's end. Colour is never the only clue, and these colours never mean anything else.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Card Rule",
+        "body": "Panels, the time bar, cards and popovers are white with a hairline edge. Navy plates are kept for the header, the headline state (the town-state sign, the Compare verdict) and the one way forward in an empty state, so the map stays the loudest thing on screen.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Voices Rule",
+        "body": "Familjen Grotesk speaks for the app, Fragment Mono for measurements, Brygada 1918 italic only for residents. Never set app copy, headings or numbers in Brygada, and never set a resident's words in the grotesk.",
+        "section": "typography"
+      },
+      {
+        "name": "The Modest Number Rule",
+        "body": "Numbers stay at sign size (no larger than about 26px) in the interface face. Never use big condensed display numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mounted Plate Rule",
+        "body": "Shadows are always soft and navy-tinted. A floating surface gets Lift; nothing gets a hard or offset shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do let the map fill the screen and lay information over it on signs and quiet white cards.",
+      "Do put the most important live numbers on a navy guide sign with its white inset keyline (2px white inside a 4px navy border, 12px radius).",
+      "Do use orange for construction, yellow for road closures and red for closures' roundel and roadblocks, drawn as real Malaysian works signs.",
+      "Do show upset only on the 7-step magenta scale, with a \"Calm\" to \"Very upset\" key nearby.",
+      "Do set times, counts, steps and settings in Fragment Mono, and residents' own words in Brygada 1918 italic inside curly quotes.",
+      "Do give every floating surface the Lift shadow and white cards the hairline edge.",
+      "Do write empty and night states as plain sentences that say what to try next.",
+      "Do keep a visible \"Made-up data\" tag on anything that is not showing a real run.",
+      "Do give every control the 2px navy focus outline (white on navy surfaces).",
+      "Do design and review at about 1280 to 1440px wide and on a projector.",
+      "Do keep one navy primary button with its white keyline per screen, and make everything else secondary, small or quiet.",
+      "Do show errors in ink: a 2px ink edge, an alert icon, what went wrong and how to fix it.",
+      "Do show work in progress with navy chevrons, and say in words how far along it is.",
+      "Do give each compared run its road-sign colour, its line style and a direct label, in the fixed order navy, green, brown, slate.",
+      "Do keep Stop apart from other controls, and say what stopping means before and after.",
+      "Do say why anything is unavailable (a disabled tick box, a faded run, an \"Off\" AI choice), next to it.",
+      "Do confirm in place before throwing work away, and offer Undo in the toast after a removal.",
+      "Do show loading as skeletons in the shape of the real content."
+    ],
+    "donts": [
+      "Don't add a dark mode or dark surfaces beyond the navy header and sign plates.",
+      "Don't use orange, yellow or red for anything that is not a disruption, including errors, warnings and progress.",
+      "Don't use big condensed display numbers; keep numbers at sign size in Familjen Grotesk.",
+      "Don't set app text in Brygada 1918 or residents' words in the interface face.",
+      "Don't wrap the map in a grid of grey dashboard cards; one side panel and one time bar is the whole frame.",
+      "Don't show a number the simulation did not compute, and don't use jargon on screen.",
+      "Don't use hard or offset shadows.",
+      "Don't tell compared runs apart by colour alone, and don't use the run colours for anything but run identity on Compare.",
+      "Don't design narrow or phone layouts.",
+      "Don't treat the dashed \"Prototype · show state\" box as part of the design."
+    ],
+    "decisions": [
+      "Laptop only. Design and review at about 1280 to 1440px wide and on a projector. Narrow and phone widths are out of scope.",
+      "Runs home is a table, not cards. Tick 2 to 4 finished runs to compare, rename in place, reuse a run's settings.",
+      "New run is one screen. The map editor fills the stage, the settings sit in the right panel, and Run sits at the bottom of that panel.",
+      "Live run. While a run is going, the viewer shows a live map that fills in as each quarter-day finishes. Stop sits apart from the other controls. Stopped runs can be replayed but not compared.",
+      "Run identity on Compare uses the road-sign set: navy, expressway green, tourist-sign brown and slate, each always paired with a line style (solid, dashed, dotted, dash-dot) and a direct label.",
+      "Errors keep the Works-Only Rule. They are ink, a 2px ink edge and an alert icon with words that say what went wrong and how to fix it, never roadworks red. \"Working\" states use navy chevrons, not orange.",
+      "The dashed \"Prototype · show state\" box on some prototype pages is a testing tool, not part of the design."
+    ]
+  }
+}

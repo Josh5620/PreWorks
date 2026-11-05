@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runs · Agent sandbox (prototype)</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&family=Fragment+Mono&family=Brygada+1918:ital,wght@1,400;1,500&display=swap">
+<link rel="stylesheet" href="system.css">
+<style>
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--hair)}
+.toolbar .search{width:280px}
+.toolbar .picked{margin-left:auto;display:flex;gap:10px;align-items:center}
+.renamebox{display:flex;gap:6px;align-items:center}
+.renamebox .input{height:34px;max-width:320px}
+td.sel{width:44px}
+.statuscell{display:grid;gap:6px;justify-items:start}
+.statuscell .why{font:400 12px/1.35 var(--ui);color:var(--ink-2);max-width:34ch}
+.skrow td{padding:16px 12px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M7 20v-7a4 4 0 0 1 4-4h7M14 5l4 4-4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M8 10l4 4 4-4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M8 14l4-4 4 4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-slash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6.5 17.5l11-11"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6M12 16.5v.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0V8zM12 16v5"/></symbol>
+  <symbol id="s-cn" viewBox="-1 -1 2 2"><rect x="-.6" y="-.6" width="1.2" height="1.2" rx=".1" transform="rotate(45)" fill="#F28C00" stroke="#1A1A1A" stroke-width=".1"/></symbol>
+  <symbol id="s-cl" viewBox="-1 -1 2 2"><circle r=".8" fill="#fff" stroke="#D3202F" stroke-width=".28"/><rect x="-.45" y="-.12" width=".9" height=".24" fill="#D3202F"/></symbol>
+  <symbol id="s-rb" viewBox="-1 -1 2 2"><rect x="-.9" y="-.45" width="1.8" height=".9" rx=".15" fill="#fff" stroke="#1A1A1A" stroke-width=".1"/><path d="M-.5 .45L-.1 -.45M.1 .45L.5 -.45" stroke="#D3202F" stroke-width=".25"/></symbol>
+</svg>
+
+<header class="band">
+  <a class="brand" href="runs.html"><span class="mark"><svg class="i" style="width:16px;height:16px"><use href="#i-turn"/></svg></span>Agent sandbox</a>
+  <nav aria-label="Main"><a href="runs.html" aria-current="page">Runs</a><a href="new-run.html">New run</a><a href="run-viewer.html">Viewer</a><a href="compare.html">Compare</a></nav>
+  <span class="spacer"></span>
+  <span class="mock">Made-up data</span>
+</header>
+
+<main class="page" id="page">
+  <div class="pagehead">
+    <h1>Runs</h1><span class="count" id="count"></span>
+    <div class="actions"><a class="btn primary" href="new-run.html"><svg class="i"><use href="#i-plus"/></svg>New run</a></div>
+  </div>
+  <div id="offline" class="offline" role="alert" hidden>
+    <svg class="i" style="width:26px;height:26px"><use href="#i-plug"/></svg>
+    <div><b>Can't reach the simulator</b><div class="subtle">It may not be running. Start the backend (see the README), then try again. Your runs are safe; they are stored on this computer.</div></div>
+    <button class="btn" id="retry">Try again</button>
+  </div>
+  <section class="card" id="listcard" aria-labelledby="listtitle">
+    <h2 class="sr" id="listtitle">All runs</h2>
+    <div class="toolbar">
+      <div class="field" style="gap:0"><label class="sr" for="q">Find a run by name</label><input class="input search" id="q" type="search" placeholder="Find a run by name"></div>
+      <div class="picked"><span class="tiny" id="pickhint">Tick 2 to 4 finished runs to compare them</span><a class="btn" id="cmp" aria-disabled="true" href="compare.html">Compare</a></div>
+    </div>
+    <div class="tablewrap" id="tablewrap"></div>
+  </section>
+</main>
+<div class="tip" id="tip" hidden></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="protostates" aria-label="Prototype only: show a state">Prototype · show state:
+  <button data-st="normal" aria-pressed="true">Normal</button><button data-st="empty">No runs yet</button><button data-st="loading">Loading</button><button data-st="offline">Simulator off</button>
+</div>
+
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const RUNS = [
+  { id: 1, name: "Roadblock and closure", status: "complete", ai: true, seed: 1, map: 1, res: 40, days: 30, dis: ["rb", "cn", "cl"], worst: 29, made: "2026-11-05T21:40" },
+  { id: 2, name: "Construction only", status: "complete", ai: true, seed: 1, map: 1, res: 40, days: 30, dis: ["cn"], worst: 22, made: "2026-11-05T20:12" },
+  { id: 3, name: "No disruptions (baseline)", status: "complete", ai: false, seed: 1, map: 1, res: 40, days: 30, dis: [], worst: 9, made: "2026-11-05T19:55" },
+  { id: 4, name: "Big closure, seed 2", status: "running", ai: true, seed: 2, map: 1, res: 40, days: 30, dis: ["cl"], done: 37, made: "2026-11-06T01:02" },
+  { id: 5, name: "Big closure, seed 3", status: "waiting", ai: true, seed: 3, map: 1, res: 40, days: 30, dis: ["cl"], made: "2026-11-06T01:03" },
+  { id: 6, name: "Night works test", status: "stopped", ai: true, seed: 1, map: 1, res: 40, days: 30, dis: ["cn", "rb"], done: 52, made: "2026-11-04T16:20" },
+  { id: 7, name: "Two roadblocks", status: "failed", ai: true, seed: 1, map: 2, res: 40, days: 30, dis: ["rb", "rb"], why: "The AI service stopped replying after quarter-day 18. Nothing was charged after that.", made: "2026-11-04T15:02" },
+  { id: 8, name: "Closure, 120 residents", status: "invalid", ai: true, seed: 1, map: 1, res: 120, days: 30, dis: ["cl"], worst: 31, lost: 4, made: "2026-11-03T11:47" },
+  { id: 9, name: "Construction, distance rule", status: "complete", ai: false, seed: 1, map: 1, res: 40, days: 30, dis: ["cn"], worst: 18, made: "2026-11-03T10:30" }
+];
+const sel = new Set(); let sort = { key: "made", dir: -1 }, q = "", renaming = null, view = "normal";
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmt = iso => { const d = new Date(iso); return d.getDate() + " " + MON[d.getMonth()] + ", " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const comparable = r => r.status === "complete";
+const whyNot = r => ({ running: "Still running. Wait until it finishes.", waiting: "Not started yet.", stopped: "Stopped early, so it can't be compared. It can still be replayed.", failed: "This run failed.", invalid: "More than 2% of AI replies were lost, so it is left out of comparisons." })[r.status];
+const SIGN = { rb: "s-rb", cn: "s-cn", cl: "s-cl" }, SIGNNAME = { rb: "Roadblock", cn: "Construction", cl: "Road closure" };
+function statusHTML(r) {
+  if (r.status === "complete") return '<span class="status complete"><svg class="i"><use href="#i-check"/></svg>Complete</span>';
+  if (r.status === "running") return '<span class="status running"><svg class="i"><use href="#i-clock"/></svg>Running <span class="mono">' + r.done + ' of ' + r.days * 4 + '</span></span><span class="progress small" aria-hidden="true"><i style="--p:' + (r.done / (r.days * 4) * 100).toFixed(1) + '%"></i></span>';
+  if (r.status === "waiting") return '<span class="status waiting"><svg class="i"><use href="#i-clock"/></svg>Waiting</span><span class="why">Starts when the run before it finishes.</span>';
+  if (r.status === "stopped") return '<span class="status stopped"><svg class="i"><use href="#i-slash"/></svg>Stopped <span class="mono">after ' + r.done + ' of ' + r.days * 4 + '</span></span><span class="why">Can be replayed, can\'t be compared.</span>';
+  if (r.status === "failed") return '<span class="status failed"><svg class="i"><use href="#i-alert"/></svg>Failed</span><span class="why">' + r.why + '</span>';
+  return '<span class="status invalid"><svg class="i"><use href="#i-alert"/></svg>Invalid</span><span class="why">' + r.lost + '% of AI replies were lost, so it is left out of comparisons.</span>';
+}
+function rows() {
+  let list = RUNS.filter(r => r.name.toLowerCase().includes(q.toLowerCase()));
+  list.sort((a, b) => {
+    const k = sort.key; let x = a[k], y = b[k];
+    if (k === "worst") { x = x ?? -1; y = y ?? -1; }
+    return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
+  });
+  return list;
+}
+function th(key, label, cls) {
+  const on = sort.key === key;
+  return '<th scope="col"' + (cls ? ' class="' + cls + '"' : '') + (on ? ' aria-sort="' + (sort.dir > 0 ? "ascending" : "descending") + '"' : '') + '><button data-sort="' + key + '">' + label + '<svg class="i sm"><use href="#' + (on ? (sort.dir > 0 ? "i-up" : "i-down") : "i-sort") + '"/></svg></button></th>';
+}
+function render() {
+  const wrap = $("#tablewrap");
+  $("#offline").hidden = view !== "offline";
+  document.querySelector(".toolbar").hidden = view === "empty";
+  if (view === "empty") {
+    $("#count").textContent = "0 runs";
+    wrap.innerHTML = '<div class="state"><h2>No runs yet</h2><p>Set up the town and its disruptions, choose who decides how residents react, then press Run. Finished runs are listed here.</p><a class="guidesign" href="new-run.html" style="text-decoration:none"><svg class="i"><use href="#i-turn"/></svg>Set up your first run</a></div>';
+    return;
+  }
+  if (view === "loading") {
+    $("#count").textContent = "Loading runs…";
+    wrap.innerHTML = '<table class="data" aria-busy="true"><thead><tr><th class="sel"></th><th>Run</th><th>Status</th><th>Decided by</th><th>Disruptions</th><th class="n">Worst</th><th>Made</th><th></th></tr></thead><tbody>'
+      + Array.from({ length: 6 }, () => '<tr class="skrow"><td></td><td><span class="sk" style="width:220px;height:14px"></span><span class="sk" style="width:160px;height:10px;margin-top:8px"></span></td><td><span class="sk" style="width:90px;height:22px;border-radius:999px"></span></td><td><span class="sk" style="width:70px;height:12px"></span></td><td><span class="sk" style="width:50px;height:14px"></span></td><td><span class="sk" style="width:28px;height:12px;margin-left:auto"></span></td><td><span class="sk" style="width:90px;height:12px"></span></td><td></td></tr>').join("")
+      + '</tbody></table>';
+    return;
+  }
+  const list = rows();
+  $("#count").textContent = RUNS.length + " runs" + (q ? " · " + list.length + " shown" : "");
+  if (!list.length) { wrap.innerHTML = '<div class="state"><h2>No run matches “' + q.replace(/</g, "&lt;") + '”</h2><p>Check the spelling, or clear the search to see all runs.</p><button class="btn" id="clearq">Clear search</button></div>'; $("#clearq").onclick = () => { q = ""; $("#q").value = ""; render(); }; return; }
+  wrap.innerHTML = '<table class="data"><thead><tr><th class="sel"><span class="sr">Pick to compare</span></th>' + th("name", "Run") + '<th scope="col">Status</th><th scope="col">Decided by</th><th scope="col">Disruptions</th>' + th("worst", "Worst", "n") + th("made", "Made") + '<th scope="col"><span class="sr">Actions</span></th></tr></thead><tbody>'
+    + list.map(r => {
+      const can = comparable(r), picked = sel.has(r.id);
+      const name = renaming === r.id
+        ? '<div class="renamebox"><label class="sr" for="rn">New name</label><input class="input" id="rn" value="' + r.name.replace(/"/g, "&quot;") + '"><button class="btn small" data-save="' + r.id + '">Save</button><button class="btn small quiet" data-cancel>Cancel</button></div>'
+        : '<a href="run-viewer.html' + (r.status === "running" ? '?live' : '') + '">' + r.name + '</a>';
+      return '<tr' + (picked ? ' aria-selected="true"' : '') + '><td class="sel"><label class="check" title="' + (can ? "Pick to compare" : whyNot(r)) + '"><input type="checkbox" data-pick="' + r.id + '"' + (picked ? " checked" : "") + (can ? "" : " disabled") + ' aria-label="Pick ' + r.name + ' to compare"></label></td>'
+        + '<td class="name">' + name + '<span class="set">residents seed ' + r.seed + ' · map seed ' + r.map + ' · ' + r.res + ' residents · ' + r.days + ' days</span></td>'
+        + '<td><div class="statuscell">' + statusHTML(r) + '</div></td>'
+        + '<td style="white-space:nowrap">' + (r.ai ? "AI model" : "Distance rule") + '</td>'
+        + '<td><span class="signs" aria-label="' + (r.dis.length ? r.dis.map(d => SIGNNAME[d]).join(", ") : "No disruptions") + '">' + (r.dis.length ? r.dis.map(d => '<svg><use href="#' + SIGN[d] + '"/></svg>').join("") : '<span class="tiny">None</span>') + '</span></td>'
+        + '<td class="n">' + (r.worst != null && r.status !== "stopped" ? r.worst + '<span class="tiny"> of 100</span>' : '<span class="tiny" title="Only finished runs have a worst moment">–</span>') + '</td>'
+        + '<td class="mono" style="font-size:12px;white-space:nowrap">' + fmt(r.made) + '</td>'
+        + '<td><div class="acts"><a class="btn small" href="run-viewer.html' + (r.status === "running" ? '?live' : '') + '"><svg class="i sm"><use href="#i-open"/></svg>' + (r.status === "running" ? "Watch" : "Open") + '</a>'
+        + '<button class="iconbtn" data-rename="' + r.id + '" aria-label="Rename ' + r.name + '" title="Rename"><svg class="i sm"><use href="#i-edit"/></svg></button>'
+        + '<a class="iconbtn" href="new-run.html?from=' + r.id + '" aria-label="Reuse the settings of ' + r.name + '" title="Reuse these settings"><svg class="i sm"><use href="#i-copy"/></svg></a></div></td></tr>';
+    }).join("") + '</tbody></table>';
+  wrap.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { const k = b.dataset.sort; sort = { key: k, dir: sort.key === k ? -sort.dir : (k === "name" ? 1 : -1) }; render(); });
+  wrap.querySelectorAll("[data-pick]").forEach(c => c.onchange = () => { const id = +c.dataset.pick; c.checked ? sel.add(id) : sel.delete(id); if (sel.size > 4) { sel.delete(id); c.checked = false; say("You can compare up to 4 runs at once."); } render(); const again = document.querySelector('[data-pick="' + id + '"]'); if (again) again.focus(); });
+  wrap.querySelectorAll("[data-rename]").forEach(b => b.onclick = () => { renaming = +b.dataset.rename; render(); const i = $("#rn"); i.focus(); i.select(); });
+  const rn = $("#rn");
+  if (rn) {
+    const save = () => { const r = RUNS.find(x => x.id === renaming), v = rn.value.trim(); if (v) { r.name = v; say("Renamed to “" + v + "”."); } renaming = null; render(); };
+    rn.onkeydown = e => { if (e.key === "Enter") save(); if (e.key === "Escape") { renaming = null; render(); } };
+    wrap.querySelector("[data-save]").onclick = save;
+    wrap.querySelector("[data-cancel]").onclick = () => { renaming = null; render(); };
+  }
+  const cmp = $("#cmp"), n = sel.size, ok = n >= 2 && n <= 4;
+  cmp.setAttribute("aria-disabled", String(!ok)); cmp.textContent = ok ? "Compare " + n + " runs" : "Compare";
+  cmp.href = "compare.html?runs=" + [...sel].join(",");
+  $("#pickhint").textContent = n === 0 ? "Tick 2 to 4 finished runs to compare them" : n === 1 ? "Tick one more finished run" : n + " picked";
+}
+$("#cmp").addEventListener("click", e => { if ($("#cmp").getAttribute("aria-disabled") === "true") { e.preventDefault(); say("Tick at least two finished runs first."); } });
+$("#q").addEventListener("input", e => { q = e.target.value; render(); });
+$("#retry").addEventListener("click", () => { const b = $("#retry"); b.textContent = "Trying…"; b.classList.add("busy"); setTimeout(() => { b.textContent = "Try again"; b.classList.remove("busy"); say("Still can't reach the simulator."); }, 900); });
+document.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => { view = b.dataset.st; document.querySelectorAll("[data-st]").forEach(o => o.setAttribute("aria-pressed", o === b)); render(); }));
+const toast = $("#toast"); let tt;
+function say(m) { toast.textContent = m; toast.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove("on"), 2800); }
+// the running run ticks along (made-up)
+setInterval(() => { const r = RUNS.find(x => x.status === "running"); if (!r || renaming) return; r.done = Math.min(r.days * 4, r.done + 1); if (r.done === r.days * 4) { r.status = "complete"; r.worst = 26; say("“" + r.name + "” finished."); const w = RUNS.find(x => x.status === "waiting"); if (w) { w.status = "running"; w.done = 0; } } if (view === "normal" && !document.activeElement.closest("#tablewrap")) render(); }, 1500);
+render();
+})();
+</script>
+</body>
+</html>
