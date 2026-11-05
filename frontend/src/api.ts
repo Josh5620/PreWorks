@@ -49,9 +49,8 @@ export type RequestDecider = NonNullable<GeneratedRunRequest['decider']>;
 export type Activation = NonNullable<GeneratedRunRequest['activation']>;
 export type CityMap = MapView;
 export type Place = MapPlace;
+export type PlaceKind = MapPlace['kind'];
 export type Frame = FramePositions;
-/** A position: a road tile `>= 0`, or `-1 - place_id` inside a place. */
-export type Position = number;
 
 /** The request body. Every field is sent, though the backend has defaults for each. */
 export type RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions'>> & {
@@ -59,7 +58,6 @@ export type RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions'>> & {
 };
 
 /** Tile codes in `CityMap.tiles`. */
-export const TILE_EMPTY = 0;
 export const TILE_ROAD = 1;
 export const TILE_BUILDING = 2;
 
@@ -229,9 +227,9 @@ export function exportUrl(runId: string): string {
 
 /** How each decider is named in the UI. */
 export const DECIDER_LABELS: Record<Decider, string> = {
-  none: 'Distance rule (no AI)',
-  rule: 'Rule-based pipeline',
-  scripted: 'Scripted (offline test)',
+  none: 'Distance rule',
+  rule: 'Rule decider (test)',
+  scripted: 'Scripted replies (test)',
   live: 'AI model',
   replay: 'Replay',
 };
@@ -258,8 +256,8 @@ export const STATUS_LABELS: Record<RunStatus, string> = {
 /** What a run's setup comes to, for a run nobody has named. */
 export function describeRun(run: { decider: Decider; config: RunConfig }): string {
   const kinds = (run.config.disruptions ?? []).map((d) => KIND_LABELS[d.kind]);
-  const what = kinds.length === 0 ? 'No disruption' : kinds.length === 1 ? kinds[0] : `${kinds.length} disruptions`;
-  const who = run.decider === 'none' ? 'no AI' : run.decider === 'live' ? 'AI model' : DECIDER_LABELS[run.decider];
+  const what = kinds.length === 0 ? 'No disruptions' : kinds.length === 1 ? kinds[0] : `${kinds.length} disruptions`;
+  const who = run.decider === 'none' ? 'distance rule' : run.decider === 'live' ? 'AI model' : 'test decider';
   return `${what}, ${who}, seed ${run.config.seed ?? '?'}`;
 }
 
@@ -275,10 +273,15 @@ export function residentsLabel(config: RunConfig): string {
     : 'Made-up test residents';
 }
 
+/** The population gate refused this many residents for this seed. */
+export function isGateError(message: string): boolean {
+  return /best of \d+ sets for \d+ agents/.test(message);
+}
+
 /** A backend message without its failure code ("placement: ..."), for reading. */
 export function plainError(message: string): string {
-  if (/best of \d+ sets for \d+ agents/.test(message)) {
-    return 'That is too few residents to match the survey with this seed. Try 40, or another seed.';
+  if (isGateError(message)) {
+    return 'With this many residents, this seed can’t match the survey closely enough. Try 40, or another seed.';
   }
   const text = message.replace(/^(placement|setup|auth|error|stopped):\s*/, '');
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -290,6 +293,15 @@ const PLACE_KINDS: Record<Place['kind'], string> = {
   shop: 'a shop',
   civic: 'a public building',
   park: 'a park',
+};
+
+/** Plural names for the map key: "Homes", "Workplaces". */
+export const PLACE_KIND_NAMES: Record<Place['kind'], string> = {
+  home: 'Homes',
+  work: 'Workplaces',
+  shop: 'Shops',
+  civic: 'Public buildings',
+  park: 'Parks',
 };
 
 export function placeLabel(map: CityMap | null, placeId: number): string {

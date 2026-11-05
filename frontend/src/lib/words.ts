@@ -1,0 +1,83 @@
+// Plain words for what the backend stores as codes.
+import { plainRefs, type CityMap, type DecisionEntry } from '../api';
+
+const ACTION_TEXT: Record<NonNullable<DecisionEntry['action']>, string> = {
+  do_nothing: 'does nothing',
+  talk_to: 'talks to',
+  share_news: 'shares news with',
+  move_to: 'goes to',
+  avoid: 'avoids',
+};
+
+const TRIGGER_TEXT: Record<NonNullable<DecisionEntry['trigger_kind']>, string> = {
+  onset: 'a disruption started',
+  change: 'a disruption changed',
+  ended: 'a disruption ended',
+  news: 'hearing news',
+  conversation: 'a conversation',
+  delay: 'being held up',
+  routine: 'their routine',
+};
+
+/** "talks to Resident 6", "goes to a shop", "thinks it over". */
+export function decisionText(d: DecisionEntry, map: CityMap | null): string {
+  if (d.call_kind === 'reflect') return 'thinks it over';
+  if (d.action === null) return 'made no decision';
+  return d.target ? `${ACTION_TEXT[d.action]} ${plainRefs(d.target, map)}` : ACTION_TEXT[d.action];
+}
+
+/** "after a disruption started", or null for a reflection. */
+export function triggerText(d: DecisionEntry): string | null {
+  return d.trigger_kind ? `after ${TRIGGER_TEXT[d.trigger_kind]}` : null;
+}
+
+/** The resident's own upset, out of 10, or null when the reply had none. */
+export function upsetOutOf10(d: DecisionEntry): number | null {
+  if (d.upset_raw === null) return null;
+  return Math.round(Math.max(0, Math.min(1, d.upset_raw)) * 10);
+}
+
+/** Badges for problems with an AI reply, in plain words. */
+export function replyBadges(d: DecisionEntry): string[] {
+  const out: string[] = [];
+  if (d.outcome === 'requeued') out.push('AI reply failed, tried again next quarter-day');
+  if (d.outcome === 'lost') out.push('AI reply lost');
+  if (d.outcome === 'applied' && d.attempts > 1) out.push(`AI needed ${d.attempts} tries`);
+  if (d.injected) out.push('test reply');
+  return out;
+}
+
+export const MEMORY_KINDS: Record<string, string> = {
+  observation: 'Noticed',
+  event: 'Went through',
+  conversation: 'Heard in a conversation',
+  news: 'Heard as news',
+  reflection: 'Concluded',
+};
+
+/** "mild", "moderate" or "severe" for a 0-1 strength. */
+export function strengthWord(v: number): string {
+  return v < 0.3 ? 'mild' : v < 0.7 ? 'moderate' : 'severe';
+}
+
+/** "3 days", "1 day and 2 quarter-days". */
+export function lengthText(ticks: number): string {
+  const d = Math.floor(ticks / 4);
+  const q = ticks % 4;
+  const days = d ? `${d} day${d > 1 ? 's' : ''}` : '';
+  const quarters = q ? `${q} quarter-day${q > 1 ? 's' : ''}` : '';
+  return [days, quarters].filter(Boolean).join(' and ') || '0 days';
+}
+
+/** "about 2 blocks" from a distance in tiles (a block is 5 tiles). */
+export function blocksText(tiles: number): string {
+  const b = Math.max(1, Math.round(tiles / 5));
+  return `about ${b} block${b > 1 ? 's' : ''}`;
+}
+
+/** "about 1 min 40 s". */
+export function durationText(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const m = Math.floor(s / 60);
+  return m ? `about ${m} min ${s % 60} s` : `about ${s} s`;
+}

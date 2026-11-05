@@ -1,0 +1,70 @@
+/* Design tokens from DESIGN.md ("The Street Under Works"). Light only, laptop only.
+   Orange, yellow and red are for disruptions only (the Works-Only Rule). */
+:root {
+  color-scheme: light;
+
+  /* guide-sign navy */
+  --navy: #102a4c;
+  --navy-2: #1b3a63;
+  --navy-ink: #c9d6e8;
+
+  /* ground, roads, paper, ink */
+  --ground: #edf0f2;
+  --road: #d4d9df;
+  --lane: #ffffff;
+  --paper: #ffffff;
+  --ink: #1a1a1a;
+  --ink-2: #4a5260;
+  --ink-3: #6b7280;
+  --hair: rgba(16, 42, 76, 0.14);
+  --field: rgba(16, 42, 76, 0.3);
+  --wash: #eef2f7;
+  --wash-2: #e9eef5;
+  --wash-soft: #f7f9fc;
+  --row-selected: #f2f5fa;
+  --divider: #e6eaf0;
+  --skeleton: #e6eaf0;
+
+  /* disruptions only */
+  --orange: #f28c00;
+  --yellow: #ffd200;
+  --red: #d3202f;
+  --ended: #9aa3af;
+
+  /* building kinds (backend kinds: home, work, shop, civic, park) */
+  --b-home: #e3e7eb;
+  --b-work: #dadfe7;
+  --b-shop: #e8e2d9;
+  --b-civic: #dce3ee;
+  --b-park: #d3e4d0;
+  --b-tree: #b9d3b4;
+
+  /* upset: CARTO Magenta, calm to very upset */
+  --m1: #f3cbd3;
+  --m2: #eaa9bd;
+  --m3: #dd88ac;
+  --m4: #ca699d;
+  --m5: #b14d8e;
+  --m6: #91357d;
+  --m7: #6c2167;
+
+  /* run identity on Compare: real Malaysian sign colours, always with a line style */
+  --run-1: #102a4c;
+  --run-2: #0b6b47;
+  --run-3: #8a5a2b;
+  --run-4: #5e6e86;
+
+  /* type */
+  --ui: 'Familjen Grotesk Variable', 'Familjen Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Fragment Mono', ui-monospace, Consolas, monospace;
+  --voice: 'Brygada 1918', Georgia, serif;
+
+  /* depth */
+  --lift: 0 1px 2px rgba(16, 42, 76, 0.1), 0 8px 22px rgba(16, 42, 76, 0.12);
+  --edge: inset 0 0 0 1px rgba(16, 42, 76, 0.14);
+
+  /* layout */
+  --band-h: 64px;
+  --gutter: 16px;
+  --panel-w: clamp(384px, 30vw, 448px);
+}
