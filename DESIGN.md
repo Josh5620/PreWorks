@@ -21,6 +21,7 @@ colors:
   ink-secondary: "#4A5260"
   ink-tertiary: "#6B7280"
   hairline: "rgba(16,42,76,.14)"
+  board-edge: "rgba(16,42,76,.20)"
   field-border: "rgba(16,42,76,.30)"
   wash: "#EEF2F7"
   wash-strong: "#E9EEF5"
@@ -163,13 +164,13 @@ components:
   card-quiet:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.sm}"
     padding: "16px 18px"
   button-primary:
     backgroundColor: "{colors.guide-navy}"
     textColor: "{colors.lane-white}"
     typography: "{typography.button}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.sm}"
     padding: "0 18px"
     height: "40px"
   button-primary-hover:
@@ -225,7 +226,7 @@ components:
     backgroundColor: "{colors.wash-strong}"
   icon-button:
     textColor: "{colors.ink-secondary}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.sm}"
     size: "32px"
   chip-jump:
     backgroundColor: "{colors.paper}"
@@ -274,19 +275,19 @@ components:
   radio-card:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.sm}"
     padding: "12px 14px"
   radio-card-selected:
     backgroundColor: "{colors.wash-soft}"
   note-info:
     backgroundColor: "{colors.wash-soft}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.sm}"
     padding: "12px 14px"
   note-warning:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.sm}"
     padding: "12px 14px"
   status-complete:
     backgroundColor: "{colors.paper}"
@@ -396,7 +397,8 @@ These four colours are used for run lines, their direct labels and leader lines,
 - **Paper** (paper): the white sign, the side panel, the time bar, cards, fields, popovers.
 - **Ink** (ink): main text, the white sign's keyline, outline and secondary buttons, the pressed speed or choice button, the toast, the failed status, error edges and messages, and the black edges and chevrons of disruption signs.
 - **Ink Secondary** (ink-secondary) and **Ink Tertiary** (ink-tertiary): explanations, meta lines, hints, timestamps and axis labels, in that order of importance.
-- **Hairline** (hairline): a navy-tinted line for card edges, panel dividers, chip borders and the info note's edge.
+- **Hairline** (hairline): a navy-tinted line for panel dividers, chip borders, the info note's edge and the edge of popovers.
+- **Board Edge** (board-edge): the 1px edge of a flat board (the cards on Runs and Compare, the New run settings panel, and the viewer's side panel and time bar). Stronger than a hairline so a board holds its shape without a shadow, weaker than a field border so it never reads as a control.
 - **Field Border** (field-border): a stronger navy-tinted line for text fields, steppers, selects, radio cards and disruption items, so things you can type into or pick read as controls. Hover takes it to navy at 50%.
 - **Wash** (wash): the hover fill on secondary buttons, icon buttons, stepper buttons and step buttons, and the background of inline code.
 - **Wash Strong** (wash-strong): the hover fill on the white on-navy button.
@@ -415,7 +417,7 @@ These four colours are used for run lines, their direct labels and leader lines,
 
 **The Road-Sign Run Rule.** On Compare, runs are told apart by navy, green, brown and slate in that order, and each colour always comes with its line style and a direct label at the line's end. Colour is never the only clue, and these colours never mean anything else.
 
-**The Quiet Card Rule.** Panels, the time bar, cards and popovers are white with a hairline edge. Navy plates are kept for the header, the headline state (the town-state sign, the Compare verdict) and the one way forward in an empty state, so the map stays the loudest thing on screen.
+**The Quiet Card Rule.** Panels, the time bar, cards and popovers are white and quiet: cards, the New run panel and the viewer's panel and time bar with a board edge, popovers with a hairline edge. Navy plates are kept for the header, the headline state (the town-state sign, the Compare verdict) and the one way forward in an empty state, so the map stays the loudest thing on screen.
 
 ## Typography
 
@@ -466,24 +468,25 @@ The React build has no narrow layouts (the prototype's collapse at 1120px was no
 
 ## Elevation & Depth
 
-Depth is a soft, navy-tinted lift that makes signs and cards float a little above the map, like plates mounted over a street. Everything rests on the flat map ground; nothing stacks more than one level, except popovers, the tooltip and the toast which use the same lift. Notes, fields, radio cards and disruption items inside a card are flat and drawn with keylines only.
+Two kinds of surface. Signs are plates mounted over the street: rounded, keylined and lifted on a soft, navy-tinted shadow. Boards are laid flat on the ground: the cards on Runs and Compare, the New run settings panel, and the viewer's side panel and time bar have no shadow at all, only a 1px board edge and a tight 6px corner, so the page reads as worked-on sheets rather than floating tiles, and the signs are the only things that stand up. Nothing stacks more than one level, except popovers, the tooltip and the toast which use the same lift. Notes, fields, radio cards and disruption items inside a board are flat and drawn with keylines only.
 
 ### Shadow Vocabulary
-- **Lift** (`box-shadow: 0 1px 2px rgba(16,42,76,.10), 0 8px 22px rgba(16,42,76,.12)`): every floating piece: signs, the side panel, the time bar, cards, the map key, tooltip and toast.
-- **Hairline edge** (`box-shadow: inset 0 0 0 1px rgba(16,42,76,.14)`): combined with Lift on white cards to give them a crisp edge against the pale ground.
+- **Lift** (`box-shadow: 0 1px 2px rgba(16,42,76,.10), 0 8px 22px rgba(16,42,76,.12)`): every floating piece: signs, the simulator-off banner, the map key and other popovers, tooltip and toast. Never on a board.
+- **Hairline edge** (`box-shadow: inset 0 0 0 1px rgba(16,42,76,.14)`): combined with Lift on popovers (the map key, run details, the resident finder) to give them a crisp edge.
+- **Board edge** (`border: 1px solid rgba(16,42,76,.20)`, no shadow): the cards on Runs and Compare, the New run settings panel, and the viewer's side panel and time bar.
 - **Sign keyline** (`box-shadow: inset 0 0 0 2px #fff` inside a 4px navy border): the white inset keyline of a guide sign, the verdict sign and the guide-sign link. The white sign (and the simulator-off banner) uses the reverse, a 1.5px ink keyline inside a 4px white border.
 - **Primary keyline** (`box-shadow: inset 0 0 0 2px navy, inset 0 0 0 3.5px #fff, 0 2px 6px rgba(16,42,76,.22)`): the primary button's white keyline and small drop.
 - **Play ring** (`box-shadow: inset 0 0 0 3px navy, inset 0 0 0 5px #fff, 0 2px 6px rgba(16,42,76,.25)`): the play button's keyline and small drop.
 - **Map plate shadow** (canvas: rgba(16,42,76,.28), blur 4, offset 1.5px down): under disruption signs, number tags and the selected-resident label on the map; removed when a disruption has not started yet.
 
 ### Named Rules
-**The Mounted Plate Rule.** Shadows are always soft and navy-tinted. A floating surface gets Lift; nothing gets a hard or offset shadow.
+**The Mounted Plate Rule.** Shadows are always soft and navy-tinted. A sign, or a popover floating over everything, gets Lift; a board resting on the ground gets none, only its edge. Nothing gets a hard or offset shadow.
 
 ## Shapes
 
-Corners are gently rounded and grow with the size of the piece: 4px for keys, badges, checkboxes, skeleton blocks, number tags on the map and focus rings; 6px for secondary buttons, fields, steppers, selects, segmented choices, nav items, the speed switch and the disruption number; 8px for the primary button, icon buttons, radio cards, notes, disruption items, the inline confirm, the run plate, tooltips and toasts; 12px for signs, cards, the side panel, the time bar and popovers. Chips, status badges, switches and the play and step buttons are fully round.
+Corners are gently rounded, and the corner says what kind of thing it is: 4px for keys, badges, checkboxes, skeleton blocks, number tags on the map and focus rings; 6px, the working corner, for everything on or inside a board: the boards themselves (cards, the New run panel, the viewer's panel and time bar), popovers, all buttons including the primary and icon buttons, fields, steppers, selects, segmented choices, radio cards, notes, disruption items, the inline confirm, the hint line, nav items, the speed switch and the disruption number, so nothing inside a board is rounder than the board; 8px for the run plate, tooltips and toasts; 12px for road signs only (the guide signs, the white sign, the verdict, the guide-sign link, the simulator-off banner). The jump from 6px to 12px is what tells a sign from a board. Chips, status badges, switches and the play and step buttons are fully round.
 
-Edges are drawn with keylines rather than heavy borders: a 2px white line inside navy plates (and a 2px white rule along the bottom of the header band), a 1.5px ink line on outline and secondary buttons, segmented choices, checkboxes, the white sign and warning notes, a 1px field border on controls you type into or pick, and a 1px navy-tinted hairline on cards and chips. A selected thing gets a 2px navy edge; a thing with an error gets a 2px ink edge. Disruption signs on the map follow real sign shapes: a rotated square diamond with a double ink border, a circular roundel with a bar, and a rounded rectangular board with diagonal stripes. An ended disruption turns white and gets a black diagonal slash; one that has not started is drawn faded at 45%.
+Edges are drawn with keylines rather than heavy borders: a 2px white line inside navy plates (and a 2px white rule along the bottom of the header band), a 1.5px ink line on outline and secondary buttons, segmented choices, checkboxes, the white sign and warning notes, a 1px field border on controls you type into or pick, a 1px board edge on cards and the side panels and time bar, and a 1px navy-tinted hairline on chips. A selected thing gets a 2px navy edge; a thing with an error gets a 2px ink edge. Disruption signs on the map follow real sign shapes: a rotated square diamond with a double ink border, a circular roundel with a bar, and a rounded rectangular board with diagonal stripes. An ended disruption turns white and gets a black diagonal slash; one that has not started is drawn faded at 45%.
 
 Diagonal hatching means "not there yet": the 45° navy hatch on the part of the timeline that has not run, and the light grey hatch inside the Waiting and Invalid status badges.
 
@@ -500,7 +503,7 @@ Road signs laid over the map. They are the system's main way to show headline st
 - **Guide-sign link (empty states):** a navy guide sign that is a link: a 26px turn-arrow icon and a short destination in 600 at 18px ("Set up your first run"). Hover deepens the navy. It is the single way forward from an empty page.
 
 ### Buttons
-- **Primary:** navy fill, white text (600, 14px), 8px radius, at least 40px tall, 18px side padding, with a white inset keyline (the primary keyline shadow). Hover deepens to guide-navy-hover with the same keyline. One per screen: "New run" on Runs, "Run" at the foot of the New run panel (full width, 46px). Disabled stays navy at 45% opacity; while working it says what it is doing ("Starting the run…") with a progress cursor.
+- **Primary:** navy fill, white text (600, 14px), 6px radius, at least 40px tall, 18px side padding, with a white inset keyline (the primary keyline shadow). Hover deepens to guide-navy-hover with the same keyline. One per screen: "New run" on Runs, "Run" at the foot of the New run panel (full width, 46px). Disabled stays navy at 45% opacity; while working it says what it is doing ("Starting the run…") with a progress cursor.
 - **Secondary:** white, 1.5px ink inset line, 6px radius, at least 36px tall, 600 14px ink text; hover fills with wash. Used for "Compare", "Try again", "Clear search". A link styled as a button that is not available yet uses aria-disabled at 45% opacity and explains itself in a toast when pressed.
 - **Small:** the secondary button at 30px tall, 10px padding and 13px text, often with a 15px icon: "Open", "Watch", "Move", "Remove", "Save", "Change and clear".
 - **Quiet:** navy, underlined text with a 3px offset, no box, 600 weight; hover gives a wash fill. For the softer of two choices ("Cancel", "Keep the current town") or a fix inside a message ("Use 40").
@@ -510,7 +513,7 @@ Road signs laid over the map. They are the system's main way to show headline st
 - **Outline button** (on white surfaces): 1.5px ink border, 6px radius, at least 30px tall. When pressed or expanded it fills with ink and the text turns white.
 - **Speed switch:** a segmented group of outline buttons in readout type with shared borders; the selected speed is filled with ink. It sits right after step forward in the time bar, so play and speed are found together. Keys 1 to 4 set it from anywhere on the page, the timeline included.
 - **On-navy button** ("Export data"): white fill, navy text and icon, 600 at 14px; hover goes to wash-strong.
-- **Icon button:** a 32px square with 8px radius, ink-secondary icon; hover gives a wash fill and ink icon. Always has a label for screen readers and a tooltip title ("Rename", "Reuse these settings").
+- **Icon button:** a 32px square with 6px radius, ink-secondary icon; hover gives a wash fill and ink icon. Always has a label for screen readers and a tooltip title ("Rename", "Reuse these settings").
 - **Text link button:** navy, 600 at 13px, underlined with a 3px offset ("Show 16 later reactions", "Follow live").
 - **Focus:** a 2px navy outline offset by 2px on every control; on navy surfaces the outline turns white.
 
@@ -535,10 +538,10 @@ Work in progress is a navy bar with moving white chevron stripes (white at 28%, 
 While a list loads, the real table frame and its headings are drawn, and each cell holds a skeleton block in the shape of what will arrive (a name and settings line, a pill for the status, short bars for numbers), 4px radius, shimmering from skeleton to #F1F3F6 over 1.4s. The count reads "Loading runs…" and the table is marked busy. The shimmer stops under reduced-motion settings.
 
 ### Cards / Containers
-- **Corner Style:** 12px.
+- **Corner Style:** 6px (cards, the New run panel, the viewer's panel and time bar).
 - **Background:** white.
-- **Shadow Strategy:** Lift plus the hairline edge (see Elevation & Depth).
-- **Border:** none beyond the hairline edge; inside, sections are divided by 1px hairlines.
+- **Shadow Strategy:** none. A card is a board laid flat on the ground (see Elevation & Depth).
+- **Border:** a 1px board edge; inside, sections are divided by 1px hairlines.
 - **Internal Padding:** 16px top, 18px sides and 12px bottom for headers (with a hairline under them); 16 to 18px for bodies.
 
 ### Decision entry
@@ -552,17 +555,17 @@ Every field is a label (500, 13px, ink) above the control and, where useful, a h
 - **Resident finder:** a small 32px button with a field border ("Choose…" or "Resident 6") and its label before it, opening a listbox popover (190px wide, up to 300px tall). Arrow keys only move the highlight (wash fill, navy text); Enter, Space or a click picks, so the map never jumps while someone is still looking. The resident on show is in 650 weight with a navy tick.
 - **Range (strength):** a 6px track, navy up to the value and road surface after it, with a 20px white thumb ringed in 2px navy. The value sits to the right in mono 13px with a word ("0.80 · severe"), and the same word is read to screen readers.
 - **Segmented choice:** a row of buttons inside a 1.5px ink border at 6px radius, separated by 1.5px ink lines, 500 13px, at least 34px tall; the chosen one fills with ink. A small mono suffix may follow the word at 75% opacity ("Standard 41×31").
-- **Radio cards ("Who decides"):** stacked 8px-radius cards with a 1px field border, 8px apart. Each has an 18px ring, a title (600, 14px), a description (13px, ink-secondary) and a cost line in mono 12px ink-tertiary ("Instant · free", "About 1½ to 3 minutes · a few cents"). Hover turns the edge navy; the chosen card gets a 2px navy edge, a wash-soft fill and a navy dot in its ring. Arrow keys move between cards. An unavailable card fades to 50% and says why inside it in bold, with how to fix it.
+- **Radio cards ("Who decides"):** stacked 6px-radius cards with a 1px field border, 8px apart. Each has an 18px ring, a title (600, 14px), a description (13px, ink-secondary) and a cost line in mono 12px ink-tertiary ("Instant · free", "About 1½ to 3 minutes · a few cents"). Hover turns the edge navy; the chosen card gets a 2px navy edge, a wash-soft fill and a navy dot in its ring. Arrow keys move between cards. An unavailable card fades to 50% and says why inside it in bold, with how to fix it.
 - **Checkbox:** an 18px square, 4px radius, 1.5px ink edge; ticked it fills navy with a white tick. Disabled at 40%, with the reason given nearby or in its title.
 - **Switch:** a 38 by 22px pill track, road surface when off and navy when on, with a 16px white knob that slides in 0.15s. The label (500, 14px) sits on the left with a 12px ink-tertiary explanation under it.
 - **Disclosure:** a hairline rule above, then a summary in 650 14px with a small ink-secondary chevron that turns from right to down, and a quiet note after it ("for testing the app, not for studies"). Used for Developer options, kept closed by default.
 - **Error:** the control's edge becomes a 2px ink line. The hint is replaced by the message: a 15px alert icon, then what went wrong in 600 13px ink, then how to fix it in 400 ink-secondary, sometimes with a quiet fix button ("Use 40"). Pressing Run with a problem moves focus to the first bad field and a toast says "Fix the marked field before running."
 
 ### Inline confirm
-When a change would throw work away (changing the map seed or size clears the placed disruptions), a box appears in place under the control instead of a dialog: 8px radius, a 1.5px ink keyline, the consequence in bold ("Changing the map size clears your 3 disruptions.") with the reason after it, then a small button for the change ("Change and clear") and a quiet button to back out ("Keep the current town"). Focus moves to it.
+When a change would throw work away (changing the map seed or size clears the placed disruptions), a box appears in place under the control instead of a dialog: 6px radius, a 1.5px ink keyline, the consequence in bold ("Changing the map size clears your 3 disruptions.") with the reason after it, then a small button for the change ("Change and clear") and a quiet button to back out ("Keep the current town"). Focus moves to it.
 
 ### Notes
-- **Info note:** wash-soft fill, hairline edge, 8px radius, 12px 14px padding, a 20px info icon then 14px text. For advice ("Before trusting a small difference, repeat each run with two or three other residents seeds…").
+- **Info note:** wash-soft fill, hairline edge, 6px radius, 12px 14px padding, a 20px info icon then 14px text. For advice ("Before trusting a small difference, repeat each run with two or three other residents seeds…").
 - **Warning note:** white with a 1.5px ink keyline, an alert icon, a bold first sentence that names the problem and plain text after it that says what it means. For "These runs differ in more than their disruptions", and the simulator-off message inside the New run panel.
 
 ### Simulator-off banner
@@ -591,12 +594,12 @@ One card holding a toolbar and the table.
 
 ### Map editor (New run)
 - **Tool sign:** a white sign with the word "Place" (600, 13px) and a segmented group of four tools, each with its icon: Select (pointer), Roadblock, Road closure and Construction (their own 16px signs). The chosen tool fills with ink.
-- **Hint line:** beside the tool sign, a translucent white box (8px radius, hairline edge, up to 520px) set in the interface face (400, 13px, ink-secondary; it is instructions, not a readout), with a bold lead ("Road closure:") and the next step ("now click where it ends, on the same straight road. Esc to cancel."). When a click is refused it switches to a white box with a 1.5px ink keyline and says why and what to do instead. It is announced to screen readers.
+- **Hint line:** beside the tool sign, a translucent white box (6px radius, hairline edge, up to 520px) set in the interface face (400, 13px, ink-secondary; it is instructions, not a readout), with a bold lead ("Road closure:") and the next step ("now click where it ends, on the same straight road. Esc to cancel."). When a click is refused it switches to a white box with a 1.5px ink keyline and says why and what to do instead. It is announced to screen readers.
 - **Placement outlines:** under the pointer (or the keyboard cursor), a spot that would work gets a 2px solid navy square; a refused spot gets a 2px dashed ink square, a not-allowed cursor and the tooltip with the reason. While drawing a closure, the tiles between its start and the pointer show as small navy squares when the line is allowed and grey (#8A919C) squares when it is not, and the start tile keeps a navy outline. The keyboard cursor is a 2.5px navy square just outside the tile; arrow keys move it (Shift moves five) and Enter places.
 - **Number tags:** each placed disruption gets a 15px navy rounded square (4px) with its number in white mono 10px, up and to the right of its sign, with the map plate shadow. The same number appears on its item in the panel.
 - **Selected disruption:** a dashed navy rectangle (5 on, 4 off) drawn around all its tiles.
 - **Slowed-road area around construction:** the road tiles within a diamond-shaped reach of the building are tinted roadworks orange at 20%, and the building itself at 45%. The reach grows with strength (1 to 4 tiles, plus one), so the strength slider visibly widens it.
-- **Disruption list:** in the panel, one 8px-radius item per disruption with a 1px field border. Its head shows the number on a 22px navy square (6px radius, mono 12px white), the sign, the name (600, 14px, with a tile count for closures), when it starts and how long it lasts (12px ink-secondary) and its strength word (mono 11px ink-tertiary). The selected item has a 2px navy edge; an item with a problem has a 2px ink edge. Clicking a sign on the map selects its item, and the reverse.
+- **Disruption list:** in the panel, one 6px-radius item per disruption with a 1px field border. Its head shows the number on a 22px navy square (6px radius, mono 12px white), the sign, the name (600, 14px, with a tile count for closures), when it starts and how long it lasts (12px ink-secondary) and its strength word (mono 11px ink-tertiary). The selected item has a 2px navy edge; an item with a problem has a 2px ink edge. Clicking a sign on the map selects its item, and the reverse.
 - **Disruption editor:** opening an item reveals, under a divider, the strength range, "Starts on day" (stepper) with "At" (part of day select) side by side, "Lasts (days)" (stepper, with the end time as its hint or an ink error if it runs past the end of the run), then small Move and Remove buttons at opposite ends. Move hands back to the map with the hint line explaining the next click. Remove shows a toast with Undo.
 
 ### Compare page

@@ -62,6 +62,8 @@
   /* depth */
   --lift: 0 1px 2px rgba(16, 42, 76, 0.1), 0 8px 22px rgba(16, 42, 76, 0.12);
   --edge: inset 0 0 0 1px rgba(16, 42, 76, 0.14);
+  /* the edge of a flat board (cards, the New run panel): stronger than a hairline, weaker than a field */
+  --board: rgba(16, 42, 76, 0.2);
 
   /* layout */
   --band-h: 64px;

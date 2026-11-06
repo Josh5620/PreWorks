@@ -158,10 +158,12 @@
   gap: 10px;
   align-items: center;
 }
+/* Cards are boards laid flat on the ground: a crisp edge, a tight corner, no lift.
+   Only road signs are rounded and lifted. */
 .card {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: var(--edge), var(--lift);
+  border: 1px solid var(--board);
+  border-radius: 6px;
 }
 .card > header {
   padding: 16px 18px 12px;
@@ -211,7 +213,7 @@
   box-shadow: inset 0 0 0 2px var(--navy), inset 0 0 0 3.5px #fff, 0 2px 6px rgba(16, 42, 76, 0.22);
   padding: 0 18px;
   min-height: 40px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .btn.primary:hover {
   background: var(--navy-2);
@@ -252,7 +254,7 @@
   flex: none;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: grid;
   place-items: center;
   color: var(--ink-2);
@@ -477,7 +479,7 @@ input[type='range']::-moz-range-thumb {
   align-items: start;
   text-align: left;
   padding: 12px 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: inset 0 0 0 1px var(--field);
   background: #fff;
   width: 100%;
@@ -669,7 +671,7 @@ fieldset {
   display: grid;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: inset 0 0 0 1.5px var(--ink);
   font: 400 13px/1.4 var(--ui);
 }
@@ -685,7 +687,7 @@ fieldset {
   gap: 10px;
   align-items: start;
   padding: 12px 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: inset 0 0 0 1px var(--hair);
   background: var(--wash-soft);
   font: 400 14px/1.45 var(--ui);
@@ -944,7 +946,7 @@ a.guidesign:hover {
   position: absolute;
   z-index: 30;
   background: #fff;
-  border-radius: 12px;
+  border-radius: 6px;
   box-shadow: var(--edge), var(--lift);
 }
 @media (prefers-reduced-motion: reduce) {

@@ -652,12 +652,17 @@
       {
         "name": "lift",
         "value": "0 1px 2px rgba(16,42,76,.10), 0 8px 22px rgba(16,42,76,.12)",
-        "purpose": "Every floating surface: signs, panel, time bar, popovers, tooltip, toast."
+        "purpose": "Every floating surface: signs, popovers, tooltip, toast. Never on a board."
       },
       {
         "name": "hairline-edge",
         "value": "inset 0 0 0 1px rgba(16,42,76,.14)",
-        "purpose": "Crisp edge on white cards, combined with lift."
+        "purpose": "Crisp edge on popovers, combined with lift."
+      },
+      {
+        "name": "board-edge",
+        "value": "border: 1px solid rgba(16,42,76,.20)",
+        "purpose": "The only edge of a flat board (cards on Runs and Compare, the New run panel, the viewer's panel and time bar). No shadow."
       },
       {
         "name": "sign-keyline-navy",
@@ -827,7 +832,7 @@
       "refersTo": "card-quiet",
       "description": "A quiet white panel card holding a resident decision: name line, their words in Brygada italic, a plain reason and a meta line.",
       "html": "<div class=\"ds-card\"><h2>What residents decided</h2><div class=\"ds-when\">Day 6, morning</div><button class=\"ds-entry\"><span class=\"ds-who\"><span class=\"ds-dot\" style=\"background:#CA699D\"></span>Resident 39 talks to Resident 4</span><span class=\"ds-voice\">“The road to the shop is shut again. I had to walk all the way round the block.”</span><span class=\"ds-why\">Lives across town from the road closure.</span><span class=\"ds-meta\"><span>Upset 3 of 10</span><span class=\"ds-sep\">after a disruption started</span><span class=\"ds-badge\">AI needed 2 tries</span></span></button></div>",
-      "css": ".ds-card{background:#fff;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(16,42,76,.14),0 1px 2px rgba(16,42,76,.10),0 8px 22px rgba(16,42,76,.12);padding:16px 18px 18px;max-width:448px;font-family:'Familjen Grotesk','Segoe UI',system-ui,sans-serif;color:#1A1A1A}.ds-card h2{font-size:17px;font-weight:650;line-height:1.25;letter-spacing:-.005em;margin:0}.ds-when{font:400 12px/1.35 'Fragment Mono',ui-monospace,monospace;color:#6B7280;margin-top:3px}.ds-entry{display:grid;gap:7px;padding:14px 0;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ds-entry:hover .ds-who{color:#102A4C;text-decoration:underline;text-underline-offset:3px}.ds-entry:focus-visible{outline:2px solid #102A4C;outline-offset:2px;border-radius:4px}.ds-who{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:1.25}.ds-dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px #102A4C}.ds-voice{font:italic 400 19px/1.38 'Brygada 1918',Georgia,serif}.ds-why{font-size:13px;line-height:1.45;color:#4A5260}.ds-meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;line-height:1.35;color:#6B7280}.ds-sep::before{content:\"·\";margin-right:8px}.ds-badge{font:400 11px/1 'Fragment Mono',ui-monospace,monospace;border:1px solid #6B7280;border-radius:4px;padding:3px 5px;color:#4A5260}"
+      "css": ".ds-card{background:#fff;border:1px solid rgba(16,42,76,.20);border-radius:6px;padding:16px 18px 18px;max-width:448px;font-family:'Familjen Grotesk','Segoe UI',system-ui,sans-serif;color:#1A1A1A}.ds-card h2{font-size:17px;font-weight:650;line-height:1.25;letter-spacing:-.005em;margin:0}.ds-when{font:400 12px/1.35 'Fragment Mono',ui-monospace,monospace;color:#6B7280;margin-top:3px}.ds-entry{display:grid;gap:7px;padding:14px 0;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ds-entry:hover .ds-who{color:#102A4C;text-decoration:underline;text-underline-offset:3px}.ds-entry:focus-visible{outline:2px solid #102A4C;outline-offset:2px;border-radius:4px}.ds-who{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;line-height:1.25}.ds-dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px #102A4C}.ds-voice{font:italic 400 19px/1.38 'Brygada 1918',Georgia,serif}.ds-why{font-size:13px;line-height:1.45;color:#4A5260}.ds-meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;line-height:1.35;color:#6B7280}.ds-sep::before{content:\"·\";margin-right:8px}.ds-badge{font:400 11px/1 'Fragment Mono',ui-monospace,monospace;border:1px solid #6B7280;border-radius:4px;padding:3px 5px;color:#4A5260}"
     },
     {
       "name": "Tooltip",
@@ -851,7 +856,7 @@
       "refersTo": "radio-card",
       "description": "Stacked choice cards with a ring, title, description and mono cost line; the chosen card has a 2px navy edge.",
       "html": "<div class=\"ds-choices\" role=\"radiogroup\" aria-label=\"Who decides\"><button class=\"ds-choice\" role=\"radio\" aria-checked=\"false\"><span class=\"ds-ring\"></span><span><b>Distance rule (no AI)</b><span class=\"ds-d\">Residents get upset by how close they live or work to a disruption.</span><span class=\"ds-cost\">Instant · free</span></span></button><button class=\"ds-choice\" role=\"radio\" aria-checked=\"true\"><span class=\"ds-ring\"></span><span><b>AI model</b><span class=\"ds-d\">An AI picks each resident's reaction and says why, in their own words.</span><span class=\"ds-cost\">About 1½ to 3 minutes · a few cents</span></span></button></div>",
-      "css": ".ds-choices{display:grid;gap:8px;max-width:420px}.ds-choice{display:grid;grid-template-columns:20px 1fr;gap:10px;text-align:left;padding:12px 14px;border:0;border-radius:8px;background:#fff;color:#1A1A1A;box-shadow:inset 0 0 0 1px rgba(16,42,76,.30);cursor:pointer;font-family:'Familjen Grotesk',system-ui,sans-serif}.ds-choice:hover{box-shadow:inset 0 0 0 1px #102A4C}.ds-choice:focus-visible{outline:2px solid #102A4C;outline-offset:2px}.ds-choice[aria-checked=\"true\"]{box-shadow:inset 0 0 0 2px #102A4C;background:#F7F9FC}.ds-ring{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #1A1A1A;display:grid;place-items:center;margin-top:1px}.ds-choice[aria-checked=\"true\"] .ds-ring{box-shadow:inset 0 0 0 1.5px #102A4C}.ds-choice[aria-checked=\"true\"] .ds-ring::after{content:\"\";width:10px;height:10px;border-radius:50%;background:#102A4C}.ds-choice b{display:block;font:600 14px/1.25 'Familjen Grotesk',system-ui,sans-serif}.ds-d{display:block;font:400 13px/1.4 'Familjen Grotesk',system-ui,sans-serif;color:#4A5260;margin-top:2px}.ds-cost{display:block;font:400 12px/1.35 'Fragment Mono',ui-monospace,Consolas,monospace;color:#6B7280;margin-top:6px}"
+      "css": ".ds-choices{display:grid;gap:8px;max-width:420px}.ds-choice{display:grid;grid-template-columns:20px 1fr;gap:10px;text-align:left;padding:12px 14px;border:0;border-radius:6px;background:#fff;color:#1A1A1A;box-shadow:inset 0 0 0 1px rgba(16,42,76,.30);cursor:pointer;font-family:'Familjen Grotesk',system-ui,sans-serif}.ds-choice:hover{box-shadow:inset 0 0 0 1px #102A4C}.ds-choice:focus-visible{outline:2px solid #102A4C;outline-offset:2px}.ds-choice[aria-checked=\"true\"]{box-shadow:inset 0 0 0 2px #102A4C;background:#F7F9FC}.ds-ring{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #1A1A1A;display:grid;place-items:center;margin-top:1px}.ds-choice[aria-checked=\"true\"] .ds-ring{box-shadow:inset 0 0 0 1.5px #102A4C}.ds-choice[aria-checked=\"true\"] .ds-ring::after{content:\"\";width:10px;height:10px;border-radius:50%;background:#102A4C}.ds-choice b{display:block;font:600 14px/1.25 'Familjen Grotesk',system-ui,sans-serif}.ds-d{display:block;font:400 13px/1.4 'Familjen Grotesk',system-ui,sans-serif;color:#4A5260;margin-top:2px}.ds-cost{display:block;font:400 12px/1.35 'Fragment Mono',ui-monospace,Consolas,monospace;color:#6B7280;margin-top:6px}"
     },
     {
       "name": "Run Status Badges and Progress Chevrons",
@@ -867,7 +872,7 @@
       "refersTo": "note-warning",
       "description": "Info note on a soft wash, warning note with an ink keyline; both in ink, never roadworks colours.",
       "html": "<div class=\"ds-note ds-warn\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5v6M12 16.5v.01\"/></svg><div><b>These runs differ in more than their disruptions.</b> They use different residents seeds (1 and 2). Part of the gap may come from that, not from the disruptions.</div></div><div class=\"ds-note\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v5.5M12 7.5v.01\"/></svg><div>Before trusting a small difference, repeat each run with two or three other residents seeds and compare again.</div></div>",
-      "css": ".ds-note{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;padding:12px 14px;margin-bottom:10px;border-radius:8px;background:#F7F9FC;box-shadow:inset 0 0 0 1px rgba(16,42,76,.14);font:400 14px/1.45 'Familjen Grotesk',system-ui,sans-serif;color:#1A1A1A;max-width:640px}.ds-note b{font-weight:600}.ds-warn{background:#fff;box-shadow:inset 0 0 0 1.5px #1A1A1A}"
+      "css": ".ds-note{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;padding:12px 14px;margin-bottom:10px;border-radius:6px;background:#F7F9FC;box-shadow:inset 0 0 0 1px rgba(16,42,76,.14);font:400 14px/1.45 'Familjen Grotesk',system-ui,sans-serif;color:#1A1A1A;max-width:640px}.ds-note b{font-weight:600}.ds-warn{background:#fff;box-shadow:inset 0 0 0 1.5px #1A1A1A}"
     },
     {
       "name": "Empty State with Guide-Sign Link",
@@ -937,7 +942,7 @@
       },
       {
         "name": "The Mounted Plate Rule",
-        "body": "Shadows are always soft and navy-tinted. A floating surface gets Lift; nothing gets a hard or offset shadow.",
+        "body": "Shadows are always soft and navy-tinted. A sign, or a popover floating over everything, gets Lift; a board resting on the ground gets none, only its edge. Nothing gets a hard or offset shadow.",
         "section": "elevation"
       }
     ],

@@ -268,7 +268,8 @@ function TimeBar(p: Props) {
           </svg>
           <div className="days mono" aria-hidden="true">
             {dayMarks(Math.ceil(p.nTicks / 4), (span * 4) / p.nTicks)
-              .filter((d, i, all) => i === 0 || (cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > 44 && cx((d - 1) * 4) <= w - 28))
+              // "Day 1" is left-aligned and the rest are centred, so the label after it needs more room.
+              .filter((d, i, all) => i === 0 || (cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > (all[i - 1] === 1 ? 66 : 44) && cx((d - 1) * 4) <= w - 28))
               .map((d) => (
                 <span key={d} style={{ left: cx((d - 1) * 4) }} className={d === 1 ? 'first' : undefined}>
                   Day {d}
