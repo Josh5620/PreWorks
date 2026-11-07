@@ -42,3 +42,9 @@ reports/
 # Browser test output (npm run e2e)
 frontend/test-results/
 frontend/playwright-report/
+
+# Design-tool working files (impeccable mocks, reviews, design system, prototype): local only
+.impeccable/
+DESIGN.md
+PRODUCT.md
+prototype/
