@@ -14,21 +14,21 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sandbox.api.app import create_app
-from sandbox.domain.citymap import generate_map
+from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
 from sandbox.runner import db
 from sandbox.settings import Settings, get_settings
 
-CITY = generate_map(1)
+CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
 ROADBLOCK = {
     "kind": "roadblock",
-    "tiles": [CITY.tile(20, 15)],
+    "tiles": [CITY.tile(15, 10)],
     "severity": 0.8,
     "start_tick": 1,
     "duration": 4,
 }
 CLOSURE = {
     "kind": "road_closure",
-    "tiles": [CITY.tile(x, 15) for x in range(21, 24)],
+    "tiles": [CITY.tile(x, 10) for x in range(16, 19)],
     "severity": 0.8,
     "start_tick": 1,
     "duration": 4,
@@ -384,25 +384,27 @@ def test_a_road_closure_runs_through_the_api(client):
     body = wait_for(client, run_id)
     assert body["status"] == "complete", body["failure_reason"]
     assert body["config"]["disruptions"][0]["tiles"] == CLOSURE["tiles"]
-    bent = {**CLOSURE, "tiles": [CITY.tile(21, 15), CITY.tile(22, 16)]}
+    bent = {**CLOSURE, "tiles": [CITY.tile(16, 10), CITY.tile(17, 11)]}
     response = client.post("/api/runs", json={**SHORT, "disruptions": [bent]})
     assert response.status_code == 400
 
 
-@pytest.mark.parametrize(("width", "height"), [(31, 21), (51, 41)])
+@pytest.mark.parametrize(("width", "height"), [(21, 21), (41, 31)])
 def test_a_map_size_reaches_the_map_and_the_run(client, width, height):
-    """GET /api/map and a run both take the size; the run records it."""
+    """GET /api/map and a run both take the size; the run records it with a road every 10
+    tiles."""
     body = client.get("/api/map", params={"seed": 1, "width": width, "height": height}).json()
     assert (body["width"], body["height"]) == (width, height)
     assert len(body["tiles"]) == width * height
     run_id = start(client, disruptions=[], map_width=width, map_height=height, ticks=4)
     run = wait_for(client, run_id)
     assert run["status"] == "complete", run["failure_reason"]
-    assert (run["config"]["map"]["width"], run["config"]["map"]["height"]) == (width, height)
+    m = run["config"]["map"]
+    assert (m["width"], m["height"], m["block"]) == (width, height, 10)
 
 
 def test_a_map_size_the_grid_cannot_make_is_refused(client):
-    """Width - 1 must be a multiple of the block size: 33 is a 400, with nothing created."""
+    """Width - 1 must be a multiple of the block size (10): 33 is a 400, with nothing created."""
     assert client.get("/api/map", params={"width": 33}).status_code == 400
     response = client.post("/api/runs", json={**SHORT, "disruptions": [], "map_width": 33})
     assert response.status_code == 400

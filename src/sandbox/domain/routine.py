@@ -73,8 +73,12 @@ def distance_to(field: Sequence[int], place: Place) -> int:
     return min(reached) if reached else UNREACHABLE
 
 
-def assign_destinations(city: CityMap, specs: Sequence[AgentSpec], seed: int) -> list[Destinations]:
-    """Home, workplace and nearby shops for each agent, in agent-id order.
+def assign_destinations(
+    city: CityMap, specs: Sequence[AgentSpec], seed: int, extra: int = 0
+) -> list[Destinations]:
+    """Home, workplace and nearby shops for each agent, in agent-id order, then for `extra`
+    traffic-only agents. These are drawn after the residents from the same streams, so the
+    residents' own destinations do not depend on how many traffic-only agents there are.
 
     Home: drawn among all HOME places, without replacement while any are unused; once every
     home is taken, homes are reused (drawn with replacement).
@@ -92,7 +96,7 @@ def assign_destinations(city: CityMap, specs: Sequence[AgentSpec], seed: int) ->
     works = city.places_of(PlaceKind.WORK)
     shops = city.places_of(PlaceKind.SHOP)
     out = []
-    for _spec in ordered:
+    for _ in range(len(ordered) + extra):
         unused = [h for h in homes if h not in used]
         home = home_rng.choice(unused or homes)
         used.add(home)

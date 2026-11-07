@@ -44,7 +44,7 @@ from sandbox.api.schemas import (
     RunStats,
     ScopeSummary,
 )
-from sandbox.domain.citymap import MapError
+from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, MapError
 from sandbox.domain.persona import TRAITS, decode
 from sandbox.providers.models import CAPABILITIES
 from sandbox.runner import export, readers
@@ -198,16 +198,18 @@ def create_app() -> FastAPI:
     @app.get("/api/map", response_model=MapView)
     def get_map(
         seed: Annotated[int, Query(ge=0)] = 1,
-        width: Annotated[int, Query(ge=11, le=101)] = 41,
-        height: Annotated[int, Query(ge=11, le=101)] = 31,
+        width: Annotated[int, Query(ge=11, le=101)] = TOWN_WIDTH,
+        height: Annotated[int, Query(ge=11, le=101)] = TOWN_HEIGHT,
+        block: Annotated[int, Query(ge=3, le=50)] = TOWN_BLOCK,
     ) -> MapView:
         try:
-            city = jobs.city_for(seed, width, height)
+            city = jobs.city_for(seed, width, height, block)
         except MapError as e:
             raise HTTPException(400, f"setup: {e}") from e
         return MapView(
             width=city.width,
             height=city.height,
+            block=block,
             tiles=[int(t) for t in city.tiles],
             places=[
                 MapPlace(

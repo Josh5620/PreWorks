@@ -11,10 +11,12 @@ export interface MapPlace {
   entrances: number[];
 }
 
-/** `GET /api/map`: the map for a seed at the default size. Tile = y * width + x. */
+/** `GET /api/map`: the map for a seed, size and road spacing. Tile = y * width + x. */
 export interface MapView {
   width: number;
   height: number;
+  /** A road runs every `block` tiles. */
+  block: number;
   /** Per tile: 0 empty, 1 road, 2 building. */
   tiles: number[];
   places: MapPlace[];
@@ -39,6 +41,8 @@ export interface RunRequest {
   map_width?: number;
   map_height?: number;
   agents?: number;
+  /** Traffic-only residents: they fill the roads but have no AI, mood or decisions, and are left out of the disruption index. */
+  traffic?: number;
   ticks?: number;
   distance_rule?: boolean;
   disruptions?: DisruptionRequest[];
@@ -123,7 +127,7 @@ export interface DecisionEntry {
   upset_applied: number | null;
   /** Burden actually added; null unless the call charged burden. */
   charged: number | null;
-  /** An onset or change call that charged burden (U1). */
+  /** An onset, change or delay call whose level went to burden (U1). */
   burden_channel: boolean;
   /** The last attempt's number: 2 a repair, 3 a re-queue. */
   attempt: number;

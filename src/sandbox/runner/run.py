@@ -51,7 +51,14 @@ from sandbox.core.state import (
     model_constants,
 )
 from sandbox.core.step import TickOutput, step
-from sandbox.domain.citymap import CityMap, generate_map
+from sandbox.domain.citymap import (
+    OLD_BLOCK,
+    TOWN_BLOCK,
+    TOWN_HEIGHT,
+    TOWN_WIDTH,
+    CityMap,
+    generate_map,
+)
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.disruptions import validate_placement as _validate_one
 from sandbox.domain.memory import MemoryKind, MemoryRecord
@@ -147,10 +154,14 @@ class RunConfig:
 
     seed: int = 1
     n_agents: int = 40
+    # Traffic-only agents (decided 2026-11-06): they fill the roads so disruptions cause
+    # queues, without the cost of 60 more AI residents. No mood, no decisions, not in the index.
+    n_traffic: int = 60
     n_ticks: int = 120
     map_seed: int = 1
-    map_width: int = 41
-    map_height: int = 31
+    map_width: int = TOWN_WIDTH
+    map_height: int = TOWN_HEIGHT
+    map_block: int = TOWN_BLOCK
     disruptions: tuple[Disruption, ...] = ()
     respondents_path: Path = field(default=SYNTHETIC_PATH, compare=False)
     gate: float | None = MATCH_GATE
@@ -173,6 +184,8 @@ class RunConfig:
         object.__setattr__(self, "inject", tuple(sorted((int(t), int(a)) for t, a in self.inject)))
         if self.n_agents < 1:
             raise ValueError("a run needs at least one agent")
+        if self.n_traffic < 0:
+            raise ValueError("n_traffic cannot be negative")
         if self.n_ticks < 0:
             raise ValueError("n_ticks cannot be negative")
         if self.decider not in DECIDERS:
@@ -236,6 +249,7 @@ def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any
             "seed": run_config.map_seed,
             "width": run_config.map_width,
             "height": run_config.map_height,
+            "block": run_config.map_block,
         },
         "respondents": {
             "name": run_config.respondents_path.name,
@@ -246,6 +260,8 @@ def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any
         "disruptions": [_disruption_json(d) for d in disruptions],
         "constants": dict(model_constants()),
     }
+    if run_config.n_traffic:
+        record["n_traffic"] = run_config.n_traffic  # left out at 0, as runs before it were
     if run_config.decides:
         record["decision"] = decision_record(run_config)
     return record
@@ -284,10 +300,12 @@ def run_config_from_record(record: dict[str, Any]) -> RunConfig:
     return RunConfig(
         seed=record["seed"],
         n_agents=record["n_agents"],
+        n_traffic=record.get("n_traffic", 0),
         n_ticks=record["n_ticks"],
         map_seed=record["map"]["seed"],
         map_width=record["map"]["width"],
         map_height=record["map"]["height"],
+        map_block=record["map"].get("block", OLD_BLOCK),
         disruptions=tuple(_disruption_from_json(d) for d in record["disruptions"]),
         respondents_path=path,
         gate=record["gate"],
@@ -339,7 +357,9 @@ def new_run_id() -> str:
 
 def _generate(cfg: dict[str, Any]) -> CityMap:
     m = cfg["map"]
-    return generate_map(m["seed"], width=m["width"], height=m["height"])
+    return generate_map(
+        m["seed"], width=m["width"], height=m["height"], block=m.get("block", OLD_BLOCK)
+    )
 
 
 def validate_placements(city: CityMap, disruptions: tuple[Disruption, ...]) -> None:
@@ -472,7 +492,8 @@ def start_run(
                     respondents, run_config.n_agents, run_config.seed, gate=run_config.gate
                 )
             )
-            dests = tuple(assign_destinations(city, specs, run_config.seed))
+            everyone = assign_destinations(city, specs, run_config.seed, run_config.n_traffic)
+            dests, traffic_dests = tuple(everyone[: len(specs)]), tuple(everyone[len(specs) :])
         except (PlacementError, ValueError) as e:
             code = "placement" if isinstance(e, PlacementError) else "setup"
             db.insert_run(conn, run_row, (), (), ())
@@ -495,6 +516,7 @@ def start_run(
             n_ticks=run_config.n_ticks,
             distance_rule=run_config.distance_rule,
             decision_mode="pipeline" if run_config.decides else "none",
+            traffic=traffic_dests,
         )
         loop = None
         try:
@@ -631,7 +653,9 @@ def _check_config(run: sqlite3.Row, expected: RunConfig | None) -> tuple[dict[st
 def _load_world(
     conn: sqlite3.Connection, run_id: str, record: dict[str, Any], city: CityMap
 ) -> WorldConfig:
-    """The run's world from its configuration and its stored population and destinations."""
+    """The run's world from its configuration and its stored population and destinations.
+    Traffic-only agents are not stored: their routines are drawn again from the map and seed,
+    which gives the same ones (`assign_destinations` draws them after the residents)."""
     specs, dests = [], []
     for agent_id, respondent_id, code, home, work, shops in conn.execute(
         "SELECT agent_id, respondent_id, code, home_place, work_place, shops_json"
@@ -643,6 +667,8 @@ def _load_world(
     if len(specs) != record["n_agents"]:
         raise ConfigMismatchError(f"{len(specs)} stored agents, config says {record['n_agents']}")
     disruptions = tuple(_disruption_from_json(d) for d in record["disruptions"])
+    n_traffic = record.get("n_traffic", 0)
+    traffic = assign_destinations(city, specs, record["seed"], n_traffic)[len(specs) :]
     return WorldConfig(
         city,
         tuple(specs),
@@ -652,6 +678,7 @@ def _load_world(
         n_ticks=record["n_ticks"],
         distance_rule=bool(record["distance_rule"]),
         decision_mode="pipeline" if record.get("decision") else "none",
+        traffic=tuple(traffic),
     )
 
 

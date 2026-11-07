@@ -9,7 +9,8 @@ their effects. Pure: the runner makes the model calls in between.
 - `decision_context` and `reflection_context` assemble what a prompt may show. Burden is
   never part of them (council verdict 2026-10-28).
 - `apply_outcomes` applies decisions in agent-id order: the burden channel (U1: onset and
-  change only, D16 bounds x DECAY), intentions (U7), deliveries (U6: talk within a block,
+  change, D16 bounds x DECAY; from 2026-11-06 also delay, which raises burden to the reply's
+  level), intentions (U7), deliveries (U6: talk within a block,
   news also to past contacts), trust, the agent's own memories, reflections and re-queues.
 - `settle` records each agent's lost steps, which feed the next tick's delay trigger.
 
@@ -83,6 +84,7 @@ def decision_constants() -> tuple[tuple[str, float | int | str], ...]:
         ("decision_budget_tokens", prompt.DECISION_BUDGET_TOKENS),
         ("delay_debounce", gating.DELAY_DEBOUNCE),
         ("delay_min_lost", gating.DELAY_MIN_LOST),
+        ("delay_sets_burden", 1),
         ("event_reflect_gap", gating.EVENT_REFLECT_GAP),
         ("importance", ",".join(f"{k.value}:{v}" for k, v in sorted(memory.IMPORTANCE.items()))),
         ("max_neighbours", MAX_NEIGHBOURS),
@@ -623,6 +625,11 @@ def apply_outcomes(
             channels[aid] = Channel(level, d)
             if result.upset > 0:
                 m.charged.add(current.disruption_id)
+        elif trigger is not None and trigger.kind == TriggerKind.DELAY:
+            # Being stuck counts: the reply raises burden to its level (decided 2026-11-06).
+            d = burden.delay_increase(result.upset, perceived.recovered[i])
+            delta[aid] = d
+            channels[aid] = Channel(burden.delay_level(result.upset), d)
         if result.action == Action.TALK_TO and result.target is not None and result.utterance:
             _deliver_talk(mind, aid, result.target, result.utterance, tick)
         elif result.action == Action.SHARE_NEWS and result.target is not None and result.utterance:

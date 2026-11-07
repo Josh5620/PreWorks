@@ -172,6 +172,18 @@ def cap_level(level: float, dband: int) -> float:
     return min(max(0.0, min(1.0, level)), ONSET_CAP * DECAY[dband])
 
 
+def delay_level(upset: float) -> float:
+    """A model's level for a hold-up the agent was caught in (2026-11-06): within [0, 1] and
+    at most the street cap, 0.9, since the agent was in it itself."""
+    return cap_level(upset, 0)
+
+
+def delay_increase(upset: float, current: float) -> float:
+    """Burden a reply about a hold-up adds: up to the reply's level, never down, so an
+    agent already more bothered than that keeps its burden."""
+    return max(0.0, delay_level(upset) - current)
+
+
 # --- Charging with several disruptions --------------------------------------------------
 
 
@@ -209,11 +221,12 @@ def charge(previous_charged: float, new_increase: float) -> tuple[float, float]:
 # --- Traffic (D17) ----------------------------------------------------------------------
 
 TRAFFIC_COST_PER_STEP = 0.005
-TRAFFIC_COST_CAP = 0.03
+# Raised from 0.03 on 2026-11-06 so a long hold-up costs more than a short one.
+TRAFFIC_COST_CAP = 0.10
 
 
 def traffic_cost(lost_steps: int, pat: int) -> float:
-    """min(0.03, 0.005 x lost x (1.5 - 0.25 x PAT)): patience softens the cost."""
+    """min(0.10, 0.005 x lost x (1.5 - 0.25 x PAT)): patience softens the cost."""
     if lost_steps < 0:
         raise ValueError(f"lost steps cannot be negative, got {lost_steps}")
     patience_factor = (6 - pat) / 4  # 1.5 - 0.25 x PAT, exact to the float

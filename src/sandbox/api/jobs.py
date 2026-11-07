@@ -27,7 +27,14 @@ from pathlib import Path
 from typing import Any
 
 from sandbox.api.schemas import RunRequest
-from sandbox.domain.citymap import CityMap, MapError, generate_map
+from sandbox.domain.citymap import (
+    TOWN_BLOCK,
+    TOWN_HEIGHT,
+    TOWN_WIDTH,
+    CityMap,
+    MapError,
+    generate_map,
+)
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
 from sandbox.runner import readers
@@ -54,9 +61,11 @@ class RequestError(ValueError):
 
 
 @lru_cache(maxsize=16)
-def city_for(map_seed: int, width: int = 41, height: int = 31) -> CityMap:
-    """The map for a seed and size (cached; maps are immutable)."""
-    return generate_map(map_seed, width=width, height=height)
+def city_for(
+    map_seed: int, width: int = TOWN_WIDTH, height: int = TOWN_HEIGHT, block: int = TOWN_BLOCK
+) -> CityMap:
+    """The map for a seed, size and road spacing (cached; maps are immutable)."""
+    return generate_map(map_seed, width=width, height=height, block=block)
 
 
 def default_model(settings: Settings) -> str:
@@ -99,6 +108,7 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
         return RunConfig(
             seed=body.seed,
             n_agents=body.agents,
+            n_traffic=body.traffic,
             n_ticks=body.ticks,
             map_seed=body.map_seed,
             map_width=city.width,
@@ -144,7 +154,7 @@ def check_request(body: RunRequest, settings: Settings) -> RunConfig:
             " scripts/build_respondents.py or set RESPONDENTS=synthetic"
         )
     try:
-        city = city_for(config.map_seed, config.map_width, config.map_height)
+        city = city_for(config.map_seed, config.map_width, config.map_height, config.map_block)
         validate_placements(city, config.disruptions)
     except PlacementError as e:
         raise RequestError(f"placement: {e}") from e

@@ -62,14 +62,17 @@ class AgentState:
 
 @dataclass(frozen=True)
 class WorldState:
-    """The world after `tick` ticks; `tick` is also the next tick to run."""
+    """The world after `tick` ticks; `tick` is also the next tick to run. `traffic` is the
+    place each traffic-only agent is in, in the order of `WorldConfig.traffic`."""
 
     tick: int
     agents: tuple[AgentState, ...]
+    traffic: tuple[int, ...] = ()
 
     def to_canonical(self) -> dict[str, Any]:
-        """A JSON-able dict with agents in id order and floats at full precision."""
-        return {
+        """A JSON-able dict with agents in id order and floats at full precision. `traffic`
+        appears only when there are traffic-only agents, so older states keep their form."""
+        data = {
             "version": STATE_VERSION,
             "tick": self.tick,
             "agents": [
@@ -84,6 +87,9 @@ class WorldState:
             ],
             "rng": {},
         }
+        if self.traffic:
+            data["traffic"] = list(self.traffic)
+        return data
 
     @classmethod
     def from_canonical(cls, data: dict[str, Any]) -> "WorldState":
@@ -99,7 +105,8 @@ class WorldState:
             )
             for a in data["agents"]
         )
-        return cls(tick=int(data["tick"]), agents=agents)
+        traffic = tuple(int(p) for p in data.get("traffic", ()))
+        return cls(tick=int(data["tick"]), agents=agents, traffic=traffic)
 
     def to_json(self) -> str:
         return canonical_json(self.to_canonical())
@@ -131,6 +138,10 @@ class WorldConfig:
     off, leaving traffic as the only source of burden (the Stage 2 experiment's rule-off arm).
     `decision_mode="pipeline"` (Stage 3) still finds every stimulus but charges nothing for
     it: decisions do, through `core.step.resolve`. "none" is the Stage 2 behaviour.
+
+    `traffic` holds the routines of traffic-only agents (decided 2026-11-06): they travel
+    and take road space like everyone else, but have no persona, burden or decisions and
+    are left out of the index. Their ids follow the last resident's (`traffic_ids`).
     """
 
     city: CityMap
@@ -141,6 +152,7 @@ class WorldConfig:
     n_ticks: int = 120
     distance_rule: bool = True
     decision_mode: str = "none"
+    traffic: tuple[Destinations, ...] = ()
     constants: tuple[tuple[str, float | int], ...] = field(default_factory=model_constants)
     personas: tuple[Persona, ...] = field(init=False, repr=False, compare=False)
     router: Router = field(init=False, repr=False, compare=False)
@@ -148,6 +160,7 @@ class WorldConfig:
     def __post_init__(self) -> None:
         object.__setattr__(self, "specs", tuple(self.specs))
         object.__setattr__(self, "destinations", tuple(self.destinations))
+        object.__setattr__(self, "traffic", tuple(self.traffic))
         disruptions = tuple(sorted(self.disruptions, key=lambda d: d.disruption_id))
         object.__setattr__(self, "disruptions", disruptions)
         ids = [s.agent_id for s in self.specs]
@@ -165,6 +178,12 @@ class WorldConfig:
         object.__setattr__(self, "personas", tuple(decode(s.code) for s in self.specs))
         object.__setattr__(self, "router", Router(self.city))
 
+    @property
+    def traffic_ids(self) -> range:
+        """The traffic-only agents' ids, after the last resident's."""
+        first = self.specs[-1].agent_id + 1 if self.specs else 0
+        return range(first, first + len(self.traffic))
+
     def anchors(self, index: int) -> tuple[int, int]:
         """Home and work building tiles of the agent at this position."""
         d = self.destinations[index]
@@ -172,7 +191,8 @@ class WorldConfig:
 
 
 def initial_state(cfg: WorldConfig, burdens: Sequence[float] | None = None) -> WorldState:
-    """Tick 0: everyone at home, burden 0 (or as given), nothing charged."""
+    """Tick 0: everyone at home (traffic-only agents too), burden 0 (or as given), nothing
+    charged."""
     burdens = burdens if burdens is not None else [0.0] * len(cfg.specs)
     if len(burdens) != len(cfg.specs):
         raise ValueError("one burden per agent")
@@ -182,4 +202,5 @@ def initial_state(cfg: WorldConfig, burdens: Sequence[float] | None = None) -> W
             AgentState(s.agent_id, d.home, float(b))
             for s, d, b in zip(cfg.specs, cfg.destinations, burdens, strict=True)
         ),
+        tuple(d.home for d in cfg.traffic),
     )

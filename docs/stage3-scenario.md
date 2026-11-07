@@ -1,5 +1,22 @@
 # Stage 3 scenarios: pinned
 
+> **Amended 2026-11-06, before any E2 run: a smaller town.** Runs now use a 31 x 21 town
+> with a road every 10 tiles, 40 residents and 60 traffic-only residents (they travel and take
+> road space but have no AI, mood or decisions), so that the roads crowd and a disruption
+> causes queues (on the 41 x 31 town, 40 residents almost never waited for each other).
+> The three placements are re-pinned by the same rules, measured from the new centre
+> (15, 10):
+>
+> | Id | Kind | Severity | Where | Ticks |
+> |---|---|---|---|---|
+> | 0 | roadblock | 0.8 | tile 325, (15, 10): the centre | 8-47 |
+> | 1 | construction | 0.6 | closes place 77, the workplace at (9, 9) | 30-89 |
+> | 2 | road closure | 0.9 | tiles 237, 268, 299: x = 20, y = 7-9 | 60-89 |
+>
+> The closure rule reads: the first straight three-tile run on the first road east of the
+> centre, scanning down to end a row above the centre row, that passes the placement
+> rules. The tables below describe the earlier town and stand for the runs made on it.
+
 > **Amended 2026-11-04, before any E2 run: the town has no zones.** The owner removed the
 > three survey zones from the simulation. Every building now draws its kind from one mix,
 > so `generate_map(1)` gives a different town and place 206 is no longer a workplace. The

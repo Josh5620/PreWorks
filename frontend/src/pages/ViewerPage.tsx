@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   DEFAULT_MAP_HEIGHT,
   DEFAULT_MAP_WIDTH,
+  OLD_MAP_BLOCK,
   KIND_LABELS,
   dayOf,
   describeRun,
@@ -25,7 +26,7 @@ import {
 } from '../api';
 import { href, rememberRun } from '../router';
 import { magentaRamp } from '../lib/colour';
-import { BLOCK, disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
+import { disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
 import { blocksText, durationText } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
 import { Icon } from '../ui/Icons';
@@ -157,7 +158,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
     if (!run) return;
     let gone = false;
     const c = run.config;
-    fetchMap(mapSeedOf(c), c.map?.width ?? DEFAULT_MAP_WIDTH, c.map?.height ?? DEFAULT_MAP_HEIGHT)
+    fetchMap(mapSeedOf(c), c.map?.width ?? DEFAULT_MAP_WIDTH, c.map?.height ?? DEFAULT_MAP_HEIGHT, c.map?.block ?? OLD_MAP_BLOCK)
       .then((m) => !gone && setMap(m))
       .catch((e: Error) => !gone && setError(plainError(e.message)));
     return () => {
@@ -391,7 +392,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
     const row = cur?.frame?.steps[step];
     return {
       upset: agents.filter((a) => a.burden >= UPSET).length,
-      moving: row ? row.filter((v) => v >= 0).length : 0,
+      moving: row ? row.slice(0, agents.length).filter((v) => v >= 0).length : 0,
       total: agents.length || run?.config.n_agents || 0,
     };
   }, [cur, step, run]);
@@ -429,8 +430,8 @@ export default function ViewerPage({ runId }: { runId: string }) {
       const place = pid === undefined ? undefined : places.get(pid);
       if (!place) continue;
       const [x, y] = xyOf(map, place.building);
-      const bx = Math.floor(x / BLOCK);
-      const by = Math.floor(y / BLOCK);
+      const bx = Math.floor(x / map.block);
+      const by = Math.floor(y / map.block);
       const b = blocks.get(`${bx},${by}`) ?? { sum: 0, n: 0, bx, by };
       b.sum += a.burden;
       b.n += 1;
@@ -442,7 +443,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
     let best: { sum: number; n: number; bx: number; by: number } | null = null;
     for (const b of pool) if (!best || b.sum / b.n > best.sum / best.n) best = b;
     if (!best || best.sum / best.n < 0.05) return null;
-    const near = nearestKind(map, [best.bx * BLOCK + BLOCK / 2, best.by * BLOCK + BLOCK / 2], disruptions);
+    const near = nearestKind(map, [best.bx * map.block + map.block / 2, best.by * map.block + map.block / 2], disruptions);
     return { bx: best.bx, by: best.by, label: near ? `Most upset: homes near the ${near.kind}` : 'Most upset: these homes' };
   }, [peak, pos.t, map, homes, places, cur, disruptions]);
 
@@ -654,6 +655,14 @@ export default function ViewerPage({ runId }: { runId: string }) {
               <b>{cur ? counts.moving : '–'}</b>
             </span>
           </div>
+          {(run?.config.n_traffic ?? 0) > 0 && (
+            <div className="row">
+              <span className="lab">Traffic only (grey, no AI)</span>
+              <span className="val num">
+                <b>{run?.config.n_traffic}</b>
+              </span>
+            </div>
+          )}
           <div className="key" aria-hidden="true">
             <span>Calm</span>
             <span className="ramp">

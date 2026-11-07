@@ -7,6 +7,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from sandbox.domain.citymap import TOWN_HEIGHT, TOWN_WIDTH
+
 RunStatus = Literal["pending", "running", "complete", "failed", "stopped"]
 DisruptionKind = Literal["roadblock", "road_closure", "construction"]
 PlaceKind = Literal["home", "work", "shop", "civic", "park"]
@@ -48,10 +50,11 @@ class MapPlace(_Model):
 
 
 class MapView(_Model):
-    """`GET /api/map`: the map for a seed at the default size. Tile = y * width + x."""
+    """`GET /api/map`: the map for a seed, size and road spacing. Tile = y * width + x."""
 
     width: int = Field(ge=1)
     height: int = Field(ge=1)
+    block: int = Field(ge=3, description="A road runs every `block` tiles.")
     tiles: list[int] = Field(description="Per tile: 0 empty, 1 road, 2 building.")
     places: list[MapPlace]
 
@@ -82,9 +85,16 @@ class RunRequest(_Model):
     )
     seed: int = Field(default=1, ge=0)
     map_seed: int = Field(default=1, ge=0)
-    map_width: int = Field(default=41, ge=11, le=101)
-    map_height: int = Field(default=31, ge=11, le=101)
-    agents: int = Field(default=40, ge=1, le=200)
+    map_width: int = Field(default=TOWN_WIDTH, ge=11, le=101)
+    map_height: int = Field(default=TOWN_HEIGHT, ge=11, le=101)
+    agents: int = Field(default=40, ge=1, le=100)
+    traffic: int = Field(
+        default=60,
+        ge=0,
+        le=100,
+        description="Traffic-only residents: they fill the roads but have no AI, mood or"
+        " decisions, and are left out of the disruption index.",
+    )
     ticks: int = Field(default=120, ge=1, le=480)
     distance_rule: bool = True
     disruptions: list[DisruptionRequest] = Field(default_factory=list)
@@ -183,7 +193,9 @@ class DecisionEntry(_Model):
     charged: float | None = Field(
         ge=0, description="Burden actually added; null unless the call charged burden."
     )
-    burden_channel: bool = Field(description="An onset or change call that charged burden (U1).")
+    burden_channel: bool = Field(
+        description="An onset, change or delay call whose level went to burden (U1)."
+    )
     attempt: int = Field(
         ge=1, le=3, description="The last attempt's number: 2 a repair, 3 a re-queue."
     )

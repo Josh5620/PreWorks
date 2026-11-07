@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import { isNight, type AgentState, type CityMap, type ConfigDisruption, type Frame } from '../api';
 import { dotColour } from '../lib/colour';
 import { signLabel, type SignState } from '../lib/draw';
-import { BLOCK, isActive, placesById, xyOf } from '../lib/geometry';
+import { isActive, placesById, xyOf } from '../lib/geometry';
 import { drawAreas, drawSigns, drawTown, fitView, palette, type Insets } from '../lib/town';
 
 export type { Insets };
@@ -100,9 +100,9 @@ export default function MapStage(props: Props) {
       ctx.strokeStyle = C.navy;
       ctx.lineWidth = 2.5;
       ctx.setLineDash([6, 4]);
-      const x = ox + (worst.bx * BLOCK + 0.6) * ts;
-      const y = oy + (worst.by * BLOCK + 0.6) * ts;
-      ctx.strokeRect(x, y, (BLOCK - 0.2) * ts, (BLOCK - 0.2) * ts);
+      const x = ox + (worst.bx * map.block + 0.6) * ts;
+      const y = oy + (worst.by * map.block + 0.6) * ts;
+      ctx.strokeRect(x, y, (map.block - 0.2) * ts, (map.block - 0.2) * ts);
       ctx.restore();
     }
 
@@ -121,6 +121,24 @@ export default function MapStage(props: Props) {
       const p = places.get(-1 - pos);
       return p ? xyOf(map, p.building) : null;
     };
+    // traffic-only residents (no AI, no mood): small grey dots on the road, under everyone else
+    const width = agents ? (frame?.steps[si]?.length ?? 0) : 0;
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = C.ink;
+    for (let i = n; i < width; i++) {
+      const p0 = posAt(i, si);
+      if (p0 === null || p0 < 0) continue;
+      const p1 = posAt(i, Math.min(59, si + 1)) ?? p0;
+      const [x0, y0] = xyOf(map, p0);
+      const [x1, y1] = p1 >= 0 ? xyOf(map, p1) : [x0, y0];
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      ctx.beginPath();
+      ctx.arc(X(x0 + dx * f) + dy * ts * 0.2, Y(y0 + dy * f) - dx * ts * 0.2, ts * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
     for (let i = 0; i < n; i++) {
       const a = agents![i];
       const p0 = posAt(i, si);
@@ -238,7 +256,7 @@ export default function MapStage(props: Props) {
 
     // labels last so nothing paints over them
     if (worst) {
-      signLabel(ctx, worst.label, ox + worst.bx * BLOCK * ts, oy + worst.by * BLOCK * ts - 26, size.w);
+      signLabel(ctx, worst.label, ox + worst.bx * map.block * ts, oy + worst.by * map.block * ts - 26, size.w);
     }
     if (selected !== null) {
       const d = list.find((o) => o.id === selected);

@@ -7,7 +7,7 @@ import pytest
 from sandbox.core import traffic
 from sandbox.core.state import WorldConfig, WorldState, initial_state
 from sandbox.core.step import step
-from sandbox.domain.citymap import generate_map
+from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
 from sandbox.domain.routine import Phase, assign_destinations, phase_of
@@ -17,12 +17,12 @@ from sandbox.runner.frames import InPlace, OnRoad
 from sandbox.runner.run import RunConfig, config_hash, start_run
 from sandbox.tables import load_respondents
 
-CITY = generate_map(1)
-ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(20, 15),))
+CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
+ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(15, 10),))
 CONFIG = RunConfig(seed=1, n_agents=40, n_ticks=120, disruptions=(ROADBLOCK,))
-# 40 synthetic agents (committed table), 120 ticks, generate_map(1), roadblock at (20, 15)
-# from tick 4 for 24 ticks at severity 0.8; no model.
-COMMITTED_FINGERPRINT = "f0dabf76534ec718084d32f5b948fefacffdf4f46f736c7c87ead21eaeb23be3"
+# 40 synthetic agents (committed table) and 60 traffic-only, 120 ticks, the town runs use,
+# roadblock at (15, 10) from tick 4 for 24 ticks at severity 0.8; no model.
+COMMITTED_FINGERPRINT = "66e09b14933d7214a82031d3d7e012092dad75f9498394a51813db9cb8475aba"
 SETUP_AND_TICK_TABLES = (
     "places", "agents", "disruptions", "agent_ticks", "stimuli", "index_series", "frames",
     "checkpoints",
@@ -59,6 +59,7 @@ def test_full_run_completes_with_no_model(completed):
     assert s.final_fingerprint == COMMITTED_FINGERPRINT
     with readers.open_reader(path) as conn:
         assert count(conn, "agent_ticks", run_id) == 40 * 120
+        assert count(conn, "agents", run_id) == 40  # traffic-only agents are not stored
         assert count(conn, "checkpoints", run_id) == 1
         assert count(conn, "stimuli", run_id) > 0
 
@@ -67,7 +68,9 @@ def test_runner_matches_the_bare_tick_loop(completed):
     """The stored run ends where calling step() 120 times in memory ends: the runner adds
     storage and nothing else."""
     specs = tuple(sample_population(load_respondents(), 40, 1))
-    cfg = WorldConfig(CITY, specs, tuple(assign_destinations(CITY, specs, 1)), (ROADBLOCK,), 1, 120)
+    everyone = assign_destinations(CITY, specs, 1, 60)
+    dests, traffic_dests = tuple(everyone[:40]), tuple(everyone[40:])
+    cfg = WorldConfig(CITY, specs, dests, (ROADBLOCK,), 1, 120, traffic=traffic_dests)
     state = initial_state(cfg)
     while state.tick < cfg.n_ticks:
         state, _ = step(cfg, state)
@@ -85,8 +88,9 @@ def test_index_rows_for_every_tick_of_the_town(completed):
 
 
 def test_every_day_tick_has_a_frame_that_decodes(completed):
-    """Every day tick has a frame of 60 steps by 40 agents that decodes; night ticks have
-    none. After the last step every agent's frame position is its stored place or road."""
+    """Every day tick has a frame of 60 steps by 100 agents (40 residents, then 60
+    traffic-only) that decodes; night ticks have none. After the last step every resident's
+    frame position is its stored place or road."""
     path, run_id = completed
     day_ticks = [t for t in range(120) if phase_of(t) != Phase.NIGHT]
     with readers.open_reader(path) as conn:
@@ -96,10 +100,10 @@ def test_every_day_tick_has_a_frame_that_decodes(completed):
                 assert positions is None
                 continue
             assert len(positions) == traffic.STEPS
-            assert all(len(row) == 40 for row in positions)
+            assert all(len(row) == 100 for row in positions)
             assert all(isinstance(p, OnRoad | InPlace) for row in positions for p in row)
             rows = readers.agent_rows(conn, run_id, tick)
-            for p, row in zip(positions[-1], rows, strict=True):
+            for p, row in zip(positions[-1][:40], rows, strict=True):
                 assert p == InPlace(row.place_id) or (row.late and isinstance(p, OnRoad))
 
 
@@ -117,6 +121,17 @@ def test_only_the_last_checkpoint_is_kept_and_it_matches_its_fingerprint(complet
     state = WorldState.from_json(state_json)
     assert tick == last and state.tick == tick + 1 and state.fingerprint() == fingerprint
     assert fingerprint == COMMITTED_FINGERPRINT
+
+
+def test_a_run_stored_without_a_block_size_keeps_the_earlier_town():
+    """A configuration stored before runs recorded their road spacing reads back with a road
+    every 5 tiles and rebuilds that town; a new one records 10; expected: 5, the earlier
+    town's fingerprint, and 10 for a new record."""
+    record = run.config_dict(CONFIG, run._file_sha256(CONFIG.respondents_path))
+    assert record["map"]["block"] == 10
+    old = {**record, "map": {"seed": 1, "width": 41, "height": 31}}
+    assert run.run_config_from_record(old).map_block == 5
+    assert run._generate(old).fingerprint() == generate_map(1).fingerprint()
 
 
 def test_config_hash_is_stable_and_tracks_the_config(completed):

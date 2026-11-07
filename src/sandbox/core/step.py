@@ -50,7 +50,8 @@ class AgentTick:
     """One row of the `agent_ticks` table. d_distance, d_traffic and d_decision are the
     increases the rules and decisions produced this tick, before the burden is clamped to 1.
     `travelled` is True when the agent made a trip this tick (its routine destination
-    differed from its place), including a trip that could not leave."""
+    differed from its place), including a trip that could not leave. Traffic-only agents
+    have no row."""
 
     agent_id: int
     place_id: int
@@ -70,7 +71,8 @@ class AgentTick:
 @dataclass(frozen=True)
 class TickOutput:
     """Everything a tick produces for storage. `positions[step][agent]` lists every agent
-    in id order (a road tile, or traffic.inside(place)); `headings[step][agent]` is parallel
+    in id order, residents then traffic-only agents (a road tile, or traffic.inside(place));
+    `headings[step][agent]` is parallel
     to it (an index into routing.HEADINGS on a road, traffic.NO_HEADING inside). Both are
     None on night ticks."""
 
@@ -112,7 +114,8 @@ class Perceived:
 @dataclass(frozen=True)
 class Decided:
     """What this tick's decisions change, by agent id: burden added through the burden
-    channel (`delta`) with the charged record after it (`charged`), and the place this
+    channel (`delta`) with the charged record after it (`charged`; a reply about a hold-up
+    adds to `delta` only), and the place this
     tick's trip heads for when a decision overrides the routine (`targets`)."""
 
     delta: Mapping[int, float] = field(default_factory=dict)
@@ -128,6 +131,8 @@ def _check(cfg: WorldConfig, state: WorldState) -> None:
         raise ValueError(f"tick {state.tick} is outside the run's 0..{cfg.n_ticks - 1}")
     if [a.agent_id for a in state.agents] != [s.agent_id for s in cfg.specs]:
         raise ValueError("the state's agents do not match the configuration's")
+    if len(state.traffic) != len(cfg.traffic):
+        raise ValueError("the state's traffic does not match the configuration's")
 
 
 Grid = tuple[tuple[int, ...], ...]
@@ -140,30 +145,36 @@ def routine_target(cfg: WorldConfig, index: int, agent_id: int, tick: int) -> in
 
 def _move(
     cfg: WorldConfig, state: WorldState, roads: Roads, targets: Mapping[int, int]
-) -> tuple[dict[int, TripResult], Grid, Grid]:
-    """Trip results by agent id, and positions and headings per step for every agent."""
+) -> tuple[dict[int, TripResult], Grid, Grid, tuple[int, ...]]:
+    """Trip results by agent id, positions and headings per step for every agent (traffic-
+    only agents last), and where each traffic-only agent ends the tick."""
     tick = state.tick
     trips = []
     for i, a in enumerate(state.agents):
         target = targets.get(a.agent_id, routine_target(cfg, i, a.agent_id, tick))
         if target is not None and target != a.place_id:
             trips.append(Trip(a.agent_id, a.place_id, target))
+    traffic = tuple(zip(cfg.traffic_ids, state.traffic, strict=True))
+    for k, (aid, place) in enumerate(traffic):
+        target = destination_for(cfg.traffic[k], aid, cfg.seed, tick)
+        if target is not None and target != place:
+            trips.append(Trip(aid, place, target))
     movement: Movement = run_movement(cfg.city, trips, cfg.seed, tick, roads, cfg.router)
     results = {t.agent_id: t for t in movement.trips}
     column = {aid: k for k, aid in enumerate(movement.agent_ids)}
 
-    def every_agent(rows: Grid, staying: Callable[[AgentState], int]) -> Grid:
+    everyone = [(a.agent_id, a.place_id) for a in state.agents] + list(traffic)
+
+    def every_agent(rows: Grid, staying: Callable[[int], int]) -> Grid:
         return tuple(
-            tuple(
-                row[column[a.agent_id]] if a.agent_id in column else staying(a)
-                for a in state.agents
-            )
+            tuple(row[column[aid]] if aid in column else staying(p) for aid, p in everyone)
             for row in rows
         )
 
-    positions = every_agent(movement.positions, lambda a: inside(a.place_id))
-    headings = every_agent(movement.headings, lambda a: NO_HEADING)
-    return results, positions, headings
+    positions = every_agent(movement.positions, inside)
+    headings = every_agent(movement.headings, lambda _: NO_HEADING)
+    places = tuple(results[aid].place if aid in results else p for aid, p in traffic)
+    return results, positions, headings, places
 
 
 def _stats(trip: TripResult | None) -> tuple:
@@ -246,8 +257,10 @@ def resolve(
 
     results: dict[int, TripResult] = {}
     positions = headings = None
+    traffic = state.traffic
     if phase_of(tick) != Phase.NIGHT:
-        results, positions, headings = _move(cfg, state, perceived.world.roads, decided.targets)
+        roads = perceived.world.roads
+        results, positions, headings, traffic = _move(cfg, state, roads, decided.targets)
 
     agents, rows, stimuli = [], [], []
     for i, a in enumerate(state.agents):
@@ -268,12 +281,12 @@ def resolve(
         )
         record = charge.record
         if record is not None:
-            if a.agent_id in decided.delta and record.kind != "ended":
+            if a.agent_id in decided.charged and record.kind != "ended":
                 record = replace(record, delta_applied=d_decision)
             stimuli.append(record)
 
     index = burden.burden_index([a.burden for a in agents])
-    new_state = WorldState(tick + 1, tuple(agents))
+    new_state = WorldState(tick + 1, tuple(agents), traffic)
     return new_state, TickOutput(tick, tuple(rows), tuple(stimuli), index, positions, headings)
 
 

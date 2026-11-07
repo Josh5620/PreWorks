@@ -18,7 +18,7 @@ SPECS = tuple(sample_population(synthetic_respondents(0), 40, SEED, gate=None))
 DESTS = tuple(assign_destinations(CITY, SPECS, SEED))
 CENTRE_BLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 2, 6, (CITY.tile(20, 15),))
 # 12 ticks, 40 synthetic agents, roadblock at (20, 15) from tick 2 to 7, severity 0.8.
-COMMITTED_FINGERPRINT = "f5eeb56f44963fddf263ec7ba549ecf827abf633d48b482a809cdd188c922299"
+COMMITTED_FINGERPRINT = "1458dd1b4bd190925ef2dfae248262a975474274b528bec4c0ea445898baef72"
 
 
 def config(disruptions=(), n_ticks=12, specs=SPECS, dests=DESTS):
@@ -55,6 +55,39 @@ def test_night_has_no_movement():
     assert out.positions is None
     assert [a.place_id for a in after.agents] == [a.place_id for a in state.agents]
     assert all(r.lost == r.waits == r.d_traffic == 0 for r in out.agents)
+
+
+def traffic_config(n_traffic, disruptions=(), n_ticks=12):
+    everyone = assign_destinations(CITY, SPECS, SEED, n_traffic)
+    dests, traffic = tuple(everyone[: len(SPECS)]), tuple(everyone[len(SPECS) :])
+    return WorldConfig(
+        CITY, SPECS, dests, tuple(disruptions), seed=SEED, n_ticks=n_ticks, traffic=traffic
+    )
+
+
+def test_traffic_only_agents_take_road_space_but_have_no_mood():
+    """60 traffic-only agents travel with the 40 residents (listed after them at every step)
+    and slow them down, but get no agent row and no part of the index; the residents keep
+    their own destinations."""
+    _, alone = run(config())
+    _, busy = run(traffic_config(60))
+    day = next(o for o in busy if o.positions is not None)
+    assert all(len(row) == len(SPECS) + 60 for row in day.positions)
+    assert any(p >= 0 for row in day.positions for p in row[len(SPECS) :])
+    assert all(len(o.agents) == len(SPECS) for o in busy)
+    assert all(o.index == burden.burden_index([r.burden for r in o.agents]) for o in busy)
+    lost = sum(r.lost for o in busy for r in o.agents)
+    assert lost > sum(r.lost for o in alone for r in o.agents)
+    assert assign_destinations(CITY, SPECS, SEED, 60)[: len(SPECS)] == list(DESTS)
+
+
+def test_traffic_only_places_survive_a_checkpoint():
+    """The traffic-only agents' places round-trip through the canonical state, and a state
+    without them keeps its earlier form (no `traffic` key)."""
+    state, _ = run(traffic_config(5), ticks=2)
+    assert len(state.traffic) == 5
+    assert WorldState.from_json(state.to_json()) == state
+    assert "traffic" not in initial_state(config()).to_canonical()
 
 
 def test_day_tick_lists_every_agent_every_step():

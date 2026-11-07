@@ -2,7 +2,7 @@
 import type { CityMap, ConfigDisruption, Place } from '../api';
 import { magentaStep, token } from './colour';
 import { board, diamond, numberTag, roundel, type SignState } from './draw';
-import { BLOCK, slowTiles, xyOf } from './geometry';
+import { slowTiles, xyOf } from './geometry';
 
 export interface Insets {
   top: number;
@@ -71,19 +71,19 @@ export function drawTown(
   ctx.fillStyle = P.ground;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = P.road;
-  for (let y = 0; y < H; y += BLOCK) ctx.fillRect(ox, oy + y * ts, W * ts, ts);
-  for (let x = 0; x < W; x += BLOCK) ctx.fillRect(ox + x * ts, oy, ts, H * ts);
+  for (let y = 0; y < H; y += map.block) ctx.fillRect(ox, oy + y * ts, W * ts, ts);
+  for (let x = 0; x < W; x += map.block) ctx.fillRect(ox + x * ts, oy, ts, H * ts);
   ctx.save();
   ctx.strokeStyle = P.lane;
   ctx.globalAlpha = 0.9;
   ctx.lineWidth = Math.max(1, ts * 0.06);
   ctx.setLineDash([ts * 0.34, ts * 0.3]);
   ctx.beginPath();
-  for (let y = 0; y < H; y += BLOCK) {
+  for (let y = 0; y < H; y += map.block) {
     ctx.moveTo(ox + ts * 0.2, oy + (y + 0.5) * ts);
     ctx.lineTo(ox + (W - 0.2) * ts, oy + (y + 0.5) * ts);
   }
-  for (let x = 0; x < W; x += BLOCK) {
+  for (let x = 0; x < W; x += map.block) {
     ctx.moveTo(ox + (x + 0.5) * ts, oy + ts * 0.2);
     ctx.lineTo(ox + (x + 0.5) * ts, oy + (H - 0.2) * ts);
   }

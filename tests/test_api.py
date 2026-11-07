@@ -9,7 +9,14 @@ from sandbox.api import jobs, schemas
 from sandbox.api.app import create_app
 from sandbox.core import traffic
 from sandbox.domain.actions import Action
-from sandbox.domain.citymap import PlaceKind, Tile, generate_map
+from sandbox.domain.citymap import (
+    TOWN_BLOCK,
+    TOWN_HEIGHT,
+    TOWN_WIDTH,
+    PlaceKind,
+    Tile,
+    generate_map,
+)
 from sandbox.domain.decision import CallKind, FailureReason, TriggerKind
 from sandbox.domain.disruptions import Disruption, DisruptionType
 from sandbox.domain.routine import Phase, phase_of
@@ -18,10 +25,10 @@ from sandbox.providers.scripted import ScriptedProvider
 from sandbox.runner import db, run
 from sandbox.settings import Settings, get_settings
 
-CITY = generate_map(1)
+CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
 ROADBLOCK = {
     "kind": "roadblock",
-    "tiles": [CITY.tile(20, 15)],
+    "tiles": [CITY.tile(15, 10)],
     "severity": 0.8,
     "start_tick": 2,
     "duration": 6,
@@ -92,15 +99,16 @@ def fresh(tmp_path):
 
 
 def test_map_matches_the_generated_map():
-    """GET /api/map?seed=1; expected: the 41 x 31 map with one tile code per tile and no
-    zones, the same road count and places as generate_map(1), each place with its id, kind,
-    building and entrances only, its building a building tile and its entrances road tiles."""
+    """GET /api/map?seed=1; expected: the 31 x 21 town with a road every 10 tiles, one tile
+    code per tile and no zones, the same road count and places as generate_map on it, each
+    place with its id, kind, building and entrances only, its building a building tile and
+    its entrances road tiles."""
     response = TestClient(create_app()).get("/api/map", params={"seed": 1})
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"width", "height", "tiles", "places"}
-    assert (body["width"], body["height"]) == (41, 31)
-    assert len(body["tiles"]) == 41 * 31
+    assert set(body) == {"width", "height", "block", "tiles", "places"}
+    assert (body["width"], body["height"], body["block"]) == (31, 21, 10)
+    assert len(body["tiles"]) == 31 * 21
     assert body["tiles"].count(Tile.ROAD) == len(CITY.roads)
     assert set(body["tiles"]) <= {0, 1, 2}
     assert len(body["places"]) == len(CITY.places)
@@ -137,21 +145,22 @@ def test_index_has_every_tick_for_the_whole_town(finished):
 
 
 def test_day_frame_has_one_position_per_agent_per_step(finished):
-    """A day tick's frame has one step per movement step and one position per agent; a
-    position >= 0 is a road tile, a negative one is -1 - place_id. An agent shown inside a
-    place at the last step is in the place its agent row records."""
+    """A day tick's frame has one step per movement step and one position per agent (the
+    40 residents, then the 60 traffic-only); a position >= 0 is a road tile, a negative one
+    is -1 - place_id. A resident shown inside a place at the last step is in the place its
+    agent row records."""
     client, run_id, _ = finished
     response = client.get(f"/api/runs/{run_id}/frames/{DAY_TICK}")
     assert response.status_code == 200
     body = response.json()
     assert body["tick"] == DAY_TICK and "headings" not in body
     assert len(body["steps"]) == traffic.STEPS
-    assert all(len(step) == 40 for step in body["steps"])
+    assert all(len(step) == 100 for step in body["steps"])
     for step in body["steps"]:
         for pos in step:
             assert pos in CITY.roads if pos >= 0 else 0 <= -1 - pos < len(CITY.places)
     agents = client.get(f"/api/runs/{run_id}/agents/{DAY_TICK}").json()
-    for pos, agent in zip(body["steps"][-1], agents, strict=True):
+    for pos, agent in zip(body["steps"][-1][:40], agents, strict=True):
         if pos < 0:
             assert -1 - pos == agent["place_id"]
 

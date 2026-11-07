@@ -114,3 +114,34 @@ threshold, and none of P1-P7 uses zones.
   with". The live gate passed with `s3-1` on the three-zone map. Either the live gate is
   repeated on `s3-2` before the E2 runs, or the E2 results report this as a deviation. The
   owner decides which.
+
+## Addendum 3 (2026-11-06, before any E2 run): a smaller, busier town; prompt `s3-3`
+
+The owner changed the world so that disruptions cause traffic queues (vault
+`confirmed-decisions`, 2026-11-06). On the 41 x 31 town, 40 residents almost never waited for
+each other, so no one was ever stuck in a jam. This changes the world the E2 runs use. It
+changes no pattern, cell or threshold.
+
+- **Town:** 31 x 21 with a road every 10 tiles (was every 5), map seed 1. The pinned
+  scenario is re-pinned by its own rules on it: roadblock at the centre (15, 10), construction
+  at place 77 (9, 9), closure x = 20, y = 7-9 (`docs/stage3-scenario.md`).
+- **Population:** 40 agents, as before, plus 60 traffic-only agents (`n_traffic` in the
+  run's configuration). Traffic-only agents follow the same daily routine and take road
+  space, so they cause the queues, but they have no persona, burden, memory or decisions,
+  make no calls, and are in no table except the movement frames. No pattern sees them. With
+  them, the pinned scenario's trips four or more steps late are 25% (42% during the
+  closure), against 28% (43%) with 100 full agents, for 1,906 calls a run instead of 4,841
+  (scripted decider, seed 1).
+- **Hold-ups count toward burden:** a decision on a delay trigger now raises the agent's
+  burden to its upset (held to [0, 0.9]), never lowering it. Raw upset, which every pattern
+  measures, is unchanged by this; only burden and the index see it. P5 still uses onset and
+  change calls only.
+- **Traffic cost cap:** 0.10 a tick (was 0.03).
+- **Prompt:** version `s3-3` (the memory de-duplication fix of the same day). No line about
+  traffic changed.
+- **The *Data* section** reads "40 agents" and "prompt version `s3-1` or the version the
+  live gate passed with". The 40 agents stand, with the 60 traffic-only agents added. The live gate passed on the
+  41 x 31 three-zone town with `s3-1`; either it is repeated on this town and `s3-3` before
+  the E2 runs, or the E2 results report the change as a deviation. The owner decides which.
+- **P7's memory-off arm** (docs/d18-memory-off-preregistration.md) ran on the earlier town.
+  The E2 comparison needs a memory-off arm on this town, seeds 1-5, before P7 is scored.

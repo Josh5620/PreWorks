@@ -345,6 +345,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
     `${list.length} disruption${list.length === 1 ? '' : 's'}`,
     `${draft.days || '?'} days`,
     `${draft.agents || '?'} residents`,
+    ...(draft.traffic ? [`${draft.traffic} traffic only`] : []),
     ...(ai ? [`up to ${draft.limit || '?'}`] : []),
   ].join(' · ');
 
@@ -442,7 +443,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   value: 'ai',
                   title: 'AI model',
                   text: 'An AI picks each resident’s reaction and says why, in their own words.',
-                  cost: 'About 1½ to 3 minutes · a few cents',
+                  cost: 'About 2 to 4 minutes · about 10 cents',
                   disabled: noKey,
                   extra: noKey ? (
                     <span className="d why">
@@ -488,7 +489,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
               <Field
                 label="Residents"
                 htmlFor="f-agents"
-                hint="1 to 200"
+                hint={draft.traffic ? `1 to 100, plus ${draft.traffic} traffic-only (no AI)` : '1 to 100'}
                 error={
                   bad.agents ? (
                     <ErrText {...bad.agents} />
@@ -507,7 +508,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   id="f-agents"
                   value={draft.agents}
                   min={1}
-                  max={200}
+                  max={100}
                   describedBy="f-agents-msg"
                   labelLess="Fewer residents"
                   labelMore="More residents"

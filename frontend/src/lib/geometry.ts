@@ -1,7 +1,5 @@
-// The town's grid: roads every 5 tiles, buildings around each block.
+// The town's grid: a road every `map.block` tiles, buildings around each block.
 import { TILE_ROAD, type CityMap, type ConfigDisruption, type Place } from '../api';
-
-export const BLOCK = 5;
 
 export function xyOf(map: CityMap, tile: number): [number, number] {
   return [tile % map.width, Math.floor(tile / map.width)];

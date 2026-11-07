@@ -75,9 +75,10 @@ export interface ConfigDisruption {
 export interface RunConfig {
   seed?: number;
   n_agents?: number;
+  n_traffic?: number;
   n_ticks?: number;
   map_seed?: number;
-  map?: { seed?: number; width?: number; height?: number };
+  map?: { seed?: number; width?: number; height?: number; block?: number };
   distance_rule?: boolean;
   disruptions?: ConfigDisruption[];
   respondents?: { name?: string };
@@ -145,8 +146,8 @@ export function fetchHealth(): Promise<Health> {
   return request<Health>('/api/health');
 }
 
-export function fetchMap(seed: number, width = DEFAULT_MAP_WIDTH, height = DEFAULT_MAP_HEIGHT): Promise<CityMap> {
-  return request<CityMap>(`/api/map?seed=${encodeURIComponent(seed)}&width=${width}&height=${height}`);
+export function fetchMap(seed: number, width = DEFAULT_MAP_WIDTH, height = DEFAULT_MAP_HEIGHT, block = DEFAULT_MAP_BLOCK): Promise<CityMap> {
+  return request<CityMap>(`/api/map?seed=${encodeURIComponent(seed)}&width=${width}&height=${height}&block=${block}`);
 }
 
 export function createRun(body: RunRequest): Promise<RunAccepted> {
@@ -315,8 +316,11 @@ export function plainRefs(text: string, map: CityMap | null): string {
 
 export const TICKS_PER_DAY = 4;
 export const PHASES = ['Morning', 'Midday', 'Evening', 'Night'] as const;
-export const DEFAULT_MAP_WIDTH = 41;
-export const DEFAULT_MAP_HEIGHT = 31;
+export const DEFAULT_MAP_WIDTH = 31;
+export const DEFAULT_MAP_HEIGHT = 21;
+/** New runs have a road every 10 tiles; runs recorded before 6 Nov 2026 store no block and had one every 5. */
+export const DEFAULT_MAP_BLOCK = 10;
+export const OLD_MAP_BLOCK = 5;
 
 export function isNight(tick: number): boolean {
   return tick % TICKS_PER_DAY === TICKS_PER_DAY - 1;

@@ -18,9 +18,9 @@ export type Test = 'none' | 'scripted' | 'rule';
 export type MapSize = 'small' | 'standard' | 'large';
 
 export const MAP_SIZES: Record<MapSize, { label: string; w: number; h: number }> = {
-  small: { label: 'Small', w: 31, h: 21 },
+  small: { label: 'Small', w: 21, h: 21 },
   standard: { label: 'Standard', w: DEFAULT_MAP_WIDTH, h: DEFAULT_MAP_HEIGHT },
-  large: { label: 'Large', w: 51, h: 41 },
+  large: { label: 'Large', w: 41, h: 31 },
 };
 
 /** A disruption being set up, in the shape the run config stores (so the map painter draws it as is). */
@@ -41,6 +41,8 @@ export interface Draft {
   model: string;
   limit: string;
   agents: string;
+  /** Traffic-only residents; not on the form, kept so a reused run runs the same. */
+  traffic: number;
   days: string;
   seed: string;
   mapSeed: number;
@@ -61,6 +63,7 @@ export function blankDraft(limit: number | null): Draft {
     model: '',
     limit: limit === null ? '' : `$${limit.toFixed(2)}`,
     agents: '40',
+    traffic: 60,
     days: '30',
     seed: '1',
     mapSeed: 1,
@@ -89,6 +92,7 @@ export function draftFromRun(run: RunStatusResponse, limit: number | null): Draf
     who: decider === 'live' ? 'ai' : 'rule',
     model: decider === 'live' ? (run.model ?? '') : '',
     agents: String(c.n_agents ?? 40),
+    traffic: c.n_traffic ?? 0,
     days: String((c.n_ticks ?? run.n_ticks) / 4),
     seed: String(c.seed ?? 1),
     mapSeed: mapSeedOf(c),
@@ -128,7 +132,7 @@ export interface Problem {
 export function problems(d: Draft): Record<string, Problem> {
   const out: Record<string, Problem> = {};
   const agents = num(d.agents);
-  if (!Number.isInteger(agents) || agents < 1 || agents > 200) out.agents = { what: 'Choose between 1 and 200 residents.', fix: '40 is the usual size.' };
+  if (!Number.isInteger(agents) || agents < 1 || agents > 100) out.agents = { what: 'Choose between 1 and 100 residents.', fix: '40 is the usual size.' };
   const days = num(d.days);
   if (!d.days.trim() || !(days > 0) || days > 120 || !Number.isInteger(days * 4)) out.days = { what: 'Choose between 1 and 120 days.', fix: 'Parts of a day go in quarters, like 7.25.' };
   const seed = num(d.seed);
@@ -158,6 +162,7 @@ export function toRequest(d: Draft): RunRequest {
     map_width: size.w,
     map_height: size.h,
     agents: num(d.agents),
+    traffic: d.traffic,
     ticks: ticksOf(d),
     // Without a decider the distance rule can be switched off for a control run; with one it must stay on.
     distance_rule: decider === 'none' ? d.distanceRule : true,

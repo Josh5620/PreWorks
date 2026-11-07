@@ -9,6 +9,7 @@ from sandbox.domain.burden import (
     band,
     burden_index,
     charge,
+    delay_increase,
     distance_band,
     half_life,
     leader,
@@ -198,12 +199,23 @@ def test_charge_sequence_with_reset():
 
 
 @pytest.mark.expected("cap_at")
-@pytest.mark.parametrize("pat, cap_at", [(0, 4), (4, 12)])
+@pytest.mark.parametrize("pat, cap_at", [(0, 14), (4, 40)])
 def test_traffic_cost_reaches_cap(pat, cap_at):
-    """The 0.03 cap is first reached at 4 lost steps for PAT 0 and 12 for PAT 4."""
-    assert traffic_cost(cap_at - 1, pat) < 0.03
-    assert traffic_cost(cap_at, pat) == pytest.approx(0.03, abs=1e-15)
-    assert traffic_cost(cap_at + 5, pat) == 0.03
+    """The 0.10 cap is first reached at 14 lost steps for PAT 0 and 40 for PAT 4."""
+    assert traffic_cost(cap_at - 1, pat) < 0.10
+    assert traffic_cost(cap_at, pat) == pytest.approx(0.10, abs=1e-15)
+    assert traffic_cost(cap_at + 5, pat) == 0.10
+
+
+@pytest.mark.expected("delta")
+@pytest.mark.parametrize(
+    "upset, current, delta",
+    [(0.6, 0.2, 0.4), (0.3, 0.5, 0.0), (1.0, 0.0, 0.9), (1.7, 0.95, 0.0), (-0.2, 0.0, 0.0)],
+)
+def test_delay_reply_raises_burden_to_its_level(upset, current, delta):
+    """A reply about a hold-up raises burden to its upset, held to [0, 0.9], and never
+    lowers it."""
+    assert delay_increase(upset, current) == pytest.approx(delta, abs=1e-15)
 
 
 @pytest.mark.expected("cost")

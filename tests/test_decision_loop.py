@@ -15,7 +15,7 @@ from dataclasses import replace
 
 import pytest
 
-from sandbox.domain.citymap import generate_map
+from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
 from sandbox.domain.decision import CallKind
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.providers.errors import ReplayMismatchError, ReplayMissingError, SpendCapError
@@ -30,7 +30,7 @@ from sandbox.runner.run import (
 )
 from sandbox.settings import Settings
 
-CITY = generate_map(1)
+CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
 N_AGENTS = 12
 TICKS = 28
 
@@ -38,9 +38,9 @@ TICKS = 28
 def _scenario() -> tuple[Disruption, ...]:
     """A roadblock at the centre from tick 2, then a more severe two-tile road closure from
     tick 10 near it, so leaders change; both checked for a valid placement."""
-    block = Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (CITY.tile(20, 15),))
-    for x in range(14, 27):
-        for y in range(10, 21):
+    block = Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (CITY.tile(15, 10),))
+    for x in range(9, 22):
+        for y in range(5, 16):
             tiles = (CITY.tile(x, y), CITY.tile(x + 1, y))
             if not all(t in CITY.roads for t in tiles) or block.tiles[0] in tiles:
                 continue
@@ -202,9 +202,10 @@ def test_talk_to_delivers_a_conversation_and_builds_trust(db_path, settings):
     assert later == 1
 
 
-def test_only_onset_and_change_decisions_move_burden(db_path, settings):
-    """With a talkative provider, decisions on news, conversation, delay and ended triggers
-    never charge burden (U1); expected: every burden_channel row is onset or change."""
+def test_only_onset_change_and_delay_decisions_move_burden(db_path, settings):
+    """With a talkative provider, decisions on news, conversation and ended triggers never
+    charge burden (U1); a reply about a hold-up does (2026-11-06); expected: every
+    burden_channel row is onset, change or delay, and the charges sum to d_decision."""
     start_run(
         db_path,
         replace(BASE, decider="scripted"),
@@ -220,14 +221,14 @@ def test_only_onset_and_change_decisions_move_burden(db_path, settings):
             " AND burden_channel = 1",
         )
     }
-    assert kinds and kinds <= {"onset", "change"}
+    assert kinds and kinds <= {"onset", "change", "delay"}
     other = {
         k
         for (k,) in query(
             db_path, "SELECT DISTINCT trigger_kind FROM decisions WHERE run_id = 'talky'"
         )
     }
-    assert other & {"news", "conversation", "delay", "ended"}
+    assert other & {"news", "conversation", "ended"}
     total_decision = query(
         db_path, "SELECT COALESCE(SUM(d_decision), 0) FROM agent_ticks WHERE run_id = 'talky'"
     )[0][0]
@@ -628,6 +629,48 @@ def test_logical_decisions_count_first_attempts(db_path, settings):
     )[0]
     with closing(db.connect_reader(db_path)) as conn:
         assert decision_stats(conn, "count")["decisions"] == first
+
+
+def test_a_reply_about_a_hold_up_raises_burden_to_its_level(db_path, settings):
+    """On the town runs use, with 100 residents and the pinned disruptions early, some trips
+    lose 4 or more steps; replies of 0.7 about them go to burden, each charge is what lifts
+    the agent to 0.7, and the charges add up to d_decision; expected: delay rows charge > 0."""
+    from sandbox.runner.scenarios import scenario
+
+    _, pinned = scenario("stage3")
+    early = tuple(replace(d, start_tick=d.start_tick % 8) for d in pinned)
+
+    def upset(request):
+        kind = request.trigger.kind.value if request.trigger is not None else None
+        return {
+            "action": "do_nothing",
+            "target": None,
+            "utterance": None,
+            "upset": 0.7 if kind == "delay" else 0.0,
+            "rationale": "I keep to my day and see how the roads are later on this week.",
+        }
+
+    start_run(
+        db_path,
+        RunConfig(seed=1, n_ticks=16, disruptions=early, decider="scripted"),
+        run_id="jam",
+        provider=scripted(upset),
+        settings=settings,
+    )
+    rows = query(
+        db_path,
+        "SELECT burden_channel, delta_clamped, delta_charged FROM decisions"
+        " WHERE run_id = 'jam' AND trigger_kind = 'delay' AND action IS NOT NULL",
+    )
+    assert rows and all(ch == 1 and level == 0.7 for ch, level, _ in rows)
+    assert sum(c for _, _, c in rows) > 0
+    total_decision = query(
+        db_path, "SELECT COALESCE(SUM(d_decision), 0) FROM agent_ticks WHERE run_id = 'jam'"
+    )[0][0]
+    charged = query(
+        db_path, "SELECT COALESCE(SUM(delta_charged), 0) FROM decisions WHERE run_id = 'jam'"
+    )[0][0]
+    assert total_decision == pytest.approx(charged)
 
 
 def test_the_models_level_is_held_only_to_the_distance_cap(db_path, settings):

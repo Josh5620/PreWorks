@@ -176,7 +176,7 @@ def clamp_by_band(conn: sqlite3.Connection, run_id: str) -> dict[str, dict[str, 
     counts: dict[str, list[int]] = {}
     for agent, raw, level in conn.execute(
         f"SELECT agent_id, delta_raw, delta_clamped FROM decisions WHERE run_id = ?"
-        f" AND burden_channel = 1 AND {APPLIED}",
+        f" AND burden_channel = 1 AND trigger_kind IN ('onset', 'change') AND {APPLIED}",
         (run_id,),
     ):
         b = burden.band(burden.reactivity(decode(codes[agent]))).value
