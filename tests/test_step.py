@@ -14,11 +14,11 @@ from sandbox.domain.synthetic import synthetic_respondents
 
 CITY = generate_map(1)
 SEED = 1
-SPECS = tuple(sample_population(synthetic_respondents(0), 40, SEED, gate=None))
+SPECS = tuple(sample_population(synthetic_respondents(0), 40, SEED))
 DESTS = tuple(assign_destinations(CITY, SPECS, SEED))
 CENTRE_BLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 2, 6, (CITY.tile(20, 15),))
 # 12 ticks, 40 synthetic agents, roadblock at (20, 15) from tick 2 to 7, severity 0.8.
-COMMITTED_FINGERPRINT = "1458dd1b4bd190925ef2dfae248262a975474274b528bec4c0ea445898baef72"
+COMMITTED_FINGERPRINT = "9a2218e6b75b8a248e6af7e2f3b4c1ea45d48cb5dab5edd0d83dc5df46d5e531"
 
 
 def config(disruptions=(), n_ticks=12, specs=SPECS, dests=DESTS):

@@ -19,7 +19,6 @@ from pathlib import Path
 
 from sandbox.domain.citymap import TOWN_HEIGHT, TOWN_WIDTH
 from sandbox.domain.disruptions import Disruption, DisruptionType
-from sandbox.domain.population import MATCH_GATE
 from sandbox.providers.errors import ProviderError
 from sandbox.runner import readers
 from sandbox.runner.db import resolve_db_path
@@ -72,7 +71,6 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--map-width", type=int, default=TOWN_WIDTH)
     run.add_argument("--map-height", type=int, default=TOWN_HEIGHT)
     run.add_argument("--respondents", type=Path, default=SYNTHETIC_PATH)
-    run.add_argument("--no-gate", action="store_true", help="accept any population match")
     run.add_argument(
         "--no-distance-rule",
         action="store_true",
@@ -144,7 +142,6 @@ def _run_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> Ru
             n_ticks=ticks,
             disruptions=pinned,
             respondents_path=args.respondents,
-            gate=None if args.no_gate else MATCH_GATE,
             distance_rule=not args.no_distance_rule,
             **decision,
         )
@@ -167,7 +164,6 @@ def _run_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> Ru
         disruptions=tuple(disruptions),
         distance_rule=not args.no_distance_rule,
         respondents_path=args.respondents,
-        gate=None if args.no_gate else MATCH_GATE,
         **decision,
     )
 

@@ -54,7 +54,7 @@ def _scenario() -> tuple[Disruption, ...]:
 
 
 SCENARIO = _scenario()
-BASE = RunConfig(seed=2, n_agents=N_AGENTS, n_ticks=TICKS, disruptions=SCENARIO, gate=None)
+BASE = RunConfig(seed=2, n_agents=N_AGENTS, n_ticks=TICKS, disruptions=SCENARIO)
 
 
 @pytest.fixture

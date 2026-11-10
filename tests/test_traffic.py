@@ -197,7 +197,7 @@ def routine_case(case):
     """A day tick on a real map: 20-80 agents on their routine trips, random disruptions."""
     rng = stream(case, "traffic-property")
     city = CITIES[1 + case % 3]
-    specs = sample_population(RESPONDENTS, rng.randint(20, 80), case, gate=None)
+    specs = sample_population(RESPONDENTS, rng.randint(20, 80), case)
     tick = rng.randint(0, 2)
     trips = []
     for spec, d in zip(specs, assign_destinations(city, specs, case), strict=True):

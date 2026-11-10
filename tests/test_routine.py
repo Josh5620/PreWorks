@@ -21,7 +21,7 @@ RESPONDENTS = load_respondents()
 
 
 def population(seed, n=40):
-    return sample_population(RESPONDENTS, n, seed, gate=None)
+    return sample_population(RESPONDENTS, n, seed)
 
 
 def home_field(destinations):

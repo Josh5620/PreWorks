@@ -238,7 +238,7 @@ class Down:
 def test_the_breaker_opens_on_quiet_ticks(db_path, settings):
     """With only three agents (one to three calls a tick), a run of transient failures still
     stops the run as provider_down; expected: failed with provider_down, few calls made."""
-    cfg = replace(BASE, n_agents=3, gate=None, decider="scripted")
+    cfg = replace(BASE, n_agents=3, decider="scripted")
     with pytest.raises(ProviderDownError):
         start_run(db_path, cfg, run_id="down", provider=Down(), settings=settings)
     assert status(db_path, "down")["failure_reason"].startswith("provider_down")

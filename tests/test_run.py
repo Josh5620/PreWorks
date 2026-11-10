@@ -22,7 +22,7 @@ ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(15, 1
 CONFIG = RunConfig(seed=1, n_agents=40, n_ticks=120, disruptions=(ROADBLOCK,))
 # 40 synthetic agents (committed table) and 60 traffic-only, 120 ticks, the town runs use,
 # roadblock at (15, 10) from tick 4 for 24 ticks at severity 0.8; no model.
-COMMITTED_FINGERPRINT = "66e09b14933d7214a82031d3d7e012092dad75f9498394a51813db9cb8475aba"
+COMMITTED_FINGERPRINT = "7760cdfbf3db9437fff457bfff829d447aeb79f19b5fbc3b329a11117030c0fe"
 SETUP_AND_TICK_TABLES = (
     "places", "agents", "disruptions", "agent_ticks", "stimuli", "index_series", "frames",
     "checkpoints",
@@ -220,7 +220,7 @@ def test_cli_run_and_export(tmp_path, capsys):
     from sandbox.runner.__main__ import main
 
     db = str(tmp_path / "cli.db")
-    assert main(["--db", db, "run", "--ticks", "8", "--run-id", "cli", "--no-gate"]) == 0
+    assert main(["--db", db, "run", "--ticks", "8", "--run-id", "cli"]) == 0
     out = capsys.readouterr().out
     assert "run id: cli" in out and "status: complete" in out and "final fingerprint: " in out
     args = ["--db", db, "run", "--ticks", "4", "--run-id", "off", "--no-distance-rule"]

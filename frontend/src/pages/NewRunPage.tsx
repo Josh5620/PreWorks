@@ -6,7 +6,6 @@ import {
   fetchMap,
   fetchModels,
   fetchRun,
-  isGateError,
   plainError,
   runLabel,
   type CityMap,
@@ -51,7 +50,7 @@ const TOOLS: { value: Tool; label: string }[] = [
 
 /** A backend refusal, kept next to the field it is about. */
 interface ServerError {
-  field: 'agents' | 'who' | 'dis' | 'general';
+  field: 'who' | 'dis' | 'general';
   text: string;
 }
 
@@ -315,16 +314,13 @@ export default function NewRunPage({ from }: { from: string | null }) {
     } catch (e) {
       const msg = (e as Error).message;
       const text = (e instanceof ApiError && e.status === 422 ? 'The simulator refused these settings: ' : '') + plainError(msg);
-      const field: ServerError['field'] = isGateError(msg)
-        ? 'agents'
-        : msg.startsWith('auth:')
-          ? 'who'
-          : msg.startsWith('placement:')
-            ? 'dis'
-            : 'general';
+      const field: ServerError['field'] = msg.startsWith('auth:')
+        ? 'who'
+        : msg.startsWith('placement:')
+          ? 'dis'
+          : 'general';
       setServer({ field, text });
       say(field === 'general' ? text : 'The simulator refused these settings. See the marked part.');
-      if (field === 'agents') document.getElementById('f-agents')?.focus();
       setBusy(false);
     }
   };
@@ -490,19 +486,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
                 label="Residents"
                 htmlFor="f-agents"
                 hint={draft.traffic ? `1 to 100, plus ${draft.traffic} traffic-only (no AI)` : '1 to 100'}
-                error={
-                  bad.agents ? (
-                    <ErrText {...bad.agents} />
-                  ) : server?.field === 'agents' ? (
-                    <ErrText what="Too many for this seed." fix="It can’t match the survey closely enough. Try 40, or another seed.">
-                      {draft.agents !== '40' && (
-                        <button type="button" className="btn small quiet" onClick={() => update({ agents: '40' })}>
-                          Use 40
-                        </button>
-                      )}
-                    </ErrText>
-                  ) : undefined
-                }
+                error={bad.agents ? <ErrText {...bad.agents} /> : undefined}
               >
                 <Stepper
                   id="f-agents"

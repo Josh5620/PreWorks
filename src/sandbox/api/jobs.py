@@ -1,6 +1,6 @@
 """Runs started from the API: checked in the request, then run on a background thread.
 
-`check_request` does the runner's own setup checks (disruption placement, population gate)
+`check_request` does the runner's own setup checks (disruption placement, the respondent table)
 before anything is stored, so a bad request is refused with nothing created. A live run is
 also refused without an OpenRouter key (the message never holds a key) or with a malformed
 model id; its model defaults to SIM_MODEL, else the D1 default, and its spend cap to the
@@ -160,7 +160,7 @@ def check_request(body: RunRequest, settings: Settings) -> RunConfig:
         raise RequestError(f"placement: {e}") from e
     try:
         respondents = load_respondents(config.respondents_path)
-        sample_population(respondents, config.n_agents, config.seed, gate=config.gate)
+        sample_population(respondents, config.n_agents, config.seed)
     except ValueError as e:
         raise RequestError(f"setup: {e}") from e
     return config

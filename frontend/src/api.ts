@@ -268,16 +268,8 @@ export function residentsLabel(config: RunConfig): string {
     : 'Made-up test residents';
 }
 
-/** The population gate refused this many residents for this seed. */
-export function isGateError(message: string): boolean {
-  return /best of \d+ sets for \d+ agents/.test(message);
-}
-
 /** A backend message without its failure code ("placement: ..."), for reading. */
 export function plainError(message: string): string {
-  if (isGateError(message)) {
-    return 'With this many residents, this seed can’t match the survey closely enough. Try 40, or another seed.';
-  }
   const text = message.replace(/^(placement|setup|auth|error|stopped):\s*/, '');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

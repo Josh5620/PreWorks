@@ -1,28 +1,16 @@
 """Build a population from copies of real survey respondents.
 
-Agents copy respondents from one pool: the town has no zones (removed 2026-11-04). For each
-seed the sampler builds a number of candidate sets and keeps the one whose trait shares are
-closest to the respondent pool. The ZONE digit stays in each code as the respondent's survey
-area, but nothing in the simulation uses it, and the match ignores it.
+Agents copy respondents from one pool: the town has no zones (removed 2026-11-04). The run
+seed picks which respondents are copied; there is no check on how closely the picked set
+matches the survey. The ZONE digit stays in each code as the respondent's survey area, but
+nothing in the simulation uses it.
 """
 
-import random
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sandbox.domain.persona import TRAITS
 from sandbox.domain.rng import stream
 from sandbox.domain.survey import Respondent
-
-DEFAULT_CANDIDATES = 200
-MATCH_GATE = 0.06
-
-_ZONE_INDEX = next(i for i, trait in enumerate(TRAITS) if trait.key == "zone")
-
-
-class PopulationMatchError(ValueError):
-    """No candidate set came within the gate of the survey's trait shares."""
 
 
 @dataclass(frozen=True)
@@ -32,59 +20,20 @@ class AgentSpec:
     code: str
 
 
-def trait_shares(codes: Sequence[str]) -> dict[tuple[int, int], float]:
-    """Share of codes at each (digit position, level), ZONE excluded."""
-    counts: Counter[tuple[int, int]] = Counter()
-    for code in codes:
-        for position, ch in enumerate(code):
-            if position != _ZONE_INDEX:
-                counts[(position, int(ch))] += 1
-    return {key: count / len(codes) for key, count in counts.items()}
-
-
-def max_deviation(codes: Sequence[str], reference: Sequence[str]) -> float:
-    """Largest gap, over every trait level except ZONE, between two sets of codes."""
-    ours, theirs = trait_shares(codes), trait_shares(reference)
-    return max(abs(ours.get(key, 0.0) - theirs.get(key, 0.0)) for key in ours.keys() | theirs)
-
-
-def _candidate(pool: Sequence[Respondent], n: int, rng: random.Random) -> list[Respondent]:
-    full, rest = divmod(n, len(pool))
-    return list(pool) * full + rng.sample(list(pool), rest)
-
-
-def sample_population(
-    respondents: Sequence[Respondent],
-    n: int,
-    seed: int,
-    candidates: int = DEFAULT_CANDIDATES,
-    gate: float | None = MATCH_GATE,
-) -> list[AgentSpec]:
-    """n agents copied from respondents, the best-matching of `candidates` sets for this seed.
+def sample_population(respondents: Sequence[Respondent], n: int, seed: int) -> list[AgentSpec]:
+    """n agents copied from respondents, picked by the seed.
 
     When there are more agents than respondents, every respondent is used once per full round
-    and the remainder is drawn without replacement. Raises PopulationMatchError
-    when even the best set is further than `gate` from the survey on some trait level; pass
-    `gate=None` to accept any set (small populations cannot meet the gate).
+    and the remainder is drawn without replacement. The picked set is then shuffled.
     """
     if n < 1:
         raise ValueError("a population needs at least one agent")
     if not respondents:
         raise ValueError("a population needs at least one respondent to copy")
 
-    reference = [r.code for r in respondents]
     rng = stream(seed, "population")
-    scored = (
-        (max_deviation([r.code for r in chosen], reference), chosen)
-        for chosen in (_candidate(respondents, n, rng) for _ in range(candidates))
-    )
-    deviation, best = min(scored, key=lambda pair: pair[0])
-    if gate is not None and deviation > gate:
-        raise PopulationMatchError(
-            f"best of {candidates} sets for {n} agents is {deviation:.1%} from the survey; "
-            f"the gate is {gate:.0%}"
-        )
-    order = list(best)
+    full, rest = divmod(n, len(respondents))
+    order = list(respondents) * full + rng.sample(list(respondents), rest)
     rng.shuffle(order)
     return [
         AgentSpec(agent_id=i, respondent_id=r.respondent_id, code=r.code)

@@ -32,7 +32,7 @@ export interface DisruptionRequest {
   duration: number;
 }
 
-/** `POST /api/runs`. The agent count's lower bound is the population gate's: too few agents for the seed is a 400, not a 422. So is a live run without an OpenRouter key or with a malformed model id, a model for another decider, and activation or memory changed on a run without a decider. */
+/** `POST /api/runs`. A live run without an OpenRouter key or with a malformed model id, a model for another decider, and activation or memory changed on a run without a decider are a 400, not a 422. */
 export interface RunRequest {
   /** A name for the run list; never part of the run's configuration. */
   name?: string | null;

@@ -204,13 +204,12 @@ def test_runs_are_listed_newest_first(finished):
          "placement: two disruptions can't share a tile"),
         ({"disruptions": [{**CONSTRUCTION, "place_id": PARK}]},
          "placement: construction can't go on a park"),
-        ({"agents": 20}, "setup: "),
     ],
 )  # fmt: skip
 def test_refused_runs_return_400_and_create_nothing(fresh, body, reason):
     """A roadblock on a building, a roadblock of two tiles, construction naming tiles, two
-    disruptions on one tile, construction on a park, or a population too small for the gate
-    is refused with 400 and the runner's reason; no run is queued or stored."""
+    disruptions on one tile, or construction on a park is refused with 400 and the runner's
+    reason; no run is queued or stored."""
     client, _ = fresh
     response = client.post("/api/runs", json=body)
     assert response.status_code == 400

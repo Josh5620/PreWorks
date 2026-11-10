@@ -3,18 +3,12 @@ import json
 
 import pytest
 
-from sandbox.domain.population import (
-    MATCH_GATE,
-    PopulationMatchError,
-    max_deviation,
-    sample_population,
-)
+from sandbox.domain.population import sample_population
 from sandbox.domain.survey import Respondent
 from sandbox.tables import load_respondents
 
 RESPONDENTS = load_respondents()
-REFERENCE = [r.code for r in RESPONDENTS]
-SEED_1_FINGERPRINT = "4aaa089337407aa00af4bd69a7b690996e6166b10b11e0ff5724f1ddb41805a2"
+SEED_1_FINGERPRINT = "31cc565031f3ec1c4edb29699f3b1a778b4c1e2a1f0db529c2f4dc71148f5ad8"
 
 
 def fingerprint(population):
@@ -34,20 +28,6 @@ def test_same_seed_same_population_and_different_seed_differs():
     assert a != sample_population(RESPONDENTS, 40, seed=8)
 
 
-@pytest.mark.parametrize("seed", range(20))
-def test_forty_agents_within_gate_of_survey(seed):
-    """A 40-agent population is within 6 points of the survey on every trait level."""
-    population = sample_population(RESPONDENTS, 40, seed=seed)
-    assert max_deviation([a.code for a in population], REFERENCE) <= MATCH_GATE
-
-
-@pytest.mark.parametrize("n", [40, 80, 120])
-def test_larger_populations_within_gate(n):
-    """Populations above 40 also stay within the 6-point gate."""
-    population = sample_population(RESPONDENTS, n, seed=3)
-    assert max_deviation([a.code for a in population], REFERENCE) <= MATCH_GATE
-
-
 def test_agents_copy_respondents():
     """40 agents for seed 2; expected: every agent's trait code is exactly its respondent's
     code, and no respondent is copied twice while there are more respondents than agents."""
@@ -63,7 +43,7 @@ def test_agents_come_from_one_pool_whatever_the_survey_area():
     agents than it holds; expected: the population is filled from that pool alone, every
     respondent used twice, with no error about the other areas."""
     pool = [r for r in RESPONDENTS if r.zone == 2]
-    population = sample_population(pool, 2 * len(pool), seed=4, gate=None)
+    population = sample_population(pool, 2 * len(pool), seed=4)
     counts = {}
     for agent in population:
         counts[agent.respondent_id] = counts.get(agent.respondent_id, 0) + 1
@@ -93,13 +73,11 @@ def test_partly_filled_round_uses_each_respondent_two_or_three_times():
     assert sum(counts.values()) == 93
 
 
-@pytest.mark.parametrize("n", [10, 20])
-def test_small_populations_fail_the_gate_loudly(n):
-    """A population too small to match the survey raises PopulationMatchError unless the
-    gate is turned off."""
-    with pytest.raises(PopulationMatchError):
-        sample_population(RESPONDENTS, n, seed=0)
-    assert len(sample_population(RESPONDENTS, n, seed=0, gate=None)) == n
+@pytest.mark.parametrize("n", [1, 10, 20])
+def test_small_populations_are_drawn_without_refusal(n):
+    """A population of n under the pool size; expected: n distinct respondents, no error."""
+    population = sample_population(RESPONDENTS, n, seed=0)
+    assert len({a.respondent_id for a in population}) == n
 
 
 def test_agent_ids_run_from_zero():
@@ -113,16 +91,11 @@ def test_bad_requests_raise(n, respondents):
     """Zero or negative agents, or no respondents to copy (the first `respondents` of the
     table); expected: ValueError."""
     with pytest.raises(ValueError):
-        sample_population(RESPONDENTS[:respondents], n, seed=0, gate=None)
+        sample_population(RESPONDENTS[:respondents], n, seed=0)
 
 
 def test_a_single_respondent_fills_any_population():
-    """One respondent, three agents, gate off; expected: three copies of that respondent."""
+    """One respondent, three agents; expected: three copies of that respondent."""
     only_one = [Respondent("R01", "110211232404", 2)]
-    population = sample_population(only_one, 3, seed=0, gate=None)
+    population = sample_population(only_one, 3, seed=0)
     assert [(a.respondent_id, a.code) for a in population] == [("R01", "110211232404")] * 3
-
-
-def test_max_deviation_ignores_zone_digit():
-    """Two sets that differ only in ZONE have zero deviation."""
-    assert max_deviation(["110011232404"], ["110211232404"]) == 0

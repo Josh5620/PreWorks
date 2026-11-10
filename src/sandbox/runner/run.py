@@ -62,7 +62,7 @@ from sandbox.domain.citymap import (
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.disruptions import validate_placement as _validate_one
 from sandbox.domain.memory import MemoryKind, MemoryRecord
-from sandbox.domain.population import MATCH_GATE, AgentSpec, sample_population
+from sandbox.domain.population import AgentSpec, sample_population
 from sandbox.domain.routine import Destinations, assign_destinations
 from sandbox.providers.base import Provider
 from sandbox.providers.errors import ProviderError
@@ -164,7 +164,6 @@ class RunConfig:
     map_block: int = TOWN_BLOCK
     disruptions: tuple[Disruption, ...] = ()
     respondents_path: Path = field(default=SYNTHETIC_PATH, compare=False)
-    gate: float | None = MATCH_GATE
     distance_rule: bool = True
     # Stage 3. `decider` "none" is Stage 2; the others decide through the model pipeline.
     # `inject` lists (tick, agent) first attempts answered with a garbled reply, to exercise
@@ -255,7 +254,6 @@ def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any
             "name": run_config.respondents_path.name,
             "sha256": respondents_sha256,
         },
-        "gate": run_config.gate,
         "distance_rule": run_config.distance_rule,
         "disruptions": [_disruption_json(d) for d in disruptions],
         "constants": dict(model_constants()),
@@ -308,7 +306,6 @@ def run_config_from_record(record: dict[str, Any]) -> RunConfig:
         map_block=record["map"].get("block", OLD_BLOCK),
         disruptions=tuple(_disruption_from_json(d) for d in record["disruptions"]),
         respondents_path=path,
-        gate=record["gate"],
         distance_rule=record["distance_rule"],
         decider=decision.get("decider", "none"),
         model=decision.get("model"),
@@ -487,11 +484,7 @@ def start_run(
         try:
             validate_placements(city, disruptions)
             respondents = load_respondents(run_config.respondents_path)
-            specs = tuple(
-                sample_population(
-                    respondents, run_config.n_agents, run_config.seed, gate=run_config.gate
-                )
-            )
+            specs = tuple(sample_population(respondents, run_config.n_agents, run_config.seed))
             everyone = assign_destinations(city, specs, run_config.seed, run_config.n_traffic)
             dests, traffic_dests = tuple(everyone[: len(specs)]), tuple(everyone[len(specs) :])
         except (PlacementError, ValueError) as e:
