@@ -88,6 +88,7 @@ def decision_constants() -> tuple[tuple[str, float | int | str], ...]:
         ("event_reflect_gap", gating.EVENT_REFLECT_GAP),
         ("importance", ",".join(f"{k.value}:{v}" for k, v in sorted(memory.IMPORTANCE.items()))),
         ("max_neighbours", MAX_NEIGHBOURS),
+        ("onset_raises_to_level", 1),
         ("model_band_limits", int(MODEL_BAND_LIMITS)),
         ("non_latin_max_share", validation.NON_LATIN_MAX_SHARE),
         ("rationale_max_words", validation.RATIONALE_MAX_WORDS),
@@ -582,10 +583,16 @@ def apply_outcomes(
     perceived: Perceived,
     mind: MindState,
     outcomes: Sequence[CallOutcome],
+    *,
+    charge_to_level: bool = True,
 ) -> Applied:
     """Apply this tick's call outcomes: every reflection first (so its memory precedes all
     memories this tick's decisions write, and the next reflection sees them), then the
-    decisions in agent-id order; then each agent's trip target for this tick."""
+    decisions in agent-id order; then each agent's trip target for this tick.
+
+    `charge_to_level`: a disruption reply raises burden at most up to its level (the model's
+    upset is how bothered the agent is now, not an increment). False for the rule-based
+    provider, whose answer is the distance rule's increment, so it stays Stage 2's rule."""
     tick = perceived.tick
     index_of = {a.agent_id: k for k, a in enumerate(state.agents)}
     delta: dict[int, float] = {}
@@ -621,6 +628,11 @@ def apply_outcomes(
             else:
                 level = burden.cap_level(result.upset, dband)
             d, c = burden.charge(perceived.charges[i].charged, level)
+            # A disruption reply raises burden up to its level, never on top of what jams or an
+            # earlier disruption left (decided 2026-11-11), so stacked charges cannot pin an
+            # agent at the ceiling.
+            if charge_to_level:
+                d = min(d, max(0.0, level - perceived.recovered[i]))
             delta[aid], charged[aid] = d, c
             channels[aid] = Channel(level, d)
             if result.upset > 0:

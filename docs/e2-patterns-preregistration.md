@@ -161,6 +161,21 @@ changes no pattern, cell or threshold.
   fall from 15% to 4%; during the road closure 39% against 44% (distance rule, seeds 1-3).
   The live gate is run again on this setting before any E2 run; its result replaces
   `docs/stage3-live-gate.md`. No pattern, cell or threshold changes.
+- **Second attempt, 30 traffic-only: not passed either** (`docs/stage3-live-gate-31x21-30traffic.md`).
+  Every reply check passed (2,659 decisions, 100% valid), but 0, 3 and 9 of 40 agents
+  reached burden 0.99. Most reached it at tick 48, when the roadblock ended and the
+  construction became the leader: its change charge was added on top of the burden the
+  roadblock had left.
+- **A disruption reply raises burden to its level, not on top** (owner, 2026-11-11). On an
+  onset or change decision the charge is at most `level - burden`, the rule a reply about a
+  hold-up already follows (Addendum 3): the model's `upset` says how bothered the agent is
+  now, not by how much more. The rule-based provider's answer is the distance rule's
+  increment, so rule runs and their replays keep adding it (still Stage 2's rule). Raw
+  upset, which every pattern measures, is unchanged; only burden and the index see it.
+  Recorded as `onset_raises_to_level` in each run's decision constants. Burden never enters
+  a prompt, so the second attempt's three runs are replayed under this rule with every reply
+  reused, as the U8 replay was (docs/d18-memory-off-preregistration.md); the replay is the
+  live gate on this town.
 - **P7's memory-off arm runs on seeds 1-3** (owner, 2026-11-11), paired with the live gate's
   three runs, not on seeds 1-5 as Addendum 3 asked. P7's rule, measure and interval are
   unchanged; it is scored on the pairs that exist.

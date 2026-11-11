@@ -24,6 +24,7 @@ from sandbox.runner import db
 from sandbox.runner.run import (
     RunConfig,
     decision_stats,
+    replay_config,
     resume_run,
     start_run,
     validate_placements,
@@ -99,6 +100,16 @@ def test_rule_provider_through_the_pipeline_matches_the_distance_rule(db_path, s
     )[0][0]
     assert charged > 0
     assert b["lost_rate"] == 0.0 and json.loads(b["flags_json"])["invalid"] is False
+
+
+def test_a_replay_of_a_rule_run_keeps_the_rule_charges(db_path, settings):
+    """A replay of a rule-based run charges as the rule did (added, not raised to a level);
+    expected: the replay ends with the rule run's fingerprint."""
+    start_run(db_path, replace(BASE, decider="rule"), run_id="rule2", settings=settings)
+    start_run(db_path, replay_config(db_path, "rule2"), run_id="again", settings=settings)
+    a, b = run_row(db_path, "rule2"), run_row(db_path, "again")
+    assert b["status"] == "complete"
+    assert a["final_fingerprint"] == b["final_fingerprint"]
 
 
 def test_a_stage2_run_has_no_decision_block_or_rows(db_path, settings):
@@ -671,6 +682,48 @@ def test_a_reply_about_a_hold_up_raises_burden_to_its_level(db_path, settings):
         db_path, "SELECT COALESCE(SUM(delta_charged), 0) FROM decisions WHERE run_id = 'jam'"
     )[0][0]
     assert total_decision == pytest.approx(charged)
+
+
+def test_a_disruption_reply_raises_burden_to_its_level_not_on_top(db_path, settings):
+    """Decided 2026-11-11: an onset or change reply lifts burden at most to its level, never
+    on top of what hold-ups or an earlier disruption left. Replies of 0.6 about hold-ups,
+    0.3 on onset and 0.8 on change, pinned disruptions early; expected: wherever a decision
+    charged, burden before traffic is at most 0.8, and some change charge was cut short."""
+    from sandbox.runner.scenarios import scenario
+
+    _, pinned = scenario("stage3")
+    early = tuple(replace(d, start_tick=d.start_tick % 8) for d in pinned)
+    levels = {"delay": 0.6, "onset": 0.3, "change": 0.8}
+
+    def reply(request):
+        kind = request.trigger.kind.value if request.trigger is not None else None
+        return {
+            "action": "do_nothing",
+            "target": None,
+            "utterance": None,
+            "upset": levels.get(kind, 0.0),
+            "rationale": "I keep to my day and see how the roads are later on this week.",
+        }
+
+    start_run(
+        db_path,
+        RunConfig(seed=1, n_ticks=24, disruptions=early, decider="scripted"),
+        run_id="level",
+        provider=scripted(reply),
+        settings=settings,
+    )
+    rows = query(
+        db_path,
+        "SELECT burden, d_traffic FROM agent_ticks WHERE run_id = 'level' AND d_decision > 0",
+    )
+    assert rows and all(b - t <= 0.8 + 1e-9 for b, t in rows)
+    cut = query(
+        db_path,
+        "SELECT COUNT(*) FROM decisions WHERE run_id = 'level' AND burden_channel = 1"
+        " AND trigger_kind = 'change' AND delta_charged > 0"
+        " AND delta_charged < delta_clamped - 0.3 - 1e-9",
+    )[0][0]
+    assert cut > 0
 
 
 def test_the_models_level_is_held_only_to_the_distance_cap(db_path, settings):

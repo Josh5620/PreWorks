@@ -539,6 +539,21 @@ def start_run(
     return run_id
 
 
+def _rule_answered(db_path: Path, decision: dict[str, Any]) -> bool:
+    """Whether the run's replies are the rule-based provider's: a rule run, or a replay of
+    one (its decision block names the source run)."""
+    if decision["decider"] == "rule":
+        return True
+    if decision["decider"] != "replay" or not decision.get("replay_of"):
+        return False
+    with closing(db.connect_reader(db_path)) as conn:
+        row = conn.execute(
+            "SELECT config_json FROM runs WHERE run_id = ?", (decision["replay_of"],)
+        ).fetchone()
+    source = json.loads(row[0]).get("decision") if row else None
+    return bool(source) and source.get("decider") == "rule"
+
+
 def _decision_loop(
     db_path: Path,
     run_id: str,
@@ -588,7 +603,9 @@ def _decision_loop(
         budget.missing_cost = missing
     log = CallLog.open(log_dir, run_id)
     loop_settings = LoopSettings(
-        full_activation=decision["activation"] == "full", memory_on=bool(decision["memory"])
+        full_activation=decision["activation"] == "full",
+        memory_on=bool(decision["memory"]),
+        charge_to_level=not _rule_answered(db_path, decision),
     )
     return DecisionLoop(provider, mind, settings=loop_settings, budget=budget, log=log)
 

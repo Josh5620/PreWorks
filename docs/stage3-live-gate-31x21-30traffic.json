@@ -1,0 +1,201 @@
+{
+  "checks": {
+    "a_reflection_reaches_a_later_prompt": true,
+    "decisions_at_least_500": true,
+    "lost_below_2pct_every_run": true,
+    "move_to_at_least_5pct": true,
+    "under_10pct_agents_at_limit_every_run": false,
+    "valid_lower_bound_at_least_97pct": true
+  },
+  "clamp_review_bands": [
+    "reactive"
+  ],
+  "commit": "a0abc1c27291d0fafed7dff7b9b3bd1ea715f390",
+  "d18_margin": {
+    "m": 2.631453337503659,
+    "mean_index_gap": 7.894360012510977
+  },
+  "decisions": 2659,
+  "model": "deepseek/deepseek-v4.1-flash",
+  "move_to_share": 0.12147423843550206,
+  "passed": false,
+  "rule_runs": [
+    "run-0eb5a70de187",
+    "run-7aa1b2375203",
+    "run-b494680da01a"
+  ],
+  "runs": {
+    "run-05216f39a5b4": {
+      "actions": {
+        "avoid": 37,
+        "do_nothing": 237,
+        "move_to": 121,
+        "share_news": 286,
+        "talk_to": 154
+      },
+      "agents_at_limit_share": 0.075,
+      "calls": 1211,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 0,
+          "decisions": 24,
+          "review": false,
+          "share": 0.0
+        },
+        "middle": {
+          "clamped": 9,
+          "decisions": 68,
+          "review": false,
+          "share": 0.1323529411764706
+        },
+        "reactive": {
+          "clamped": 14,
+          "decisions": 21,
+          "review": true,
+          "share": 0.6666666666666666
+        }
+      },
+      "cost": 0.1514404472,
+      "cost_per_decision": 0.00018136580502994013,
+      "decisions": 835,
+      "first_attempt_valid_share": 0.9928143712574851,
+      "latency_median_ms": 1682,
+      "latency_p90_ms": 2428,
+      "lost": 0,
+      "lost_ok": true,
+      "lost_rate": 0.0,
+      "move_to_share": 0.14491017964071856,
+      "move_to_share_without_delay": 0.08064516129032258,
+      "reflection_reached": {
+        "agent_id": 3,
+        "memory_id": 11,
+        "prompt_line": "- Day 2, night: you reflected: Yesterday's midday trip losing 8 steps in traffic really got under my skin, especially since I'm home most days and feel every delay. But I'm curious whether the new roadblock setup might actually make some routes quieter once everyone adjusts. As a renter I could move if it got bad, so I'll give it a few more days before I start complaining properly.",
+        "reflection_tick": 7,
+        "tick": 8
+      },
+      "reflections": 370,
+      "reflections_lost": 0,
+      "suspected_garbled": 0,
+      "valid": 835,
+      "valid_share": 1.0
+    },
+    "run-307aa338ba66": {
+      "actions": {
+        "avoid": 47,
+        "do_nothing": 306,
+        "move_to": 71,
+        "share_news": 478,
+        "talk_to": 78
+      },
+      "agents_at_limit_share": 0.225,
+      "calls": 1411,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 1,
+          "decisions": 23,
+          "review": false,
+          "share": 0.043478260869565216
+        },
+        "middle": {
+          "clamped": 10,
+          "decisions": 63,
+          "review": false,
+          "share": 0.15873015873015872
+        },
+        "reactive": {
+          "clamped": 12,
+          "decisions": 26,
+          "review": true,
+          "share": 0.46153846153846156
+        }
+      },
+      "cost": 0.18006014880000001,
+      "cost_per_decision": 0.00018373484571428572,
+      "decisions": 980,
+      "first_attempt_valid_share": 0.996938775510204,
+      "latency_median_ms": 1624,
+      "latency_p90_ms": 2238,
+      "lost": 0,
+      "lost_ok": true,
+      "lost_rate": 0.0,
+      "move_to_share": 0.07244897959183673,
+      "move_to_share_without_delay": 0.044673539518900345,
+      "reflection_reached": {
+        "agent_id": 1,
+        "memory_id": 28,
+        "prompt_line": "- Day 2, night: you reflected: Two days in and the traffic is already eating my time, nine steps lost on a midday trip is a lot for me. As a government servant I know these works get planned somewhere, but the announcements never quite match what's actually on the ground. I rent here and could move if it got bad, so I'm just watching for now.",
+        "reflection_tick": 7,
+        "tick": 8
+      },
+      "reflections": 428,
+      "reflections_lost": 0,
+      "suspected_garbled": 0,
+      "valid": 980,
+      "valid_share": 1.0
+    },
+    "run-d4d44a34bb88": {
+      "actions": {
+        "avoid": 32,
+        "do_nothing": 215,
+        "move_to": 131,
+        "share_news": 363,
+        "talk_to": 103
+      },
+      "agents_at_limit_share": 0.0,
+      "calls": 1234,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 0,
+          "decisions": 32,
+          "review": false,
+          "share": 0.0
+        },
+        "middle": {
+          "clamped": 7,
+          "decisions": 57,
+          "review": false,
+          "share": 0.12280701754385964
+        },
+        "reactive": {
+          "clamped": 15,
+          "decisions": 26,
+          "review": true,
+          "share": 0.5769230769230769
+        }
+      },
+      "cost": 0.1515850504,
+      "cost_per_decision": 0.00017960314028436019,
+      "decisions": 844,
+      "first_attempt_valid_share": 0.9917061611374408,
+      "latency_median_ms": 1688,
+      "latency_p90_ms": 2270,
+      "lost": 0,
+      "lost_ok": true,
+      "lost_rate": 0.0,
+      "move_to_share": 0.1552132701421801,
+      "move_to_share_without_delay": 0.10159362549800798,
+      "reflection_reached": {
+        "agent_id": 15,
+        "memory_id": 9,
+        "prompt_line": "- Day 2, night: you reflected: Two days of this and I'm already worn down. Losing four steps in traffic this morning meant I left earlier, got home later, and the whole household routine is off. I'm staying away from P98 for now, but if this drags on, I've got to think about whether the extra hassle is worth it when we're only renting anyway.",
+        "reflection_tick": 7,
+        "tick": 8
+      },
+      "reflections": 383,
+      "reflections_lost": 0,
+      "suspected_garbled": 0,
+      "valid": 844,
+      "valid_share": 1.0
+    }
+  },
+  "suspected_garbled": 0,
+  "valid": 2659,
+  "valid_share": 1.0,
+  "valid_wilson_lower_95": 0.9985573835768671,
+  "valid_wilson_lower_95_if_suspects_invalid": 0.9985573835768671,
+  "wall_clock_s": {
+    "run-05216f39a5b4": 409.7,
+    "run-307aa338ba66": 451.9,
+    "run-d4d44a34bb88": 434.9
+  }
+}

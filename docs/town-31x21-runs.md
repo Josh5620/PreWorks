@@ -79,3 +79,27 @@ late.
 Each run copies 40 of the 45 respondents, so any two seeds share 36-37 of the same people
 (seeds 1-3 above); only homes, workplaces and the model's replies differ. Results across
 seeds are therefore closer than independent samples would be. Kept as a limitation.
+
+## Live gate, second attempt (30 traffic-only): not passed
+
+Commit `a0abc1c`. Full output in `docs/stage3-live-gate-31x21-30traffic.md` and `.json`.
+
+| Seed | Live run | Decisions | Valid | Lost | Agents at burden 0.99 | Burden at tick 7 |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | `run-d4d44a34bb88` | 844 | 100.00% | 0.00% | 0 of 40 | 0.05 |
+| 2 | `run-05216f39a5b4` | 835 | 100.00% | 0.00% | 3 of 40 (7.5%) | 0.03 |
+| 3 | `run-307aa338ba66` | 980 | 100.00% | 0.00% | 9 of 40 (22.5%) | 0.10 |
+
+$0.48 for the three. Fewer traffic-only residents removed the everyday build-up (burden at
+tick 7 fell from 0.12-0.21 to 0.03-0.10), but seven of the twelve agents at the limit reached
+it at tick 48, when the roadblock ended and the construction's change charge was added on
+top of the burden the roadblock had left.
+
+## The fix: a disruption reply raises burden to its level
+
+Owner's choice, 2026-11-11 (E2 Addendum 4). Free check by replay, every reply reused:
+
+| Runs replayed | Agents at burden 0.99, before → after | Index 8-119, before → after | Gate |
+|---|---|---|---|
+| First attempt (60 traffic-only) | 4, 4, 9 → 0, 0, 0 | 32.9, 32.9, 40.4 → 31.6, 31.5, 38.2 | passes |
+| Second attempt (30 traffic-only) | 0, 3, 9 → 0, 0, 0 | 27.1, 26.9, 33.6 → 26.4, 26.3, 32.6 | passes |

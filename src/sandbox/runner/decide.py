@@ -433,6 +433,8 @@ class LoopSettings:
     top_p: float = 0.9
     max_tokens_decide: int = 400
     max_tokens_reflect: int = 250
+    # False only when the replies are the rule-based provider's (see apply_outcomes).
+    charge_to_level: bool = True
 
 
 @dataclass(frozen=True)
@@ -560,7 +562,14 @@ class DecisionLoop:
         requests += [self._reflect_request(cfg, index_of[a], tick) for a in reflecting]
 
         outcomes, attempts = run_calls(self.provider, requests, budget=self.budget, log=self.log)
-        applied = apply_outcomes(cfg, state, perceived, self.mind, outcomes)
+        applied = apply_outcomes(
+            cfg,
+            state,
+            perceived,
+            self.mind,
+            outcomes,
+            charge_to_level=self.settings.charge_to_level,
+        )
         new_state, out = resolve(cfg, state, perceived, applied.decided)
         settle(self.mind, out)
 
