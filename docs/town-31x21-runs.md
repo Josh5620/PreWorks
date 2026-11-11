@@ -103,3 +103,43 @@ Owner's choice, 2026-11-11 (E2 Addendum 4). Free check by replay, every reply re
 |---|---|---|---|
 | First attempt (60 traffic-only) | 4, 4, 9 → 0, 0, 0 | 32.9, 32.9, 40.4 → 31.6, 31.5, 38.2 | passes |
 | Second attempt (30 traffic-only) | 0, 3, 9 → 0, 0, 0 | 27.1, 26.9, 33.6 → 26.4, 26.3, 32.6 | passes |
+
+## Live gate on this town: passed
+
+The second attempt's three runs replayed at commit `65a7244` (every call reproduced, $0),
+checked with `scripts/live_gate.py --analyse` against the rule-based runs made with them
+(`run-0eb5a70de187`, `run-7aa1b2375203`, `run-b494680da01a`). Output in
+`docs/stage3-live-gate.md` and `.json`.
+
+| Seed | Replay | Source run | Decisions | Valid | Lost | Agents at burden 0.99 |
+|---:|---|---|---:|---:|---:|---:|
+| 1 | `run-e429d58f73c9` | `run-d4d44a34bb88` | 844 | 100.00% | 0.00% | 0 |
+| 2 | `run-ce38f0b5959b` | `run-05216f39a5b4` | 835 | 100.00% | 0.00% | 0 |
+| 3 | `run-6f1aab20ae3a` | `run-307aa338ba66` | 980 | 100.00% | 0.00% | 0 |
+
+All six checks pass: 2,659 decisions, 100% valid (Wilson lower bound 99.86%), none lost,
+`move_to` 12.15%, a reflection reaches a later prompt. A replay makes no calls, so its
+latency is read from the source runs: median 1.62-1.69 s, p90 2.24-2.43 s (D17: 3 s / 8 s),
+7 to 7.5 minutes a run at 8 concurrent calls. The D18 margin rule gives m = 2.37 here; D18
+itself is not repeated on this town.
+
+Spend for the live gate on this town: $0.63 (first attempt) + $0.48 (second) = $1.11.
+
+## Scenario A and B, recorded again (30 traffic-only, commit `65a7244`)
+
+Same placements and settings as above, with 30 traffic-only residents and the to-level
+charge. These are the UAT recordings; the first pair is renamed "(60 traffic-only,
+superseded)" in `data/sandbox.db`.
+
+| | Scenario A | Scenario B |
+|---|---|---|
+| Run | `run-04724fa3d76e` | `run-7c604581e9dc` |
+| Index, whole run (the compare screen's average) | 13.5 | 7.8 |
+| Index during the closure | 25.1 | 10.5 |
+| Index after it | 8.2 | 7.0 |
+| Peak (tick) | 41.8 (8, day 3 morning) | 19.6 (8, day 3 morning) |
+| Calls (decisions + reflections) | 673 (452 + 218) | 441 (274 + 166) |
+| Lost decisions | 0 | 0 |
+| Agents at burden 0.99 | 0 | 0 |
+| Cost | $0.076 | $0.047 |
+| Wall clock | 4.7 min | 4.2 min |
