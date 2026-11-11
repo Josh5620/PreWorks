@@ -143,3 +143,22 @@ superseded)" in `data/sandbox.db`.
 | Agents at burden 0.99 | 0 | 0 |
 | Cost | $0.076 | $0.047 |
 | Wall clock | 4.7 min | 4.2 min |
+
+## Memory-off arm (P7), seeds 1-3
+
+Copies of the three live-gate runs with memory off (no memories in the prompt, no
+reflections), made live at commit `8ad4fa7` by `d18_gating.py`'s rule. Seed 1 stopped at
+tick 45 when the provider failed 10 of 12 calls after retries and was resumed from its
+checkpoint. Paired with the replayed gate runs. Output in
+`docs/stage3-memory-off-31x21.md` and `.json` (`docs/stage3-d18.*` keep the 41 x 31 results).
+
+| Seed | Memory off | Memory on (pair) | Decisions | Lost | Cost |
+|---:|---|---|---:|---:|---:|
+| 1 | `run-7ab34c984f47` | `run-e429d58f73c9` | 837 | 0 | $0.078 |
+| 2 | `run-78f83e0ee719` | `run-ce38f0b5959b` | 800 | 0 | $0.074 |
+| 3 | `run-51fa988d40ff` | `run-6f1aab20ae3a` | 926 | 0 | $0.085 |
+
+- **P7 reproduced:** raw upset on later-disruption calls, memory on minus off, +0.061
+  (95% interval +0.045 to +0.077, 219 matched pairs). On the 41 x 31 town: +0.074.
+- Index, ticks 8-119, on minus off: +1.77 (95% interval +1.09 to +2.47).
+- Action mix, total variation distance: 0.10.
