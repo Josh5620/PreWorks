@@ -155,8 +155,9 @@ class RunConfig:
     seed: int = 1
     n_agents: int = 40
     # Traffic-only agents (decided 2026-11-06): they fill the roads so disruptions cause
-    # queues, without the cost of 60 more AI residents. No mood, no decisions, not in the index.
-    n_traffic: int = 60
+    # queues, without the cost of more AI residents. No mood, no decisions, not in the index.
+    # 60 until 2026-11-11; 30 since, so everyday jams no longer push residents to the ceiling.
+    n_traffic: int = 30
     n_ticks: int = 120
     map_seed: int = 1
     map_width: int = TOWN_WIDTH

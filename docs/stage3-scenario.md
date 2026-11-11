@@ -1,5 +1,12 @@
 # Stage 3 scenarios: pinned
 
+> **Amended 2026-11-11, before any E2 run: 30 traffic-only residents, not 60.** On the
+> 31 x 21 town with 60, everyday jams left residents half-upset before any disruption, and a
+> disruption's upset then pushed some to the burden ceiling (the repeated live gate's
+> at-the-limit check failed: 4, 4 and 9 of 40). With 30, trips four or more steps late fall
+> from 15% to 4% before the disruptions and stay near 39% (44% with 60) during the road
+> closure (no-model distance rule, seeds 1-3). The placements below are unchanged.
+
 > **Amended 2026-11-06, before any E2 run: a smaller town.** Runs now use a 31 x 21 town
 > with a road every 10 tiles, 40 residents and 60 traffic-only residents (they travel and take
 > road space but have no AI, mood or decisions), so that the roads crowd and a disruption

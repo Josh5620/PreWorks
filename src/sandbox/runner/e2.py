@@ -39,7 +39,7 @@ NO_FLOOR_SEVERITY = burden.REACTIVE_SEVERITY  # P3: at or under this, no reactiv
 E2_SCENARIO = "stage3"
 E2_SEEDS = frozenset({1, 2, 3, 4, 5})
 E2_AGENTS = 40
-E2_TRAFFIC = 60
+E2_TRAFFIC = 30
 
 KINDS = {
     "P1": "model",

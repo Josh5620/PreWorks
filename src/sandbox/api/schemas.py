@@ -88,7 +88,7 @@ class RunRequest(_Model):
     map_height: int = Field(default=TOWN_HEIGHT, ge=11, le=101)
     agents: int = Field(default=40, ge=1, le=100)
     traffic: int = Field(
-        default=60,
+        default=30,
         ge=0,
         le=100,
         description="Traffic-only residents: they fill the roads but have no AI, mood or"

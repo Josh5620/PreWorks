@@ -64,7 +64,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--seed", type=int, default=1)
     run.add_argument("--agents", type=int, default=40)
     run.add_argument(
-        "--traffic", type=int, default=60, help="traffic-only residents (no AI, not in the index)"
+        "--traffic", type=int, default=30, help="traffic-only residents (no AI, not in the index)"
     )
     run.add_argument("--ticks", type=int, default=120)
     run.add_argument("--map-seed", type=int, default=1)

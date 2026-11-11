@@ -20,9 +20,9 @@ from sandbox.tables import load_respondents
 CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
 ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(15, 10),))
 CONFIG = RunConfig(seed=1, n_agents=40, n_ticks=120, disruptions=(ROADBLOCK,))
-# 40 synthetic agents (committed table) and 60 traffic-only, 120 ticks, the town runs use,
+# 40 synthetic agents (committed table) and 30 traffic-only, 120 ticks, the town runs use,
 # roadblock at (15, 10) from tick 4 for 24 ticks at severity 0.8; no model.
-COMMITTED_FINGERPRINT = "7760cdfbf3db9437fff457bfff829d447aeb79f19b5fbc3b329a11117030c0fe"
+COMMITTED_FINGERPRINT = "c72df3b8efa7c4fe11ffa3dab73885b97e297fe924208aa5fa3476a725ae8d20"
 SETUP_AND_TICK_TABLES = (
     "places", "agents", "disruptions", "agent_ticks", "stimuli", "index_series", "frames",
     "checkpoints",
@@ -68,7 +68,7 @@ def test_runner_matches_the_bare_tick_loop(completed):
     """The stored run ends where calling step() 120 times in memory ends: the runner adds
     storage and nothing else."""
     specs = tuple(sample_population(load_respondents(), 40, 1))
-    everyone = assign_destinations(CITY, specs, 1, 60)
+    everyone = assign_destinations(CITY, specs, 1, 30)
     dests, traffic_dests = tuple(everyone[:40]), tuple(everyone[40:])
     cfg = WorldConfig(CITY, specs, dests, (ROADBLOCK,), 1, 120, traffic=traffic_dests)
     state = initial_state(cfg)
@@ -100,7 +100,7 @@ def test_every_day_tick_has_a_frame_that_decodes(completed):
                 assert positions is None
                 continue
             assert len(positions) == traffic.STEPS
-            assert all(len(row) == 100 for row in positions)
+            assert all(len(row) == 70 for row in positions)
             assert all(isinstance(p, OnRoad | InPlace) for row in positions for p in row)
             rows = readers.agent_rows(conn, run_id, tick)
             for p, row in zip(positions[-1][:40], rows, strict=True):

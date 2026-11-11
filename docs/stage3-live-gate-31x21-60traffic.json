@@ -1,0 +1,197 @@
+{
+  "checks": {
+    "a_reflection_reaches_a_later_prompt": true,
+    "decisions_at_least_500": true,
+    "lost_below_2pct_every_run": true,
+    "move_to_at_least_5pct": true,
+    "under_10pct_agents_at_limit_every_run": false,
+    "valid_lower_bound_at_least_97pct": true
+  },
+  "clamp_review_bands": [
+    "reactive"
+  ],
+  "commit": "d0ee03dea494d41404e0b927c411d07f35fa547c",
+  "d18_margin": {
+    "m": 3.0045261348472283,
+    "mean_index_gap": 9.013578404541684
+  },
+  "decisions": 3244,
+  "model": "deepseek/deepseek-v4.1-flash",
+  "move_to_share": 0.09926017262638717,
+  "passed": false,
+  "rule_runs": [
+    "run-822873c67f7e",
+    "run-572f0142f33d",
+    "run-5bf2721c5c62"
+  ],
+  "runs": {
+    "run-699e26ddcfd5": {
+      "actions": {
+        "avoid": 34,
+        "do_nothing": 312,
+        "move_to": 115,
+        "share_news": 410,
+        "talk_to": 148
+      },
+      "agents_at_limit_share": 0.1,
+      "calls": 1474,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 0,
+          "decisions": 24,
+          "review": false,
+          "share": 0.0
+        },
+        "middle": {
+          "clamped": 16,
+          "decisions": 68,
+          "review": false,
+          "share": 0.23529411764705882
+        },
+        "reactive": {
+          "clamped": 14,
+          "decisions": 21,
+          "review": true,
+          "share": 0.6666666666666666
+        }
+      },
+      "cost": 0.1982876672,
+      "cost_per_decision": 0.00019459044867517171,
+      "decisions": 1019,
+      "first_attempt_valid_share": 0.9960745829244357,
+      "latency_median_ms": 1551,
+      "latency_p90_ms": 2130,
+      "lost": 0,
+      "lost_ok": true,
+      "lost_rate": 0.0,
+      "move_to_share": 0.11285574092247301,
+      "move_to_share_without_delay": 0.07178631051752922,
+      "reflection_reached": {
+        "agent_id": 1,
+        "memory_id": 58,
+        "prompt_line": "- Day 2, night: you reflected: Two days of roadworks and I'm already losing steps every trip, but I keep telling myself this chaos might actually fix the jam for good. I own here with a loan still hanging over me, so blocked access worries me, yet I'd rather welcome the upheaval than stew in it. The authorities say it'll be quick, but I'll believe that when my family's routine stops getting disrupted.",
+        "reflection_tick": 7,
+        "tick": 8
+      },
+      "reflections": 449,
+      "reflections_lost": 0,
+      "suspected_garbled": 0,
+      "valid": 1017,
+      "valid_share": 0.9980372914622179
+    },
+    "run-8ac7e2a93b84": {
+      "actions": {
+        "avoid": 59,
+        "do_nothing": 372,
+        "move_to": 94,
+        "share_news": 487,
+        "talk_to": 153
+      },
+      "agents_at_limit_share": 0.225,
+      "calls": 1677,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 1,
+          "decisions": 23,
+          "review": false,
+          "share": 0.043478260869565216
+        },
+        "middle": {
+          "clamped": 13,
+          "decisions": 63,
+          "review": false,
+          "share": 0.20634920634920634
+        },
+        "reactive": {
+          "clamped": 14,
+          "decisions": 26,
+          "review": true,
+          "share": 0.5384615384615384
+        }
+      },
+      "cost": 0.225155504,
+      "cost_per_decision": 0.00019310077530017153,
+      "decisions": 1166,
+      "first_attempt_valid_share": 0.9957118353344768,
+      "latency_median_ms": 1579,
+      "latency_p90_ms": 2067,
+      "lost": 1,
+      "lost_ok": true,
+      "lost_rate": 0.0008576329331046312,
+      "move_to_share": 0.08061749571183534,
+      "move_to_share_without_delay": 0.055130168453292494,
+      "reflection_reached": {
+        "agent_id": 0,
+        "memory_id": 80,
+        "prompt_line": "- Day 2, night: you reflected: Two days in and I'm already losing eight steps of my journey to traffic \u2014 that's my whole morning routine thrown off, and for what? I keep seeing posts on Facebook saying it's just temporary works, but I've heard that before and I'm not holding my breath. My family's been here long enough to know how these things drag on.",
+        "reflection_tick": 7,
+        "tick": 8
+      },
+      "reflections": 505,
+      "reflections_lost": 2,
+      "suspected_garbled": 0,
+      "valid": 1163,
+      "valid_share": 0.9974271012006861
+    },
+    "run-e3471d06261f": {
+      "actions": {
+        "avoid": 32,
+        "do_nothing": 250,
+        "move_to": 113,
+        "share_news": 550,
+        "talk_to": 114
+      },
+      "agents_at_limit_share": 0.1,
+      "calls": 1511,
+      "clamp_by_band": {
+        "calm": {
+          "clamped": 0,
+          "decisions": 32,
+          "review": false,
+          "share": 0.0
+        },
+        "middle": {
+          "clamped": 10,
+          "decisions": 57,
+          "review": false,
+          "share": 0.17543859649122806
+        },
+        "reactive": {
+          "clamped": 17,
+          "decisions": 26,
+          "review": true,
+          "share": 0.6538461538461539
+        }
+      },
+      "cost": 0.2054211768,
+      "cost_per_decision": 0.0001939765597733711,
+      "decisions": 1059,
+      "first_attempt_valid_share": 0.9971671388101983,
+      "latency_median_ms": 1622,
+      "latency_p90_ms": 2129,
+      "lost": 0,
+      "lost_ok": true,
+      "lost_rate": 0.0,
+      "move_to_share": 0.10670443814919736,
+      "move_to_share_without_delay": 0.06605222734254992,
+      "reflection_reached": {
+        "agent_id": 2,
+        "memory_id": 58,
+        "prompt_line": "- Day 2, night: you reflected: Six steps lost on day one just to get through traffic, and I still haven't made it to P69 because everything takes twice as long now. I own here, so I can't just shrug off roadblocks that mess with my commute and my loan. But I'm not writing off the whole thing yet \u2014 if they fix what they're digging up, fine, just tell us the plan.",
+        "reflection_tick": 7,
+        "tick": 8
+      },
+      "reflections": 449,
+      "reflections_lost": 0,
+      "suspected_garbled": 0,
+      "valid": 1059,
+      "valid_share": 1.0
+    }
+  },
+  "suspected_garbled": 0,
+  "valid": 3239,
+  "valid_share": 0.9984586929716399,
+  "valid_wilson_lower_95": 0.9963967874057211,
+  "valid_wilson_lower_95_if_suspects_invalid": 0.9963967874057211,
+  "wall_clock_s": {}
+}

@@ -63,7 +63,7 @@ export function blankDraft(limit: number | null): Draft {
     model: '',
     limit: limit === null ? '' : `$${limit.toFixed(2)}`,
     agents: '40',
-    traffic: 60,
+    traffic: 30,
     days: '30',
     seed: '1',
     mapSeed: 1,

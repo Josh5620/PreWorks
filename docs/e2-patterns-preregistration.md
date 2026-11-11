@@ -145,3 +145,22 @@ changes no pattern, cell or threshold.
   the E2 runs, or the E2 results report the change as a deviation. The owner decides which.
 - **P7's memory-off arm** (docs/d18-memory-off-preregistration.md) ran on the earlier town.
   The E2 comparison needs a memory-off arm on this town, seeds 1-5, before P7 is scored.
+
+## Addendum 4 (2026-11-11, before any E2 run): 30 traffic-only agents; the live gate repeated; P7 on seeds 1-3
+
+- **Live gate repeated on the 31 x 21 town** (the owner chose this over reporting a
+  deviation). With 60 traffic-only agents it did not pass: every reply check passed
+  (3,244 decisions, 99.85% valid, Wilson lower bound 99.64%, at most 0.09% lost a run), but
+  the share of agents reaching burden 0.99 was 10.0%, 10.0% and 22.5% against a limit under
+  10%. Cause: replies about everyday hold-ups raised burden to about 0.45 before the first
+  disruption, and the onset charge added on top of it. Kept in
+  `docs/stage3-live-gate-31x21-60traffic.md` and `.json`; the 41 x 31 gate is in
+  `docs/stage3-live-gate-41x31.md` and `.json`.
+- **Traffic-only agents: 30, not 60** (owner's choice, over changing how charges stack).
+  `n_traffic` and `E2_TRAFFIC` are 30. Trips four or more steps late before the disruptions
+  fall from 15% to 4%; during the road closure 39% against 44% (distance rule, seeds 1-3).
+  The live gate is run again on this setting before any E2 run; its result replaces
+  `docs/stage3-live-gate.md`. No pattern, cell or threshold changes.
+- **P7's memory-off arm runs on seeds 1-3** (owner, 2026-11-11), paired with the live gate's
+  three runs, not on seeds 1-5 as Addendum 3 asked. P7's rule, measure and interval are
+  unchanged; it is scored on the pairs that exist.

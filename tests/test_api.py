@@ -146,7 +146,7 @@ def test_index_has_every_tick_for_the_whole_town(finished):
 
 def test_day_frame_has_one_position_per_agent_per_step(finished):
     """A day tick's frame has one step per movement step and one position per agent (the
-    40 residents, then the 60 traffic-only); a position >= 0 is a road tile, a negative one
+    40 residents, then the 30 traffic-only); a position >= 0 is a road tile, a negative one
     is -1 - place_id. A resident shown inside a place at the last step is in the place its
     agent row records."""
     client, run_id, _ = finished
@@ -155,7 +155,7 @@ def test_day_frame_has_one_position_per_agent_per_step(finished):
     body = response.json()
     assert body["tick"] == DAY_TICK and "headings" not in body
     assert len(body["steps"]) == traffic.STEPS
-    assert all(len(step) == 100 for step in body["steps"])
+    assert all(len(step) == 70 for step in body["steps"])
     for step in body["steps"]:
         for pos in step:
             assert pos in CITY.roads if pos >= 0 else 0 <= -1 - pos < len(CITY.places)

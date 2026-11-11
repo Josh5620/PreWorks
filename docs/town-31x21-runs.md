@@ -1,0 +1,81 @@
+# Runs on the 31 x 21 town (2026-11-11)
+
+Paid runs made on the `User` PC after the town change (vault `confirmed-decisions`,
+"The town's open items settled", 2026-11-11). Model `deepseek/deepseek-v4.1-flash`, prompt
+`s3-3`, real respondents, seed 1 unless stated, map seed 1, 40 residents plus 60
+traffic-only, 120 ticks. Commit `d0ee03d`. Runs are in `data/sandbox.db` on that PC
+(git-ignored).
+
+## Map seed
+
+Experiments keep map seed 1. The map seed never moves a road or a building, only each
+building's kind, so a disruption cannot land off a road. Place 77, the pinned construction
+site, is a workplace only on map seed 1 (a shop on 2 and 4, a home on 3 and 5). Free check,
+pinned `stage3` scenario, distance rule, seeds 1-5, mean index over ticks 8-89:
+
+| Town | Seeds 1-5 | Mean ± SD |
+|---|---|---:|
+| Map seed 1 for every seed | 27.8, 25.7, 34.4, 28.5, 31.0 | 29.5 ± 3.3 |
+| Map seed = run seed | 27.8, 24.6, 27.2, 29.3, 27.2 | 27.2 ± 1.7 |
+
+## Scenario A and B (UAT recordings)
+
+One four-tile road closure each, severity 0.8, ticks 8-47 (day 3 morning, for 10 days).
+
+| | Scenario A | Scenario B |
+|---|---|---|
+| Closure | centre road, x 13-16, y 10 (tiles 323-326) | corner, x 0, y 0-3 (tiles 0, 31, 62, 93) |
+| Run | `run-82329a333663` | `run-cfafe993486f` |
+| Index, whole run (the compare screen's average) | 21.2 | 15.9 |
+| Index during the closure | 31.8 | 17.5 |
+| Index after it | 16.8 | 15.9 |
+| Peak (tick) | 54.8 (8, day 3 morning) | 29.4 (8, day 3 morning) |
+| Calls (decisions + reflections) | 1,126 (783 + 343) | 854 (578 + 276) |
+| Lost decisions | 0 | 0 |
+| Cost | $0.160 | $0.102 |
+| Wall clock | 6.1 min | 5.4 min |
+
+Free check before the paid runs (distance rule, no AI): index during the closure A 23.0,
+B 9.7, no disruption 5.2.
+
+These two were recorded with 60 traffic-only residents, before the change to 30 below.
+
+## Live gate, first attempt (60 traffic-only): not passed
+
+Pinned `stage3` scenario, seeds 1-3, `scripts/live_gate.py`, commit `d0ee03d`. Full output
+in `docs/stage3-live-gate-31x21-60traffic.md` and `.json`. Seed 3 stopped at tick 72 when
+the provider failed 14 of 14 calls after retries; it was resumed from its checkpoint and its
+rule-based run made afterwards with the same settings.
+
+| Seed | Live run | Decisions | Valid | Lost | Agents at burden 0.99 | Cost |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | `run-e3471d06261f` | 1,059 | 100.00% | 0.00% | 4 of 40 (10.0%) | $0.205 |
+| 2 | `run-699e26ddcfd5` | 1,019 | 99.80% | 0.00% | 4 of 40 (10.0%) | $0.198 |
+| 3 | `run-8ac7e2a93b84` | 1,166 | 99.74% | 0.09% | 9 of 40 (22.5%) | $0.225 |
+
+Every reply check passed (3,244 decisions, 99.85% valid, Wilson lower bound 99.64%). The
+at-the-limit check (under 10% of agents every run) failed. Agents reached the ceiling at the
+roadblock's onset (tick 8): replies about everyday hold-ups had raised their burden to about
+0.45, and the onset charge (0.5-0.75) was added on top.
+
+A free check (replaying the three runs with every reply reused) showed that raising burden
+*to* the onset level instead of adding it would pass the gate (0 agents at the limit, index
+1-2 points lower). The owner chose fewer traffic-only residents instead.
+
+## Traffic-only residents: 60 to 30
+
+Free, distance rule, pinned scenario, seeds 1-3 (means). "Late" = trips four or more steps
+late.
+
+| Traffic-only | Late before the disruptions (ticks 0-7) | Late, ticks 8-119 | Late during the closure (60-89) | Index 8-119 |
+|---:|---:|---:|---:|---:|
+| 60 | 15% | 29% | 44% | 26.4 |
+| 40 | 8% | 25% | 41% | 22.8 |
+| 30 | 4% | 24% | 39% | 21.3 |
+| 20 | 1% | 23% | 39% | 20.3 |
+
+## Seeds share most residents
+
+Each run copies 40 of the 45 respondents, so any two seeds share 36-37 of the same people
+(seeds 1-3 above); only homes, workplaces and the model's replies differ. Results across
+seeds are therefore closer than independent samples would be. Kept as a limitation.
