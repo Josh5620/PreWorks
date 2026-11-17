@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path)
     parser.add_argument("--runs", nargs="+", required=True)
-    parser.add_argument("--memory-off", nargs="+", help="the memory-off arm, in --runs order")
+    parser.add_argument("--memory-off", nargs="+", help="the memory-off arm, paired in order with the first --runs")
     parser.add_argument("--exploratory", action="store_true")
     args = parser.parse_args(argv)
     path = db.resolve_db_path(args.db or get_settings().database_path)
@@ -102,7 +102,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         found = load_patterns(conn, args.runs)
         if args.memory_off:
-            pairs = list(zip(args.memory_off, args.runs, strict=True))
+            # P7 may use fewer seeds than P1-P6 (Addendum 4: seeds 1-3); pair with the first runs
+            pairs = list(zip(args.memory_off, args.runs[: len(args.memory_off)], strict=True))
             check_pairs(conn, pairs)
             found.append(p7(conn, pairs))
     commit = subprocess.run(

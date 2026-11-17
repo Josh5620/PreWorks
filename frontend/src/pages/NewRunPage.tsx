@@ -446,7 +446,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   value: 'ai',
                   title: 'AI model',
                   text: 'An AI picks each resident’s reaction and says why, in their own words.',
-                  cost: 'About 2 to 4 minutes · about 10 cents',
+                  cost: 'About 5 to 8 minutes · about 10 to 20 cents',
                   disabled: noKey,
                   extra: noKey ? (
                     <span className="d why">
