@@ -183,8 +183,8 @@ def test_capabilities_without_logprobs_seed_temperature_or_reasoning_omit_those_
 
 
 def test_unknown_model_gets_default_capabilities_without_pinning():
-    """An unknown model gets every feature on and no provider pinning; the pinned model's
-    flags are provisional entries in CAPABILITIES."""
+    """An unknown model gets every feature on except token probabilities (many routes reject
+    them, which would end a swapped-in model's run) and no provider pinning."""
     assert capabilities_for("someone/unknown-model") == DEFAULT_CAPABILITIES
     assert DEFAULT_CAPABILITIES.provider_order == ()
     assert CAPABILITIES[MODEL].provider_order == ("DeepInfra", "CoreWeave")
@@ -192,7 +192,7 @@ def test_unknown_model_gets_default_capabilities_without_pinning():
         body = p.body(make_request())
 
     assert "provider" not in body
-    assert body["logprobs"] is True
+    assert "logprobs" not in body
 
 
 def test_model_without_strict_schema_starts_in_json_object_mode():

@@ -100,7 +100,14 @@ export default function NewRunPage({ from }: { from: string | null }) {
     };
   }, [from]);
   useEffect(() => {
-    if (models && draft && !draft.limit) setDraft({ ...draft, limit: `$${models.spend_cap_usd.toFixed(2)}`, model: draft.model || models.default_model });
+    if (models && draft && !draft.limit)
+      setDraft({
+        ...draft,
+        limit: `$${models.spend_cap_usd.toFixed(2)}`,
+        model: draft.model || models.default_model,
+        // a fresh run defaults to the AI when a key is set; a copied run keeps its own choice
+        who: !from && models.live_key_set ? 'ai' : draft.who,
+      });
   }, [models, draft]);
 
   const mapSeed = draft?.mapSeed;
@@ -453,13 +460,21 @@ export default function NewRunPage({ from }: { from: string | null }) {
             {draft.who === 'ai' && (
               <div className="row2">
                 <Field label="Model" htmlFor="nr-model">
-                  <select id="nr-model" className="select" value={draft.model} onChange={(e) => update({ model: e.target.value })}>
-                    {(models?.models ?? (draft.model ? [draft.model] : [])).map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
+                  {/* any OpenRouter id (provider/name) can be typed; the list only suggests known ones */}
+                  <input
+                    id="nr-model"
+                    className="select"
+                    list="nr-model-list"
+                    value={draft.model}
+                    placeholder="provider/model-name"
+                    spellCheck={false}
+                    onChange={(e) => update({ model: e.target.value.trim() })}
+                  />
+                  <datalist id="nr-model-list">
+                    {(models?.models ?? []).map((m) => (
+                      <option key={m} value={m} />
                     ))}
-                  </select>
+                  </datalist>
                 </Field>
                 <Field label="Stop if it costs more than" htmlFor="f-limit" hint="The run stops itself at this amount." error={bad.limit && <ErrText {...bad.limit} />}>
                   <Stepper
@@ -513,7 +528,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
               </Field>
             </div>
             <div className="row2">
-              <Field label="Residents seed" htmlFor="f-seed" hint="Picks which survey answers they are copied from." error={bad.seed && <ErrText {...bad.seed} />}>
+              <Field label="Residents seed" htmlFor="f-seed" hint="Picks who lives in town and where they live and work. A new number gives new people." error={bad.seed && <ErrText {...bad.seed} />}>
                 <Stepper
                   id="f-seed"
                   value={draft.seed}
@@ -522,17 +537,6 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   labelLess="Previous seed"
                   labelMore="Next seed"
                   onChange={(v) => update({ seed: v })}
-                />
-              </Field>
-              <Field label="Map seed" htmlFor="f-mseed" hint="Picks the town layout.">
-                <Stepper
-                  id="f-mseed"
-                  value={seedText}
-                  min={0}
-                  describedBy="f-mseed-msg"
-                  labelLess="Previous map"
-                  labelMore="Next map"
-                  onChange={setSeedText}
                 />
               </Field>
             </div>

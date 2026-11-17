@@ -119,13 +119,11 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
   });
 
-  const map = await mapFor(request, 3);
+  const map = await mapFor(request, 1); // the map is fixed at seed 1; the screen no longer offers a map seed
 
-  await test.step('2. Set the seeds and keep 40 residents', async () => {
+  await test.step('2. Set the residents seed and keep 40 residents', async () => {
     await setField(page, 'Residents seed', '7');
-    await setField(page, 'Map seed', '3');
     await expect(page.getByLabel('Residents', { exact: true })).toHaveValue('40');
-    // The map loads once the map seed has settled.
     await page.waitForTimeout(800);
   });
 
@@ -267,7 +265,6 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.getByRole('link', { name: `Reuse the settings of ${ownRun}` }).click();
     await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
     await expect(page.getByLabel('Residents seed')).toHaveValue('7');
-    await expect(page.getByLabel('Map seed')).toHaveValue('3');
     await expect(page.locator('.dis')).toHaveCount(2);
     await expect(item(1)).toContainText('Road closure');
   });

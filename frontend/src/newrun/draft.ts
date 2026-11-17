@@ -65,7 +65,7 @@ export function blankDraft(limit: number | null): Draft {
     agents: '40',
     traffic: 30,
     days: '30',
-    seed: '1',
+    seed: String(Math.floor(Math.random() * 1_000_000)), // new people each run unless the user types a seed
     mapSeed: 1,
     size: 'standard',
     disruptions: [],
