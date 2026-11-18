@@ -150,6 +150,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   const map = await mapFor(request, 1); // the map is fixed at seed 1; the screen no longer offers a map seed
 
   await test.step('2. Set the residents seed and keep 40 residents', async () => {
+    await expect(page.locator('ol.steps > li')).toHaveCount(4);
+    await expect(page.getByText('Map size')).toHaveCount(0);
     await setField(page, 'Residents seed', '7');
     await expect(page.getByLabel('Residents', { exact: true })).toHaveValue('40');
     await page.waitForTimeout(800);
@@ -166,6 +168,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Roadblock' }).click();
     await clickTile(page, map, centreRoad(map));
     await expect(item(0)).toContainText('Roadblock');
+    await expect(page.locator('ol.steps > li').first()).toHaveAttribute('data-done', 'true');
     await item(0).getByLabel('Strength', { exact: true }).fill('0.8');
     await setField(page, 'Starts on day', '3', item(0));
     await item(0).getByLabel('At', { exact: true }).selectOption({ label: 'Morning' });
@@ -192,6 +195,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await clickTile(page, map, to);
     await expect(item(1)).toContainText('Road closure');
     await expect(item(1)).toContainText('4 tiles');
+    await fits1366(page);
     await shot(page, 'new-run');
   });
 

@@ -1,6 +1,14 @@
-/* New run: the map editor fills the stage; the tool sign and hint float above it, the settings sit on the right. */
+/* New run: the checklist on the left, the map editor beside it with the tool sign and hint floating at its top. */
+.stage.newrun {
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
+}
+.newrun .mapcell {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
 .newrun .toprow {
-  right: calc(var(--side-w) + 32px);
   align-items: center;
 }
 .newrun .mapcanvas:focus-visible {
@@ -72,19 +80,13 @@
   max-width: 340px;
 }
 
-/* the settings panel */
+/* the checklist */
 .side {
-  position: absolute;
-  right: 16px;
-  top: 16px;
-  bottom: 16px;
-  width: var(--side-w);
   background: #fff;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
+  border-right: 1px solid var(--hair);
   display: flex;
   flex-direction: column;
-  z-index: 6;
+  min-height: 0;
   overflow: hidden;
 }
 .side > header {
@@ -104,23 +106,54 @@
   flex: 1;
   min-height: 0;
   padding: 16px 18px 20px;
-  display: grid;
-  gap: 18px;
-  align-content: start;
 }
-.sec {
+ol.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 24px;
+}
+.step {
   display: grid;
   gap: 12px;
 }
-.sec > h2 {
+.step > h2 {
   font: 650 14px/1.2 var(--ui);
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
-.sec > h2 span {
+.step > h2 span:not(.badge) {
   font: 400 12px var(--mono);
   color: var(--ink-3);
+}
+.badge {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  display: grid;
+  place-items: center;
+  font: 600 12px/1 var(--ui);
+  align-self: center;
+}
+.badge svg {
+  width: 14px;
+  height: 14px;
+}
+.step[data-done='true'] .badge {
+  background: var(--action);
+  box-shadow: none;
+  color: #fff;
+}
+.townline {
+  font: 400 13px/1.4 var(--ui);
+  color: var(--ink-2);
+}
+.step .more {
+  margin-top: 4px;
 }
 .side footer {
   border-top: 1px solid var(--hair);
@@ -226,6 +259,6 @@
   background: var(--ground);
   box-shadow: inset 0 0 0 1px var(--hair);
 }
-.sec > .err {
+.step > .err {
   margin-top: -4px;
 }
