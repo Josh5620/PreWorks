@@ -3,6 +3,8 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { API } from './helpers';
+import { splitsNetwork } from '../src/lib/geometry';
+import type { CityMap } from '../src/api';
 
 // The tester's sheet in the vault's uat-task-script, step by step, against the real API.
 // Scenario A and B use the free scripted replies, so nothing here spends money.
@@ -17,8 +19,9 @@ interface MapView {
 const ROAD = 1;
 const SCREENS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'screens');
 
-async function mapFor(request: APIRequestContext, seed: number): Promise<MapView> {
-  return (await request.get(`${API}/map?seed=${seed}`)).json();
+/** The town new runs are made on. */
+async function mapFor(request: APIRequestContext): Promise<MapView> {
+  return (await request.get(`${API}/map`)).json();
 }
 
 /** The road tile nearest a point (x, y) on the map. */
@@ -38,11 +41,17 @@ function roadNear(map: MapView, x: number, y: number): number {
 const centreRoad = (map: MapView) => roadNear(map, Math.floor(map.width / 2), Math.floor(map.height / 2));
 const cornerRoad = (map: MapView) => roadNear(map, 0, 0);
 
-/** Two ends of a straight stretch of road on row 10, four tiles long, between two crossings. */
-function stretch(map: MapView): [number, number] {
-  const run = [1, 2, 3, 4].map((x) => 10 * map.width + x);
-  if (!run.every((t) => map.tiles[t] === ROAD)) throw new Error('no straight road');
-  return [run[0], run[3]];
+/** Two ends of the first straight stretch of 4 road tiles (rows top to bottom, then x) that keeps clear of
+ *  `avoid` and its neighbours and, closed together with `avoid`, leaves the roads in one piece. */
+function stretch(map: MapView, avoid: number[]): [number, number] {
+  const near = new Set(avoid.flatMap((t) => [t, t - 1, t + 1, t - map.width, t + map.width]));
+  for (let y = 0; y < map.height; y++)
+    for (let x = 0; x + 3 < map.width; x++) {
+      const run = [0, 1, 2, 3].map((k) => y * map.width + x + k);
+      if (run.every((t) => map.tiles[t] === ROAD && !near.has(t)) && !splitsNetwork(map as CityMap, new Set([...run, ...avoid])))
+        return [run[0], run[3]];
+    }
+  throw new Error('no straight road');
 }
 
 /** Click a tile on the visible map canvas, using where the page says its grid sits. */
@@ -119,7 +128,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   page.on('pageerror', (e) => errors.push(e.message));
   const preview = page.getByRole('region', { name: 'Run preview' });
 
-  const firstMap = await mapFor(request, 1);
+  const firstMap = await mapFor(request);
   await startScenario(request, 'Scenario A', centreRoad(firstMap));
   await startScenario(request, 'Scenario B', cornerRoad(firstMap));
   await expect
@@ -147,7 +156,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
   });
 
-  const map = await mapFor(request, 1); // the map is fixed at seed 1; the screen no longer offers a map seed
+  const map = await mapFor(request);
 
   await test.step('2. Set the residents seed and keep 40 residents', async () => {
     await expect(page.locator('ol.steps > li')).toHaveCount(4);
@@ -187,7 +196,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await item(1).getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(page.locator('.dis')).toHaveCount(1);
 
-    const [from, to] = stretch(map);
+    const [from, to] = stretch(map, [centreRoad(map), cornerRoad(map)]);
     await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Road closure' }).click();
     await expect(page.locator('.hintsign')).toContainText('click where it starts on a road');
     await clickTile(page, map, from);

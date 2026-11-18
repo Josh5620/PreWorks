@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
+  CURRENT_LAYOUT,
   KIND_LABELS,
   createRun,
-  fetchMap,
+  fetchMapFor,
   fetchModels,
   fetchRun,
   plainError,
@@ -22,7 +23,6 @@ import { useToast } from '../ui/toast';
 import EditorMap from '../newrun/EditorMap';
 import DisruptionItem, { SIGN } from '../newrun/DisruptionItem';
 import {
-  MAP_SIZES,
   NEW_DISRUPTION,
   autoName,
   blankDraft,
@@ -116,23 +116,21 @@ export default function NewRunPage({ from }: { from: string | null }) {
         ...draft,
         limit: `$${models.spend_cap_usd.toFixed(2)}`,
         model: draft.model || models.default_model,
+        traffic: draft.traffic ?? models.default_traffic,
         // a fresh run defaults to the AI when a key is set; a copied run keeps its own choice
         who: !from && models.live_key_set ? 'ai' : draft.who,
       });
   }, [models, draft]);
 
-  const mapSeed = draft?.mapSeed;
-  const size = draft?.size;
   useEffect(() => {
-    if (mapSeed === undefined || !size) return;
     let gone = false;
-    fetchMap(mapSeed, MAP_SIZES[size].w, MAP_SIZES[size].h)
+    fetchMapFor({ map: { layout: CURRENT_LAYOUT } })
       .then((m) => !gone && setMap(m))
       .catch((e: Error) => !gone && setLoadError(plainError(e.message)));
     return () => {
       gone = true;
     };
-  }, [mapSeed, size]);
+  }, []);
 
   const places = useMemo(() => (map ? placesById(map) : new Map<number, Place>()), [map]);
   const byTile = useMemo(() => (map ? placeAtTile(map) : new Map<number, Place>()), [map]);
@@ -283,6 +281,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const noKey = models !== null && !models.live_key_set;
   const run = async () => {
     if (!draft) return;
+    if (draft.traffic === null) return say('The town’s settings are still loading. Try again in a moment.');
     const keys = Object.keys(bad);
     if (keys.length) {
       const first = keys[0];
@@ -366,6 +365,13 @@ export default function NewRunPage({ from }: { from: string | null }) {
             <h2 id="h-dis">
               <Badge n={1} done={done[0]} />Disruptions {list.length > 0 && <span>{list.length} placed</span>}
             </h2>
+            {draft.dropped > 0 && (
+              <Note>
+                {draft.dropped === 1
+                  ? 'This run was on the old town, so its 1 disruption was left out. Place it again on this town.'
+                  : `This run was on the old town, so its ${draft.dropped} disruptions were left out. Place them again on this town.`}
+              </Note>
+            )}
             {server?.field === 'dis' && (
               <Note warn>
                 <b>The simulator refused a disruption.</b> {server.text}

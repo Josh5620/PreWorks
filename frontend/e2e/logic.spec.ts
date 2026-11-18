@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { town } from './helpers';
 import { isOldTown, layoutOf } from '../src/api';
-import { blankDraft, problems, stepsDone } from '../src/newrun/draft';
+import { blankDraft, draftFromRun, problems, stepsDone, toRequest } from '../src/newrun/draft';
 import { homeUpsetOf, peakOf, upsetStep, worstHome } from '../src/lib/upset';
 import { latestQuote } from '../src/lib/words';
-import type { AgentState, DecisionEntry, ResidentDetail } from '../src/api';
+import type { AgentState, ConfigDisruption, DecisionEntry, ResidentDetail, RunConfig, RunStatusResponse } from '../src/api';
 
 /** Residents 0, 1, 2 … with these burdens. */
 const agents = (burdens: number[]): AgentState[] =>
@@ -58,7 +58,7 @@ test('town() reads rows into tiles, places and entrances', () => {
 test('layoutOf reads map.layout and means grid when absent', () => {
   expect(layoutOf({})).toBe('grid');
   expect(layoutOf({ map: { layout: 'town2' } })).toBe('town2');
-  expect(isOldTown({})).toBe(false); // flips in Task 8
+  expect(isOldTown({})).toBe(true);
 });
 test('peakOf is the first highest tick', () => {
   expect(peakOf([[0, 1], [1, 5], [2, 5]])).toBe(1);
@@ -89,4 +89,33 @@ test('latestQuote is the newest words at or before now', () => {
   // decisions at ticks 2 (utterance "a"), 5 (reflection "b"), 9 (utterance "c")
   expect(latestQuote(detail, 6)).toBe('b');
   expect(latestQuote(detail, 1)).toBeNull();
+});
+
+/** A finished distance-rule run with this config. */
+const runWith = (config: RunConfig): RunStatusResponse => ({
+  run_id: 'r',
+  name: null,
+  status: 'complete',
+  ticks_done: 8,
+  n_ticks: 8,
+  failure_reason: null,
+  created_at: null,
+  config,
+  decider: 'none',
+  model: null,
+  invalid: false,
+});
+const rb: ConfigDisruption = { kind: 'roadblock', severity: 0.8, start_tick: 1, duration: 4, tiles: [5] };
+const cl: ConfigDisruption = { kind: 'road_closure', severity: 0.8, start_tick: 1, duration: 4, tiles: [5, 6] };
+
+test('toRequest sends no map seed or size', () => {
+  expect(Object.keys(toRequest(blankDraft(2))).filter((k) => k.startsWith('map_'))).toEqual([]);
+});
+test('reusing an old-town run drops its disruptions and says how many', () => {
+  const old = draftFromRun(runWith({ map: { seed: 1, width: 31, height: 21 }, disruptions: [rb, cl] }), 2);
+  expect(old.disruptions).toEqual([]);
+  expect(old.dropped).toBe(2);
+  const current = draftFromRun(runWith({ map: { layout: 'town2' }, disruptions: [rb, cl] }), 2);
+  expect(current.disruptions).toHaveLength(2);
+  expect(current.dropped).toBe(0);
 });

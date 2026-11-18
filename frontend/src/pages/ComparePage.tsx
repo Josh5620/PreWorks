@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   DECIDER_LABELS,
   isOldTown,
+  layoutOf,
   compareRuns,
   listRuns,
   mapSeedOf,
@@ -104,7 +105,7 @@ function differences(runs: CompareRun[]): string[] {
   const out: string[] = [];
   const seeds = uniq((r) => r.config.seed);
   if (seeds.length > 1) out.push(`different residents seeds (${seeds.join(' and ')}), so different people live in the town`);
-  if (uniq((r) => `${mapSeedOf(r.config)}:${r.config.map?.width}x${r.config.map?.height}`).length > 1) out.push('different maps');
+  if (uniq((r) => `${layoutOf(r.config)}:${mapSeedOf(r.config)}:${r.config.map?.width}x${r.config.map?.height}`).length > 1) out.push('different towns');
   if (uniq((r) => r.n_ticks).length > 1) out.push('different lengths');
   if (uniq((r) => residentsLabel(r.config)).length > 1) out.push('residents from different sources');
   if (uniq((r) => r.decider).length > 1) out.push(`different deciders (${uniq(deciderWord).join(' and ').toLowerCase()})`);

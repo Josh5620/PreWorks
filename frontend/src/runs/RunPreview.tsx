@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DECIDER_LABELS, KIND_LABELS, dayOf, mapSeedOf, plainRefs, runLabel, tickLabel, type DisruptionKind, type RunListItem } from '../api';
+import { DECIDER_LABELS, KIND_LABELS, dayOf, plainRefs, runLabel, tickLabel, townFacts, type DisruptionKind, type RunListItem } from '../api';
 import { mostUpsetQuote, useWorstMoment } from '../lib/peek';
 import { peakOf } from '../lib/upset';
 import { facts, madeText } from '../lib/words';
@@ -25,7 +25,7 @@ export function RunFacts({ run, more = [] }: { run: RunListItem; more?: string[]
           `${run.config.n_agents ?? '?'} residents`,
           `${days} day${days === 1 ? '' : 's'}`,
           `residents seed ${run.config.seed ?? '?'}`,
-          `map ${mapSeedOf(run.config)}`,
+          ...townFacts(run.config),
           ...more,
         ])}
       </span>

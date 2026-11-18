@@ -1,9 +1,7 @@
 // The New run form's state, a past run's settings as a draft, and the request it sends.
 import {
-  DEFAULT_MAP_HEIGHT,
-  DEFAULT_MAP_WIDTH,
   describeRun,
-  mapSeedOf,
+  isOldTown,
   type Activation,
   type DisruptionKind,
   type DisruptionRequest,
@@ -15,13 +13,6 @@ import {
 export type Who = 'rule' | 'ai';
 /** A developer test decider, used instead of the choice above when set. */
 export type Test = 'none' | 'scripted' | 'rule';
-export type MapSize = 'small' | 'standard' | 'large';
-
-export const MAP_SIZES: Record<MapSize, { label: string; w: number; h: number }> = {
-  small: { label: 'Small', w: 21, h: 21 },
-  standard: { label: 'Standard', w: DEFAULT_MAP_WIDTH, h: DEFAULT_MAP_HEIGHT },
-  large: { label: 'Large', w: 41, h: 31 },
-};
 
 /** A disruption being set up, in the shape the run config stores (so the map painter draws it as is). */
 export interface DraftDisruption {
@@ -41,13 +32,14 @@ export interface Draft {
   model: string;
   limit: string;
   agents: string;
-  /** Traffic-only residents; not on the form, kept so a reused run runs the same. */
-  traffic: number;
+  /** Traffic-only residents; not on the form, kept so a reused run runs the same.
+   *  Null until GET /api/models gives the town's default (fresh drafts and old-town runs). */
+  traffic: number | null;
   days: string;
   seed: string;
-  mapSeed: number;
-  size: MapSize;
   disruptions: DraftDisruption[];
+  /** Disruptions left out because the copied run was on the old town. */
+  dropped: number;
   test: Test;
   activation: Activation;
   memory: boolean;
@@ -63,12 +55,11 @@ export function blankDraft(limit: number | null): Draft {
     model: '',
     limit: limit === null ? '' : `$${limit.toFixed(2)}`,
     agents: '40',
-    traffic: 30,
+    traffic: null,
     days: '30',
     seed: String(Math.floor(Math.random() * 1_000_000)), // new people each run unless the user types a seed
-    mapSeed: 1,
-    size: 'standard',
     disruptions: [],
+    dropped: 0,
     test: 'none',
     activation: 'gated',
     memory: true,
@@ -76,15 +67,12 @@ export function blankDraft(limit: number | null): Draft {
   };
 }
 
-function sizeOf(w?: number, h?: number): MapSize {
-  const hit = (Object.keys(MAP_SIZES) as MapSize[]).find((k) => MAP_SIZES[k].w === w && MAP_SIZES[k].h === h);
-  return hit ?? 'standard';
-}
-
-/** A past run's settings as a new draft, ready to run again. */
+/** A past run's settings as a new draft, ready to run again. An old-town run's disruptions sit on roads
+ *  this town lacks, so they are left out (and counted), and its traffic goes back to this town's default. */
 export function draftFromRun(run: RunStatusResponse, limit: number | null): Draft {
   const c = run.config;
   const d = blankDraft(limit);
+  const old = isOldTown(c);
   const decider = run.decider === 'replay' ? 'none' : run.decider;
   return {
     ...d,
@@ -92,12 +80,11 @@ export function draftFromRun(run: RunStatusResponse, limit: number | null): Draf
     who: decider === 'live' ? 'ai' : 'rule',
     model: decider === 'live' ? (run.model ?? '') : '',
     agents: String(c.n_agents ?? 40),
-    traffic: c.n_traffic ?? 0,
+    traffic: old ? d.traffic : (c.n_traffic ?? 0),
     days: String((c.n_ticks ?? run.n_ticks) / 4),
     seed: String(c.seed ?? 1),
-    mapSeed: mapSeedOf(c),
-    size: sizeOf(c.map?.width, c.map?.height),
-    disruptions: (c.disruptions ?? []).map((x, i) => ({
+    dropped: old ? (c.disruptions ?? []).length : 0,
+    disruptions: (old ? [] : (c.disruptions ?? [])).map((x, i) => ({
       key: i + 1,
       kind: x.kind,
       severity: x.severity,
@@ -163,15 +150,11 @@ export function stepsDone(d: Draft, bad: Record<string, Problem>, noKey: boolean
 /** The request for a draft that has no problems. */
 export function toRequest(d: Draft): RunRequest {
   const decider = deciderOf(d);
-  const size = MAP_SIZES[d.size];
   return {
     name: d.name.trim() || null,
     seed: num(d.seed),
-    map_seed: d.mapSeed,
-    map_width: size.w,
-    map_height: size.h,
     agents: num(d.agents),
-    traffic: d.traffic,
+    traffic: d.traffic ?? 0, // run() waits for the default, so 0 only reaches a test
     ticks: ticksOf(d),
     // Without a decider the distance rule can be switched off for a control run; with one it must stay on.
     distance_rule: decider === 'none' ? d.distanceRule : true,

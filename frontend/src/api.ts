@@ -51,8 +51,8 @@ export type CityMap = MapView;
 export type Place = MapPlace;
 export type Frame = FramePositions;
 
-/** The request body. Every field is sent, though the backend has defaults for each. */
-export type RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions'>> & {
+/** The request body. Every field is sent, though the backend has defaults for each; new runs always use the current town, so no map seed or size. */
+export type RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions' | 'map_seed' | 'map_width' | 'map_height'>> & {
   disruptions: DisruptionRequest[];
 };
 
@@ -150,12 +150,8 @@ function gridUrl(seed: number, width: number, height: number, block: number): st
   return `/api/map?seed=${encodeURIComponent(seed)}&width=${width}&height=${height}&block=${block}&layout=grid`;
 }
 
-export function fetchMap(seed: number, width = DEFAULT_MAP_WIDTH, height = DEFAULT_MAP_HEIGHT, block = DEFAULT_MAP_BLOCK): Promise<CityMap> {
-  return request<CityMap>(gridUrl(seed, width, height, block));
-}
-
 /** The town new runs are made on. */
-export const CURRENT_LAYOUT: string = 'grid';
+export const CURRENT_LAYOUT: string = 'town2';
 
 /** A run's town layout; runs that store none were made on the grid. */
 export function layoutOf(config: RunConfig): string {
@@ -165,6 +161,11 @@ export function layoutOf(config: RunConfig): string {
 /** A run made on a town that is no longer the one new runs use. */
 export function isOldTown(config: RunConfig): boolean {
   return layoutOf(config) !== CURRENT_LAYOUT;
+}
+
+/** The town in a run's facts: none for the current town, "old town, map N" for an older one. */
+export function townFacts(config: RunConfig): string[] {
+  return isOldTown(config) ? [`old town, map ${mapSeedOf(config)}`] : [];
 }
 
 const maps = new Map<string, Promise<CityMap>>();
@@ -345,8 +346,7 @@ export const TICKS_PER_DAY = 4;
 export const PHASES = ['Morning', 'Midday', 'Evening', 'Night'] as const;
 export const DEFAULT_MAP_WIDTH = 31;
 export const DEFAULT_MAP_HEIGHT = 21;
-/** New runs have a road every 10 tiles; runs recorded before 6 Nov 2026 store no block and had one every 5. */
-export const DEFAULT_MAP_BLOCK = 10;
+/** Grid runs recorded before 6 Nov 2026 store no block and had a road every 5 tiles. */
 export const OLD_MAP_BLOCK = 5;
 
 export function isNight(tick: number): boolean {

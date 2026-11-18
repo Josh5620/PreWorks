@@ -10,7 +10,6 @@ import {
   fetchRun,
   fetchStats,
   isNight,
-  mapSeedOf,
   phaseOf,
   placeLabel,
   plainError,
@@ -18,6 +17,7 @@ import {
   runLabel,
   stopRun,
   tickLabel,
+  townFacts,
   type CityMap,
   type RunStats,
   type RunStatusResponse,
@@ -459,7 +459,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           >
             <b>{runLabel(run)}</b>
             {/* An unnamed run is already called after its setup, so give the other facts instead. */}
-            <span>{run.name ? describeRun(run) : `${run.n_ticks / 4} days · ${run.config.n_agents ?? '?'} residents · map ${mapSeedOf(run.config)}`}</span>
+            <span>{run.name ? describeRun(run) : [`${run.n_ticks / 4} days`, `${run.config.n_agents ?? '?'} residents`, ...townFacts(run.config)].join(' · ')}</span>
           </button>
           {details.open && (
             <div ref={details.box} className="popover rundetails" role="dialog" aria-label="Run details">

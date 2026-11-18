@@ -3,12 +3,12 @@ import {
   DECIDER_LABELS,
   KIND_LABELS,
   PLACE_KIND_NAMES,
-  mapSeedOf,
   plainError,
   renameRun,
   residentsLabel,
   runLabel,
   tickLabel,
+  townFacts,
   type RunStats,
   type RunStatusResponse,
 } from '../api';
@@ -205,7 +205,7 @@ export function RunDetails({
         <div>
           <dt>Seeds</dt>
           <dd className="mono">
-            residents {c.seed ?? '?'} · map {mapSeedOf(c)}
+            {[`residents ${c.seed ?? '?'}`, ...townFacts(c)].join(' · ')}
           </dd>
         </div>
         <div>

@@ -1,5 +1,5 @@
 // Painting the town on a canvas: shared by the run viewer and the New run editor.
-import type { CityMap, ConfigDisruption, Place } from '../api';
+import { TILE_ROAD, type CityMap, type ConfigDisruption, type Place } from '../api';
 import { stepColour, token } from './colour';
 import { upsetStep } from './upset';
 import { board, diamond, numberTag, roundel, type SignState } from './draw';
@@ -61,32 +61,15 @@ export interface TownOpts {
   homeUpset?: Map<number, number>;
 }
 
-/** Ground, roads with dashed lanes, and buildings by kind, homes tinted by upset. */
+/** Ground, roads, and buildings by kind, homes tinted by upset. */
 export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w: number, h: number, P: Palette, opts?: TownOpts): void {
   const { ox, oy, ts } = v;
   const W = map.width;
-  const H = map.height;
   ctx.fillStyle = P.ground;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = P.road;
-  for (let y = 0; y < H; y += map.block) ctx.fillRect(ox, oy + y * ts, W * ts, ts);
-  for (let x = 0; x < W; x += map.block) ctx.fillRect(ox + x * ts, oy, ts, H * ts);
-  ctx.save();
-  ctx.strokeStyle = P.lane;
-  ctx.globalAlpha = 0.9;
-  ctx.lineWidth = Math.max(1, ts * 0.06);
-  ctx.setLineDash([ts * 0.34, ts * 0.3]);
-  ctx.beginPath();
-  for (let y = 0; y < H; y += map.block) {
-    ctx.moveTo(ox + ts * 0.2, oy + (y + 0.5) * ts);
-    ctx.lineTo(ox + (W - 0.2) * ts, oy + (y + 0.5) * ts);
-  }
-  for (let x = 0; x < W; x += map.block) {
-    ctx.moveTo(ox + (x + 0.5) * ts, oy + ts * 0.2);
-    ctx.lineTo(ox + (x + 0.5) * ts, oy + (H - 0.2) * ts);
-  }
-  ctx.stroke();
-  ctx.restore();
+  // shortcut: plain road squares with no lane marks, since the new town has no block; Task 9 draws smooth roads.
+  map.tiles.forEach((t, i) => t === TILE_ROAD && ctx.fillRect(ox + (i % W) * ts, oy + Math.floor(i / W) * ts, ts, ts));
 
   const g = ts * 0.07;
   for (const p of map.places) {
