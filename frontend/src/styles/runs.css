@@ -24,7 +24,7 @@
   text-decoration: none;
 }
 .runs-page .name a:hover {
-  color: var(--navy);
+  color: var(--action);
   text-decoration: underline;
 }
 .runs-page .name .set {

@@ -1,34 +1,23 @@
 /* Shared parts. Values follow DESIGN.md. */
 
-/* ---------- header band: a guide sign with its keyline ---------- */
+/* ---------- top bar ---------- */
 .band {
   position: relative;
   height: var(--band-h);
   flex: none;
-  background: var(--navy);
+  background: var(--bar);
   color: #fff;
   display: flex;
   align-items: center;
   gap: 24px;
-  padding: 0 22px;
+  padding: 0 24px;
   z-index: 20;
-}
-.band::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 5px;
-  height: 2px;
-  border-radius: 1px;
-  background: rgba(255, 255, 255, 0.85);
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font: 650 19px/1 var(--ui);
-  letter-spacing: -0.005em;
+  gap: 8px;
+  font: 600 16px/1 var(--ui);
   white-space: nowrap;
   color: #fff;
   text-decoration: none;
@@ -36,96 +25,102 @@
 .brand .mark {
   width: 28px;
   height: 28px;
-  border: 2px solid #fff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 6px;
   display: grid;
   place-items: center;
 }
 .band nav {
+  align-self: stretch;
   display: flex;
-  gap: 2px;
+  gap: 8px;
 }
 .band nav a {
-  font: 500 15px/1 var(--ui);
-  padding: 9px 10px;
-  border-radius: 6px;
-  color: var(--navy-ink);
+  display: flex;
+  align-items: center;
+  font: 500 14px/1 var(--ui);
+  padding: 0 8px;
+  color: #fff;
+  opacity: 0.7;
   text-decoration: none;
   white-space: nowrap;
+  box-shadow: inset 0 -3px 0 transparent;
+  transition: opacity var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 .band nav a:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  opacity: 1;
 }
 .band nav a[aria-current] {
-  color: #fff;
-  box-shadow: inset 0 -2px 0 #fff;
+  opacity: 1;
+  box-shadow: inset 0 -3px 0 var(--action-on-bar);
 }
 .band .spacer {
   margin-left: auto;
 }
 .runplate {
-  border: 2px solid #fff;
-  border-radius: 8px;
-  padding: 6px 12px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px;
+  padding: 6px 12px;
   display: grid;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
   max-width: 460px;
+  transition: background-color var(--dur) var(--ease);
 }
 .runplate b {
-  font: 600 15px/1.1 var(--ui);
+  font: 600 14px/1.1 var(--ui);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .runplate span {
-  font: 400 12px/1.15 var(--mono);
-  color: var(--navy-ink);
+  font: 400 12px/1.15 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.7);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tag-mock {
-  font: 400 11px/1 var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--navy);
-  background: #fff;
-  border-radius: 999px;
-  padding: 6px 10px;
+  font: 500 12px/1 var(--ui);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px;
+  padding: 6px 8px;
   white-space: nowrap;
 }
+/* Export: the bar's one filled button */
 .onnavy {
-  background: #fff;
-  color: var(--navy);
+  background: var(--action-on-bar);
+  color: var(--ink);
   font: 600 14px/1 var(--ui);
-  border-radius: 7px;
-  padding: 10px 14px;
+  border-radius: 6px;
+  padding: 10px 12px;
   display: inline-flex;
   gap: 8px;
   align-items: center;
   white-space: nowrap;
   text-decoration: none;
+  transition: opacity var(--dur) var(--ease);
 }
 .onnavy:hover {
-  background: var(--wash-2);
+  opacity: 0.88;
 }
 
-/* ---------- signs ---------- */
+/* ---------- panels ---------- */
 .sign {
-  border-radius: 12px;
+  border-radius: 6px;
 }
 .sign.navy {
-  background: var(--navy);
+  background: var(--bar);
   color: #fff;
-  border: 4px solid var(--navy);
-  box-shadow: inset 0 0 0 2px #fff, var(--lift);
+  border: 1px solid var(--bar);
+  box-shadow: var(--lift);
 }
 .sign.white {
-  background: #fff;
-  border: 4px solid #fff;
-  box-shadow: inset 0 0 0 1.5px var(--ink), var(--lift);
+  background: var(--paper);
+  border: 1px solid var(--hair);
+  box-shadow: var(--lift);
 }
 
 /* ---------- list pages ---------- */
@@ -158,11 +153,10 @@
   gap: 10px;
   align-items: center;
 }
-/* Cards are boards laid flat on the ground: a crisp edge, a tight corner, no lift.
-   Only road signs are rounded and lifted. */
+/* Cards lie flat: a hairline edge, a 6 px corner, no lift. */
 .card {
-  background: #fff;
-  border: 1px solid var(--board);
+  background: var(--paper);
+  border: 1px solid var(--hair);
   border-radius: 6px;
 }
 .card > header {
@@ -195,44 +189,46 @@
   justify-content: center;
   gap: 8px;
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: 6px;
   font: 600 14px/1 var(--ui);
   white-space: nowrap;
   text-decoration: none;
   color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-  background: #fff;
+  background: var(--paper);
+  border: 1px solid var(--field);
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .btn:hover {
-  background: var(--wash);
+  background: var(--ground);
+  border-color: var(--ink-3);
 }
 .btn.primary {
-  background: var(--navy);
+  background: var(--action);
+  border-color: var(--action);
   color: #fff;
-  box-shadow: inset 0 0 0 2px var(--navy), inset 0 0 0 3.5px #fff, 0 2px 6px rgba(16, 42, 76, 0.22);
-  padding: 0 18px;
+  padding: 0 16px;
   min-height: 40px;
-  border-radius: 6px;
 }
 .btn.primary:hover {
-  background: var(--navy-2);
-  box-shadow: inset 0 0 0 2px var(--navy-2), inset 0 0 0 3.5px #fff, 0 2px 6px rgba(16, 42, 76, 0.22);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 .btn.quiet {
-  box-shadow: none;
+  border-color: transparent;
   background: none;
-  color: var(--navy);
-  padding: 0 6px;
+  color: var(--action);
+  padding: 0 8px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .btn.quiet:hover {
-  background: var(--wash);
+  background: var(--ground);
+  border-color: transparent;
 }
 .btn.small {
   min-height: 30px;
-  padding: 0 10px;
+  padding: 0 8px;
   font-size: 13px;
 }
 .btn.stop svg {
@@ -245,7 +241,7 @@
   cursor: not-allowed;
 }
 .btn.primary:disabled {
-  background: var(--navy);
+  background: var(--action);
 }
 .btn.busy {
   cursor: progress;
@@ -260,12 +256,12 @@
   color: var(--ink-2);
 }
 .iconbtn:hover {
-  background: var(--wash);
+  background: var(--ground);
   color: var(--ink);
 }
 .linkbtn {
   font: 600 13px/1.2 var(--ui);
-  color: var(--navy);
+  color: var(--action);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -304,19 +300,19 @@ fieldset > legend {
 }
 .input:hover,
 .select:hover {
-  border-color: rgba(16, 42, 76, 0.5);
+  border-color: var(--ink-3);
 }
 .input:focus-visible,
 .select:focus-visible {
-  outline: 2px solid var(--navy);
+  outline: 2px solid var(--action);
   outline-offset: 1px;
-  border-color: var(--navy);
+  border-color: var(--action);
 }
 .select {
   appearance: none;
   padding-right: 30px;
   background: #fff
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234A5260' stroke-width='1.6'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234F5E55' stroke-width='1.6'/%3E%3C/svg%3E")
     no-repeat right 11px center;
 }
 .stepper {
@@ -329,9 +325,9 @@ fieldset > legend {
   background: #fff;
 }
 .stepper:focus-within {
-  outline: 2px solid var(--navy);
+  outline: 2px solid var(--action);
   outline-offset: 1px;
-  border-color: var(--navy);
+  border-color: var(--action);
 }
 .stepper input {
   border: 0;
@@ -351,7 +347,7 @@ fieldset > legend {
   color: var(--ink-2);
 }
 .stepper button:hover {
-  background: var(--wash);
+  background: var(--ground);
   color: var(--ink);
 }
 .stepper button:first-child {
@@ -403,7 +399,7 @@ input[type='range'] {
 input[type='range']::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--navy) var(--fill, 50%), var(--road) var(--fill, 50%));
+  background: linear-gradient(90deg, var(--action) var(--fill, 50%), var(--road) var(--fill, 50%));
 }
 input[type='range']::-moz-range-track {
   height: 6px;
@@ -413,7 +409,7 @@ input[type='range']::-moz-range-track {
 input[type='range']::-moz-range-progress {
   height: 6px;
   border-radius: 3px;
-  background: var(--navy);
+  background: var(--action);
 }
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -421,7 +417,7 @@ input[type='range']::-webkit-slider-thumb {
   height: 20px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: inset 0 0 0 2px var(--navy), 0 1px 3px rgba(16, 42, 76, 0.3);
+  box-shadow: inset 0 0 0 2px var(--action), 0 1px 3px rgba(30, 43, 36, 0.3);
   margin-top: -7px;
 }
 input[type='range']::-moz-range-thumb {
@@ -430,7 +426,7 @@ input[type='range']::-moz-range-thumb {
   border: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: inset 0 0 0 2px var(--navy), 0 1px 3px rgba(16, 42, 76, 0.3);
+  box-shadow: inset 0 0 0 2px var(--action), 0 1px 3px rgba(30, 43, 36, 0.3);
 }
 .rangeval {
   font: 400 13px/1 var(--mono);
@@ -485,11 +481,11 @@ input[type='range']::-moz-range-thumb {
   width: 100%;
 }
 .choice:hover {
-  box-shadow: inset 0 0 0 1px var(--navy);
+  box-shadow: inset 0 0 0 1px var(--action);
 }
 .choice[aria-checked='true'] {
-  box-shadow: inset 0 0 0 2px var(--navy);
-  background: var(--wash-soft);
+  box-shadow: inset 0 0 0 2px var(--action);
+  background: var(--ground);
 }
 .choice .ring {
   width: 18px;
@@ -501,14 +497,14 @@ input[type='range']::-moz-range-thumb {
   place-items: center;
 }
 .choice[aria-checked='true'] .ring {
-  box-shadow: inset 0 0 0 1.5px var(--navy);
+  box-shadow: inset 0 0 0 1.5px var(--action);
 }
 .choice[aria-checked='true'] .ring::after {
   content: '';
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--navy);
+  background: var(--action);
 }
 .choice b {
   font: 600 14px/1.25 var(--ui);
@@ -569,8 +565,8 @@ input[type='range']::-moz-range-thumb {
   cursor: pointer;
 }
 .check input:checked {
-  background: var(--navy);
-  box-shadow: inset 0 0 0 1.5px var(--navy);
+  background: var(--action);
+  box-shadow: inset 0 0 0 1.5px var(--action);
 }
 .check input:checked::after {
   content: '';
@@ -600,7 +596,7 @@ input[type='range']::-moz-range-thumb {
   border-radius: 999px;
   background: var(--road);
   position: relative;
-  transition: background 0.15s ease-out;
+  transition: background-color var(--dur) var(--ease);
 }
 .switch .track::after {
   content: '';
@@ -611,11 +607,10 @@ input[type='range']::-moz-range-thumb {
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(16, 42, 76, 0.3);
-  transition: transform 0.15s ease-out;
+  box-shadow: 0 1px 2px rgba(30, 43, 36, 0.3);
 }
 .switch[aria-checked='true'] .track {
-  background: var(--navy);
+  background: var(--action);
 }
 .switch[aria-checked='true'] .track::after {
   transform: translateX(16px);
@@ -651,7 +646,6 @@ details.more > summary::before {
   border-right: 1.6px solid var(--ink-2);
   border-bottom: 1.6px solid var(--ink-2);
   transform: rotate(-45deg);
-  transition: transform 0.15s ease-out;
 }
 details.more[open] > summary::before {
   transform: rotate(45deg);
@@ -689,7 +683,7 @@ fieldset {
   padding: 12px 14px;
   border-radius: 6px;
   box-shadow: inset 0 0 0 1px var(--hair);
-  background: var(--wash-soft);
+  background: var(--ground);
   font: 400 14px/1.45 var(--ui);
   color: var(--ink);
 }
@@ -736,7 +730,7 @@ table.data td {
   vertical-align: middle;
 }
 table.data tbody tr:hover {
-  background: var(--wash-soft);
+  background: var(--ground);
 }
 table.data tbody tr[aria-selected='true'] {
   background: var(--row-selected);
@@ -766,16 +760,16 @@ table.data th.n {
   flex: none;
 }
 .status.complete {
-  box-shadow: inset 0 0 0 1.5px var(--navy);
-  color: var(--navy);
+  box-shadow: inset 0 0 0 1.5px var(--action);
+  color: var(--action);
 }
 .status.running {
-  background: var(--navy);
+  background: var(--action);
   color: #fff;
   box-shadow: none;
 }
 .status.pending {
-  background: repeating-linear-gradient(-45deg, #fff 0 5px, #f2f4f7 5px 10px);
+  background: repeating-linear-gradient(-45deg, #fff 0 5px, var(--divider) 5px 10px);
 }
 .status.stopped {
   box-shadow: inset 0 0 0 1.5px var(--ink);
@@ -789,14 +783,14 @@ table.data th.n {
 .status.invalid {
   box-shadow: inset 0 0 0 1.5px var(--ink);
   color: var(--ink);
-  background: repeating-linear-gradient(-45deg, #fff 0 4px, #eef0f3 4px 8px);
+  background: repeating-linear-gradient(-45deg, #fff 0 4px, var(--divider) 4px 8px);
 }
 .status .mono {
   font-size: 11px;
   opacity: 0.85;
 }
 
-/* ---------- progress: navy chevrons for work in progress ---------- */
+/* ---------- progress ---------- */
 .progress {
   height: 12px;
   border-radius: 6px;
@@ -808,20 +802,12 @@ table.data th.n {
   display: block;
   height: 100%;
   width: var(--p, 0%);
-  background: var(--navy) repeating-linear-gradient(120deg, transparent 0 6px, rgba(255, 255, 255, 0.28) 6px 9px);
-  background-size: 24px 100%;
-  animation: works 1.2s linear infinite;
-  transition: width 0.4s ease-out;
+  background: var(--action);
 }
 .progress.small {
   height: 6px;
   border-radius: 3px;
   width: 90px;
-}
-@keyframes works {
-  to {
-    background-position: 24px 0;
-  }
 }
 
 /* ---------- loading skeleton ---------- */
@@ -829,17 +815,6 @@ table.data th.n {
   display: block;
   border-radius: 4px;
   background: var(--skeleton);
-  background-image: linear-gradient(90deg, var(--skeleton) 0, #f1f3f6 40%, var(--skeleton) 80%);
-  background-size: 300% 100%;
-  animation: sk 1.4s ease-in-out infinite;
-}
-@keyframes sk {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
 }
 
 /* ---------- empty and offline states ---------- */
@@ -862,33 +837,30 @@ table.data th.n {
   grid-auto-flow: column;
   align-items: center;
   gap: 12px;
-  background: var(--navy);
+  background: var(--action);
   color: #fff;
-  border: 4px solid var(--navy);
-  box-shadow: inset 0 0 0 2px #fff, var(--lift);
-  border-radius: 12px;
-  padding: 12px 18px;
-  font: 600 18px/1.1 var(--ui);
+  border-radius: 6px;
+  padding: 12px 16px;
+  font: 600 16px/1.1 var(--ui);
   text-decoration: none;
+  transition: background-color var(--dur) var(--ease);
 }
 a.guidesign:hover {
-  background: var(--navy-2);
-  border-color: var(--navy-2);
+  background: var(--ink);
 }
 .guidesign svg {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
 }
 .offline {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
-  padding: 14px 16px;
-  background: #fff;
-  border: 4px solid #fff;
-  box-shadow: inset 0 0 0 1.5px var(--ink), var(--lift);
-  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 6px;
 }
 .offline b {
   font: 650 15px/1.25 var(--ui);
@@ -899,10 +871,10 @@ a.guidesign:hover {
   position: fixed;
   z-index: 50;
   pointer-events: none;
-  background: var(--navy);
+  background: var(--ink);
   color: #fff;
-  border-radius: 8px;
-  padding: 7px 10px;
+  border-radius: 6px;
+  padding: 8px 12px;
   font: 500 13px/1.3 var(--ui);
   box-shadow: var(--lift);
   max-width: 340px;
@@ -910,7 +882,7 @@ a.guidesign:hover {
 .tip span {
   display: block;
   font: 400 11px/1.4 var(--mono);
-  color: var(--navy-ink);
+  color: rgba(255, 255, 255, 0.7);
 }
 .toast {
   position: fixed;
@@ -919,12 +891,12 @@ a.guidesign:hover {
   transform: translateX(-50%);
   background: var(--ink);
   color: #fff;
-  border-radius: 8px;
-  padding: 10px 14px;
+  border-radius: 6px;
+  padding: 12px 16px;
   font: 500 14px/1.3 var(--ui);
   box-shadow: var(--lift);
   opacity: 0;
-  transition: opacity 0.2s ease-out;
+  transition: opacity var(--dur) var(--ease);
   pointer-events: none;
   z-index: 60;
   display: flex;
@@ -949,15 +921,21 @@ a.guidesign:hover {
   border-radius: 6px;
   box-shadow: var(--edge), var(--lift);
 }
+.iconbtn,
+.choice,
+.seg button,
+.stepper button,
+.input,
+.select,
+.linkbtn,
+table.data tbody tr {
+  transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
 @media (prefers-reduced-motion: reduce) {
-  .progress > i,
-  .sk {
-    animation: none;
-  }
-  .switch .track,
-  .switch .track::after,
-  details.more > summary::before,
-  .toast {
-    transition: none;
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
   }
 }

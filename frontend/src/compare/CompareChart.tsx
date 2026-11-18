@@ -44,7 +44,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
   const x = (t: number) => L + (t / T) * (w - L - GUTTER);
   const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
   const colours = RUN_SLOTS.map((s) => token(s.colour));
-  const navy = token('--navy');
+  const ink = token('--ink');
   const ink2 = token('--ink-2');
 
   // Labels at the line ends, nudged at least GAP apart and kept inside the chart.
@@ -86,7 +86,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
           const v = (max / 5) * k;
           return (
             <g key={k}>
-              <line x1={L} x2={w - GUTTER} y1={y(v)} y2={y(v)} stroke={navy} strokeOpacity={0.1} />
+              <line x1={L} x2={w - GUTTER} y1={y(v)} y2={y(v)} stroke={ink} strokeOpacity={0.1} />
               <text x={L - 6} y={y(v) + 3.5} textAnchor="end" className="axis">
                 {v}
               </text>
@@ -125,7 +125,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
             </g>
           );
         })}
-        {hover && <line x1={x(hover.t + 0.5)} x2={x(hover.t + 0.5)} y1={TOP} y2={H - BOTTOM} stroke={navy} strokeWidth={1.2} />}
+        {hover && <line x1={x(hover.t + 0.5)} x2={x(hover.t + 0.5)} y1={TOP} y2={H - BOTTOM} stroke={ink} strokeWidth={1.2} />}
       </svg>
       {hover && (
         <div className="tip" style={{ left: Math.min(window.innerWidth - 320, hover.x + 14), top: hover.y - 20 }}>

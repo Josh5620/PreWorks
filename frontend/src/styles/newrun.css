@@ -1,6 +1,6 @@
 /* New run: the map editor fills the stage; the tool sign and hint float above it, the settings sit on the right. */
 .newrun .toprow {
-  right: calc(var(--panel-w) + 32px);
+  right: calc(var(--side-w) + 32px);
   align-items: center;
 }
 .newrun .mapcanvas:focus-visible {
@@ -37,7 +37,7 @@
   border-left: 0;
 }
 .toolseg button:hover {
-  background: var(--wash);
+  background: var(--ground);
 }
 .toolseg button svg.sign-icon,
 .toolseg button svg.i {
@@ -78,9 +78,9 @@
   right: 16px;
   top: 16px;
   bottom: 16px;
-  width: var(--panel-w);
+  width: var(--side-w);
   background: #fff;
-  border: 1px solid var(--board);
+  border: 1px solid var(--hair);
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -159,7 +159,7 @@
   overflow: hidden;
 }
 .dis.sel {
-  box-shadow: inset 0 0 0 2px var(--navy);
+  box-shadow: inset 0 0 0 2px var(--action);
 }
 .dis.bad {
   box-shadow: inset 0 0 0 2px var(--ink);
@@ -174,13 +174,13 @@
   padding: 10px 12px;
 }
 .dis > button.head:hover {
-  background: var(--wash-soft);
+  background: var(--ground);
 }
 .dis .no {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  background: var(--navy);
+  background: var(--action);
   color: #fff;
   font: 500 12px/22px var(--mono);
   text-align: center;
@@ -223,7 +223,7 @@
   color: var(--ink-2);
   padding: 14px;
   border-radius: 6px;
-  background: var(--wash-soft);
+  background: var(--ground);
   box-shadow: inset 0 0 0 1px var(--hair);
 }
 .sec > .err {

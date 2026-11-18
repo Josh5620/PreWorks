@@ -161,7 +161,7 @@ export default function RunsPage() {
         <span className="count">
           {unloaded ? 'Not loaded' : runs === null ? 'Loading runs…' : `${runs.length} run${runs.length === 1 ? '' : 's'}${q ? ` · ${shown.length} shown` : ''}`}
         </span>
-        {/* An empty list has its own way forward, the guide sign, so one navy button is enough. */}
+        {/* An empty list has its own way forward, the guide sign, so one filled button is enough. */}
         {!empty && (
           <div className="actions">
             <a className="btn primary" href={href({ name: 'new', from: null })}>

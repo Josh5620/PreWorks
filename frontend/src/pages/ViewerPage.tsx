@@ -25,7 +25,7 @@ import {
   type RunStatusResponse,
 } from '../api';
 import { href, rememberRun } from '../router';
-import { magentaRamp } from '../lib/colour';
+import { upsetRamp } from '../lib/colour';
 import { disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
 import { blocksText, durationText } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
@@ -666,7 +666,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           <div className="key" aria-hidden="true">
             <span>Calm</span>
             <span className="ramp">
-              {magentaRamp().map((c) => (
+              {upsetRamp().map((c) => (
                 <i key={c} style={{ background: c }} />
               ))}
             </span>

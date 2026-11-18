@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { isNight, type AgentState, type CityMap, type ConfigDisruption, type Frame } from '../api';
-import { dotColour } from '../lib/colour';
+import { upsetColour } from '../lib/colour';
 import { signLabel, type SignState } from '../lib/draw';
 import { isActive, placesById, xyOf } from '../lib/geometry';
 import { drawAreas, drawSigns, drawTown, fitView, palette, type Insets } from '../lib/town';
@@ -89,7 +89,7 @@ export default function MapStage(props: Props) {
     if (isNight(tick)) {
       ctx.save();
       ctx.globalAlpha = 0.09;
-      ctx.fillStyle = C.navy;
+      ctx.fillStyle = C.ink;
       ctx.fillRect(ox, oy, map.width * ts, map.height * ts);
       ctx.restore();
     }
@@ -97,7 +97,7 @@ export default function MapStage(props: Props) {
     // the most upset block, outlined with a sign naming it
     if (worst) {
       ctx.save();
-      ctx.strokeStyle = C.navy;
+      ctx.strokeStyle = C.ink;
       ctx.lineWidth = 2.5;
       ctx.setLineDash([6, 4]);
       const x = ox + (worst.bx * map.block + 0.6) * ts;
@@ -160,14 +160,14 @@ export default function MapStage(props: Props) {
       }
       let cx = X(x);
       let cy = Y(y);
-      const col = dotColour(a.burden);
+      const col = upsetColour(a.burden);
       if (road) {
         // keep to the left of the road, as in Malaysia
         cx += dy * ts * 0.2;
         cy += -dx * ts * 0.2;
-        // a short navy trail behind them, so pink only ever means upset
+        // a short dark trail behind them, so warm colours only ever mean upset
         ctx.save();
-        ctx.strokeStyle = C.navy;
+        ctx.strokeStyle = C.ink;
         ctx.lineCap = 'round';
         ctx.lineWidth = ts * 0.12;
         let prev: [number, number] = [cx, cy];
@@ -196,7 +196,7 @@ export default function MapStage(props: Props) {
         ctx.fillStyle = col;
         ctx.fill();
         ctx.lineWidth = lw;
-        ctx.strokeStyle = C.navy;
+        ctx.strokeStyle = C.ink;
         ctx.stroke();
       } else {
         const k = i % 4;
@@ -207,7 +207,7 @@ export default function MapStage(props: Props) {
         ctx.fillStyle = col;
         ctx.fill();
         ctx.lineWidth = Math.max(1, ts * 0.045);
-        ctx.strokeStyle = C.navy;
+        ctx.strokeStyle = C.ink;
         ctx.stroke();
       }
       list.push({ id: a.agent_id, x: cx, y: cy, road });
@@ -225,7 +225,7 @@ export default function MapStage(props: Props) {
         }
         if (pts.length) {
           ctx.save();
-          ctx.strokeStyle = C.navy;
+          ctx.strokeStyle = C.ink;
           ctx.lineWidth = Math.max(1.5, ts * 0.09);
           ctx.setLineDash([ts * 0.12, ts * 0.2]);
           ctx.lineCap = 'round';
@@ -244,7 +244,7 @@ export default function MapStage(props: Props) {
         ctx.arc(d.x, d.y, rad, 0, Math.PI * 2);
         ctx.stroke();
         ctx.lineWidth = Math.max(2, ts * 0.1);
-        ctx.strokeStyle = C.navy;
+        ctx.strokeStyle = C.action;
         ctx.beginPath();
         ctx.arc(d.x, d.y, rad, 0, Math.PI * 2);
         ctx.stroke();

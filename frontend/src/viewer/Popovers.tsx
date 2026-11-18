@@ -17,6 +17,8 @@ import { lengthText, strengthWord } from '../lib/words';
 import { Icon, SignIcon } from '../ui/Icons';
 import { useToast } from '../ui/toast';
 
+const KIND_TOKEN = { work: 'var(--flat-1)', shop: 'var(--flat-2)', civic: 'var(--roof-2)', park: 'var(--park)' } as const;
+
 /** Closes on Escape or a click outside, and gives focus back to the button that opened it. */
 export function usePopover(): {
   open: boolean;
@@ -75,11 +77,11 @@ export function MapKey() {
       <div>
         <h3>Buildings</h3>
         <ul>
-          <KeyRow icon={<span className="sw" style={{ background: 'var(--m4)' }} />}>
+          <KeyRow icon={<span className="sw" style={{ background: 'var(--u3)' }} />}>
             {PLACE_KIND_NAMES.home}, shaded in steps by how upset the people living there are
           </KeyRow>
           {(['work', 'shop', 'civic', 'park'] as const).map((k) => (
-            <KeyRow key={k} icon={<span className="sw" style={{ background: `var(--b-${k})` }} />}>
+            <KeyRow key={k} icon={<span className="sw" style={{ background: KIND_TOKEN[k] }} />}>
               {PLACE_KIND_NAMES[k]}
             </KeyRow>
           ))}
@@ -91,7 +93,7 @@ export function MapKey() {
           <KeyRow
             icon={
               <svg viewBox="-1 -1 2 2" width="22" height="22" aria-hidden="true">
-                <circle r=".55" fill="var(--m4)" stroke="var(--navy)" strokeWidth=".14" />
+                <circle r=".55" fill="var(--u3)" stroke="var(--ink)" strokeWidth=".14" />
               </svg>
             }
           >
@@ -100,7 +102,7 @@ export function MapKey() {
           <KeyRow
             icon={
               <svg viewBox="-1 -1 2 2" width="22" height="22" aria-hidden="true">
-                <circle r=".3" fill="var(--m4)" stroke="var(--navy)" strokeWidth=".1" />
+                <circle r=".3" fill="var(--u3)" stroke="var(--ink)" strokeWidth=".1" />
               </svg>
             }
           >

@@ -68,24 +68,24 @@ export default function EditorMap(p: Props) {
       ctx.save();
       if (style === 'cursor') {
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = P.navy;
+        ctx.strokeStyle = P.action;
         ctx.strokeRect(ox + x * ts - 2, oy + y * ts - 2, ts + 4, ts + 4);
       } else {
         ctx.lineWidth = 2;
-        ctx.strokeStyle = style === 'bad' ? P.ink : P.navy;
+        ctx.strokeStyle = style === 'bad' ? P.ink : P.action;
         if (style === 'bad') ctx.setLineDash([4, 3]);
         ctx.strokeRect(ox + x * ts + 1, oy + y * ts + 1, ts - 2, ts - 2);
       }
       ctx.restore();
     };
 
-    // the closure being drawn: small squares along the line, navy if allowed, grey if not
+    // the closure being drawn: small squares along the line, green if allowed, grey if not
     if (p.pending !== null && target !== null) {
       const line = p.preview(target);
       if (line) {
         ctx.save();
         ctx.globalAlpha = 0.55;
-        ctx.fillStyle = line.ok ? P.navy : token('--ended');
+        ctx.fillStyle = line.ok ? P.action : token('--ended');
         for (const t of line.tiles) {
           const [x, y] = xyOf(p.map, t);
           ctx.fillRect(ox + x * ts + ts * 0.3, oy + y * ts + ts * 0.3, ts * 0.4, ts * 0.4);
@@ -97,7 +97,7 @@ export default function EditorMap(p: Props) {
 
     drawSigns(ctx, p.map, v, P, p.list, places, () => 'on', true);
 
-    // the selected disruption: a dashed navy box round all its tiles
+    // the selected disruption: a dashed green box round all its tiles
     if (p.selected !== null && p.list[p.selected]) {
       const tiles = tilesOf(p.list[p.selected], places).map((t) => xyOf(p.map, t));
       if (tiles.length) {
@@ -106,7 +106,7 @@ export default function EditorMap(p: Props) {
         const pad = ts * 0.3;
         ctx.save();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = P.navy;
+        ctx.strokeStyle = P.action;
         ctx.setLineDash([5, 4]);
         ctx.strokeRect(
           ox + Math.min(...xs) * ts - pad,

@@ -10,7 +10,7 @@ import {
   type DecisionEntry,
   type ResidentDetail,
 } from '../api';
-import { dotColour, token } from '../lib/colour';
+import { token, upsetColour } from '../lib/colour';
 import { MEMORY_KINDS, decisionText, replyBadges, triggerText, upsetOutOf10 } from '../lib/words';
 import { Icon } from '../ui/Icons';
 
@@ -212,7 +212,7 @@ function ResidentsPanel(p: Props) {
             onClick={(e) => p.onSelect(d.agent_id, e.currentTarget)}
           >
             <span className="who" aria-hidden="true">
-              <span className="dot" style={{ background: dotColour(p.burdenNow.get(d.agent_id) ?? 0) }} />
+              <span className="dot" style={{ background: upsetColour(p.burdenNow.get(d.agent_id) ?? 0) }} />
               Resident {d.agent_id} {decisionText(d, p.map)}
             </span>
             {d.utterance && <span className="voice">“{plainRefs(d.utterance, p.map)}”</span>}
@@ -306,16 +306,16 @@ function ResidentsPanel(p: Props) {
               />
             ))}
             {[0.5, 1].map((v) => (
-              <line key={v} x1={0} x2={cw} y1={yy(v)} y2={yy(v)} stroke={token('--navy')} strokeOpacity={0.1} vectorEffect="non-scaling-stroke" />
+              <line key={v} x1={0} x2={cw} y1={yy(v)} y2={yy(v)} stroke={token('--ink')} strokeOpacity={0.1} vectorEffect="non-scaling-stroke" />
             ))}
             <polyline
               points={burden.map(([t, v]) => `${xx(t + 0.5).toFixed(1)},${yy(v).toFixed(1)}`).join(' ')}
               fill="none"
-              stroke={token('--m6')}
+              stroke={token('--u4')}
               strokeWidth={1.8}
               vectorEffect="non-scaling-stroke"
             />
-            <line x1={xx(p.nowTick + 0.5)} x2={xx(p.nowTick + 0.5)} y1={0} y2={ch} stroke={token('--navy')} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+            <line x1={xx(p.nowTick + 0.5)} x2={xx(p.nowTick + 0.5)} y1={0} y2={ch} stroke={token('--action')} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
           </svg>
           <div className="uaxis mono" aria-hidden="true">
             <span>Day 1</span>

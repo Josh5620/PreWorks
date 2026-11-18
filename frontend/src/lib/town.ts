@@ -1,6 +1,7 @@
 // Painting the town on a canvas: shared by the run viewer and the New run editor.
 import type { CityMap, ConfigDisruption, Place } from '../api';
-import { magentaStep, token } from './colour';
+import { stepColour, token } from './colour';
+import { upsetStep } from './upset';
 import { board, diamond, numberTag, roundel, type SignState } from './draw';
 import { slowTiles, xyOf } from './geometry';
 
@@ -37,19 +38,19 @@ export function palette() {
   return {
     ground: token('--ground'),
     road: token('--road'),
-    lane: token('--lane'),
-    navy: token('--navy'),
+    lane: token('--hair'),
+    action: token('--action'),
     ink: token('--ink'),
     orange: token('--orange'),
     yellow: token('--yellow'),
     red: token('--red'),
-    tree: token('--b-tree'),
+    tree: token('--tree'),
     kind: {
-      home: token('--b-home'),
-      work: token('--b-work'),
-      shop: token('--b-shop'),
-      civic: token('--b-civic'),
-      park: token('--b-park'),
+      home: token('--roof-1'),
+      work: token('--flat-1'),
+      shop: token('--flat-2'),
+      civic: token('--roof-2'),
+      park: token('--park'),
     } as Record<string, string>,
   };
 }
@@ -99,11 +100,11 @@ export function drawTown(
     ctx.fillStyle = P.kind[p.kind] ?? P.kind.home;
     ctx.fillRect(x, y, s, s);
     const u = shade?.(p.place_id);
-    if (u !== undefined && u >= 1 / 7) {
-      const { colour, step } = magentaStep(u);
+    const step = u === undefined ? 0 : upsetStep(u);
+    if (step > 0) {
       ctx.save();
-      ctx.globalAlpha = 0.35 + step * 0.1;
-      ctx.fillStyle = colour;
+      ctx.globalAlpha = 0.3 + 0.12 * step;
+      ctx.fillStyle = stepColour(step as 1 | 2 | 3 | 4);
       ctx.fillRect(x, y, s, s);
       ctx.restore();
     }

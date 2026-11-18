@@ -272,7 +272,7 @@ export function Progress({ done, total, small }: { done: number; total: number; 
   );
 }
 
-/** A run's status as a badge: navy while running, ink when stopped or failed, hatched when waiting or invalid. */
+/** A run's status as a badge: green while running, ink when stopped or failed, hatched when waiting or invalid. */
 export function StatusBadge({
   status,
   invalid,

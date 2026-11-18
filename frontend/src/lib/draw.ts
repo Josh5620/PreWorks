@@ -134,12 +134,12 @@ export function board(
   ctx.restore();
 }
 
-/** A small navy number tag next to a disruption (the editor numbers them). */
+/** A small green number tag next to a disruption (the editor numbers them). */
 export function numberTag(ctx: CanvasRenderingContext2D, cx: number, cy: number, n: number) {
   const s = 15;
   plateShadow(ctx, true);
   rr(ctx, cx - s / 2, cy - s / 2, s, s, 4);
-  ctx.fillStyle = token('--navy');
+  ctx.fillStyle = token('--action');
   ctx.fill();
   plateShadow(ctx, false);
   ctx.fillStyle = '#fff';
@@ -150,7 +150,7 @@ export function numberTag(ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.textAlign = 'start';
 }
 
-/** A navy sign label with a white keyline, e.g. "Resident 4" or "Most upset: …". Returns its box. */
+/** A dark sign label with a white keyline, e.g. "Resident 4" or "Most upset: …". Returns its box. */
 export function signLabel(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -164,7 +164,7 @@ export function signLabel(
   const px = Math.max(4, Math.min(maxX - w - 4, x));
   plateShadow(ctx, true);
   rr(ctx, px, y, w, h, 6);
-  ctx.fillStyle = token('--navy');
+  ctx.fillStyle = token('--ink');
   ctx.fill();
   plateShadow(ctx, false);
   ctx.strokeStyle = '#fff';

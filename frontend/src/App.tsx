@@ -9,7 +9,7 @@ import ComparePage from './pages/ComparePage';
 
 const TITLES = { runs: 'Runs', new: 'New run', run: 'Viewer', compare: 'Compare runs' } as const;
 
-/** The app shell: the navy band and one screen, chosen by the URL hash. */
+/** The app shell: the dark top bar and one screen, chosen by the URL hash. */
 export default function App() {
   const route = useRoute();
   const [extra, setExtra] = useState<ReactNode>(null);

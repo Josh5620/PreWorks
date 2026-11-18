@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { KIND_LABELS, dayOf, isNight, tickLabel, type ConfigDisruption } from '../api';
-import { magentaRamp, token } from '../lib/colour';
+import { token } from '../lib/colour';
 import { Icon, SignIcon, type SignName } from '../ui/Icons';
 
 export const SPEEDS = [
@@ -74,12 +74,10 @@ function TimeBar(p: Props) {
 
   // The static parts of the chart only change with the data and the width.
   const chart = useMemo(() => {
-    const ramp = magentaRamp();
-    const navy = token('--navy');
     const ink = token('--ink');
     const nights: ReactNode[] = [];
     for (let t = 3; t < p.nTicks; t += 4) {
-      nights.push(<rect key={t} x={cx(t)} y={TOP} width={cx(1) - cx(0)} height={LINE_H} fill={navy} opacity={0.045} />);
+      nights.push(<rect key={t} x={cx(t)} y={TOP} width={cx(1) - cx(0)} height={LINE_H} fill={ink} opacity={0.045} />);
     }
     const pts = p.index.map((v, t) => `${cx(t + 0.5).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     const fill = { roadblock: 'url(#ch-rb)', road_closure: 'url(#ch-cl)', construction: 'url(#ch-cn)' } as const;
@@ -100,13 +98,13 @@ function TimeBar(p: Props) {
           </pattern>
           <pattern id="ch-notyet" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="6" height="6" fill="#fff" />
-            <rect width="2" height="6" fill={navy} opacity=".08" />
+            <rect width="2" height="6" fill={ink} opacity=".08" />
           </pattern>
         </defs>
         {nights}
         {[0, max / 2, max].map((v) => (
           <g key={v}>
-            <line x1={X0} x2={w - PAD_R} y1={y(v)} y2={y(v)} stroke={navy} strokeOpacity={0.12} />
+            <line x1={X0} x2={w - PAD_R} y1={y(v)} y2={y(v)} stroke={ink} strokeOpacity={0.12} />
             <text x={X0 - 6} y={y(v) + 3.5} textAnchor="end" className="axis">
               {v}
             </text>
@@ -114,7 +112,7 @@ function TimeBar(p: Props) {
         ))}
         {p.index.length > 0 && (
           <>
-            <polygon points={`${cx(0)},${y(0)} ${pts} ${cx(p.index.length)},${y(0)}`} fill={ramp[3]} opacity={0.16} />
+            <polygon points={`${cx(0)},${y(0)} ${pts} ${cx(p.index.length)},${y(0)}`} fill={token('--u2')} opacity={0.18} />
             <polyline points={pts} fill="none" stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
           </>
         )}
@@ -127,7 +125,7 @@ function TimeBar(p: Props) {
           </>
         )}
         {p.peak !== null && (
-          <circle cx={cx(p.peak + 0.5)} cy={y(p.index[p.peak] ?? 0)} r={4.5} fill="#fff" stroke={navy} strokeWidth={2} />
+          <circle cx={cx(p.peak + 0.5)} cy={y(p.index[p.peak] ?? 0)} r={4.5} fill="#fff" stroke={ink} strokeWidth={2} />
         )}
         {p.disruptions.map((d, k) => {
           const yy = TOP + LINE_H + 7 + k * 11;
@@ -259,8 +257,8 @@ function TimeBar(p: Props) {
           <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
             {chart}
             <g transform={`translate(${playX},0)`}>
-              <line x1={0} x2={0} y1={0} y2={h} stroke={token('--navy')} strokeWidth={2} />
-              <rect x={-17} y={0} width={34} height={18} rx={4} fill={token('--navy')} />
+              <line x1={0} x2={0} y1={0} y2={h} stroke={token('--action')} strokeWidth={2} />
+              <rect x={-17} y={0} width={34} height={18} rx={4} fill={token('--action')} />
               <text x={0} y={13} textAnchor="middle" className="tab">
                 {value === undefined ? '–' : Math.round(value)}
               </text>

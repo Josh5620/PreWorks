@@ -78,8 +78,20 @@ async function startScenario(request: APIRequestContext, name: string, tile: num
   expect(response.status()).toBe(202);
 }
 
+async function noItalics(page: Page) {
+  const slanted = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => getComputedStyle(e).fontStyle !== 'normal').length);
+  expect(slanted).toBe(0);
+}
+async function fits1366(page: Page) {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+}
+
 async function shot(page: Page, name: string) {
   mkdirSync(SCREENS, { recursive: true });
+  await noItalics(page);
   await page.mouse.move(0, 0);
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(SCREENS, `${name}.png`) });
@@ -176,6 +188,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   });
 
   await test.step('5. Choose no AI, press Run and wait for the run to open', async () => {
+    // The AI is the default now, so choose the free distance rule.
+    await page.getByRole('radio', { name: /Distance rule \(no AI\)/ }).click();
     await expect(page.getByRole('radio', { name: /Distance rule \(no AI\)/ })).toHaveAttribute('aria-checked', 'true');
     await setField(page, 'Length in days', '6');
     await openItem(0);
@@ -307,4 +321,24 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   });
 
   expect(errors).toEqual([]);
+});
+
+test('the look holds offline, upright and quiet', async ({ page }) => {
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    if (!['localhost', '127.0.0.1'].includes(new URL(r.url()).hostname)) outside.push(r.url());
+  });
+  await page.goto('/#/runs');
+  const loaded = await page.evaluate(async () => [
+    (await document.fonts.load('600 14px "Public Sans"')).length,
+    (await document.fonts.load('400 16px Literata')).length,
+  ]);
+  expect(loaded.every((n) => n > 0)).toBe(true);
+  await noItalics(page);
+  await fits1366(page);
+  const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link').first();
+  expect(await link.evaluate((e) => getComputedStyle(e).transitionDuration)).not.toBe('0s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await link.evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s');
+  expect(outside).toEqual([]);
 });

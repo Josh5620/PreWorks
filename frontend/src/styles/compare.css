@@ -65,7 +65,7 @@
 }
 .verdict .lab {
   font: 500 13px/1.1 var(--ui);
-  color: var(--navy-ink);
+  color: rgba(255, 255, 255, 0.7);
 }
 .verdict p {
   font: 600 20px/1.3 var(--ui);
@@ -74,7 +74,7 @@
 }
 .verdict .sub {
   font: 400 13px/1.4 var(--ui);
-  color: var(--navy-ink);
+  color: rgba(255, 255, 255, 0.7);
 }
 .compare .main {
   display: grid;

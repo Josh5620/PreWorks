@@ -1,72 +1,70 @@
-/* Design tokens from DESIGN.md ("The Street Under Works"). Light only, laptop only.
-   Orange, yellow and red are for disruptions only (the Works-Only Rule). */
+/* Design tokens: the Planning green system. Light only, laptop only.
+   Orange, yellow and red are for disruption signs only; warm colours on the map ground mean upset only. */
 :root {
   color-scheme: light;
 
-  /* guide-sign navy */
-  --navy: #102a4c;
-  --navy-2: #1b3a63;
-  --navy-ink: #c9d6e8;
-
-  /* ground, roads, paper, ink */
-  --ground: #edf0f2;
-  --road: #d4d9df;
-  --lane: #ffffff;
+  /* bar, ink, paper, hairlines */
+  --bar: #1e2b24;
+  --ink: #1e2b24;
+  --ink-2: #4f5e55;
+  --ink-3: #66736b;
   --paper: #ffffff;
-  --ink: #1a1a1a;
-  --ink-2: #4a5260;
-  --ink-3: #6b7280;
-  --hair: rgba(16, 42, 76, 0.14);
-  --field: rgba(16, 42, 76, 0.3);
-  --wash: #eef2f7;
-  --wash-2: #e9eef5;
-  --wash-soft: #f7f9fc;
-  --row-selected: #f2f5fa;
-  --divider: #e6eaf0;
-  --skeleton: #e6eaf0;
+  --ground: #eef1ec;
+  --hair: #d7ded8;
+  --field: #a9b4ac;
+  --row-selected: #e6efe9;
+  --divider: #e4e9e5;
+  --skeleton: #e4e9e5;
 
-  /* disruptions only */
+  /* actions: green on paper, light green on the dark bar */
+  --action: #2e6b4f;
+  --action-on-bar: #7fb89a;
+
+  /* the town */
+  --road: #ffffff;
+  --park: #c7ddbf;
+  --tree: #4e7f57;
+  --roof-1: #b5643f;
+  --roof-2: #6b7461;
+  --roof-3: #9b7b5c;
+  --flat-1: #c9cfcb;
+  --flat-2: #d9d2c5;
+  --garden: #d9e6d2;
+  --yard: #e3e7e2;
+  --car: #a3ABA5;
+
+  /* upset, calm to very upset */
+  --u1: #f6e7b8;
+  --u2: #edb35c;
+  --u3: #d6652e;
+  --u4: #a6261c;
+
+  /* disruption signs only */
   --orange: #f28c00;
   --yellow: #ffd200;
   --red: #d3202f;
   --ended: #9aa3af;
 
-  /* building kinds (backend kinds: home, work, shop, civic, park) */
-  --b-home: #e3e7eb;
-  --b-work: #dadfe7;
-  --b-shop: #e8e2d9;
-  --b-civic: #dce3ee;
-  --b-park: #d3e4d0;
-  --b-tree: #b9d3b4;
-
-  /* upset: CARTO Magenta, calm to very upset */
-  --m1: #f3cbd3;
-  --m2: #eaa9bd;
-  --m3: #dd88ac;
-  --m4: #ca699d;
-  --m5: #b14d8e;
-  --m6: #91357d;
-  --m7: #6c2167;
-
-  /* run identity on Compare: real Malaysian sign colours, always with a line style */
-  --run-1: #102a4c;
-  --run-2: #0b6b47;
-  --run-3: #8a5a2b;
-  --run-4: #5e6e86;
+  /* run identity on Compare, always with a line style */
+  --run-1: #1e2b24;
+  --run-2: #2e6b4f;
+  --run-3: #9b7b5c;
+  --run-4: #6b7461;
 
   /* type */
-  --ui: 'Familjen Grotesk Variable', 'Familjen Grotesk', 'Segoe UI', system-ui, sans-serif;
-  --mono: 'Fragment Mono', ui-monospace, Consolas, monospace;
-  --voice: 'Brygada 1918', Georgia, serif;
+  --ui: 'Public Sans', 'Segoe UI', system-ui, sans-serif;
+  --voice: 'Literata', Georgia, serif;
+  --mono: var(--ui);
 
-  /* depth */
-  --lift: 0 1px 2px rgba(16, 42, 76, 0.1), 0 8px 22px rgba(16, 42, 76, 0.12);
-  --edge: inset 0 0 0 1px rgba(16, 42, 76, 0.14);
-  /* the edge of a flat board (cards, the New run panel): stronger than a hairline, weaker than a field */
-  --board: rgba(16, 42, 76, 0.2);
+  /* motion */
+  --dur: 140ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* depth: popovers only */
+  --lift: 0 4px 16px rgba(30, 43, 36, 0.14);
+  --edge: inset 0 0 0 1px var(--hair);
 
   /* layout */
-  --band-h: 64px;
-  --gutter: 16px;
-  --panel-w: clamp(384px, 30vw, 448px);
+  --band-h: 56px;
+  --side-w: clamp(360px, 28vw, 420px);
 }

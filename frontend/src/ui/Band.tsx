@@ -16,7 +16,7 @@ export function useBandExtra(node: ReactNode, deps: DependencyList): void {
   }, deps);
 }
 
-/** The navy header band: brand, the four places, then whatever the page adds. */
+/** The dark top bar: brand, the four places, then whatever the page adds. */
 export function Band({ route, extra }: { route: Route; extra: ReactNode }) {
   const { health } = useHealth();
   const viewerId = route.name === 'run' ? route.id : lastRun();
