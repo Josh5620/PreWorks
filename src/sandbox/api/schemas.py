@@ -7,11 +7,10 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from sandbox.domain.citymap import TOWN_HEIGHT, TOWN_WIDTH
-
 RunStatus = Literal["pending", "running", "complete", "failed", "stopped"]
 DisruptionKind = Literal["roadblock", "road_closure", "construction"]
 PlaceKind = Literal["home", "work", "shop", "civic", "park"]
+Layout = Literal["grid", "town2"]  # tests/test_api.py checks it matches citymap.LAYOUTS
 # Stage 3. These mirror the enums in sandbox.domain (tests/test_api.py checks they match).
 Decider = Literal["none", "rule", "scripted", "live", "replay"]
 RequestDecider = Literal["none", "rule", "scripted", "live"]
@@ -47,6 +46,16 @@ class MapPlace(_Model):
     kind: PlaceKind
     building: int = Field(ge=0, description="The building's tile.")
     entrances: list[int] = Field(description="Road tiles next to the building, first is main.")
+    name: str | None = Field(
+        default=None, description="Display only, town2; never part of a run or a prompt."
+    )
+
+
+class MapStreet(_Model):
+    """A named street of the town2 map and its road tiles, ascending."""
+
+    name: str
+    tiles: list[int]
 
 
 class MapView(_Model):
@@ -54,9 +63,14 @@ class MapView(_Model):
 
     width: int = Field(ge=1)
     height: int = Field(ge=1)
-    block: int = Field(ge=3, description="A road runs every `block` tiles.")
+    block: int | None = Field(
+        default=None, ge=3, description="Grid towns only: a road runs every `block` tiles."
+    )
     tiles: list[int] = Field(description="Per tile: 0 empty, 1 road, 2 building.")
     places: list[MapPlace]
+    streets: list[MapStreet] | None = Field(
+        default=None, description="Display only, town2; never part of a run or a prompt."
+    )
 
 
 class DisruptionRequest(_Model):
@@ -71,6 +85,9 @@ class DisruptionRequest(_Model):
     duration: int = Field(ge=1)
 
 
+_FIXED_TOWN = "Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted)"
+
+
 class RunRequest(_Model):
     """`POST /api/runs`. A live run without an OpenRouter key or with a malformed model id,
     a model for another decider, and activation or memory changed on a run without a decider
@@ -83,9 +100,9 @@ class RunRequest(_Model):
         description="A name for the run list; never part of the run's configuration.",
     )
     seed: int = Field(default=1, ge=0)
-    map_seed: int = Field(default=1, ge=0)
-    map_width: int = Field(default=TOWN_WIDTH, ge=11, le=101)
-    map_height: int = Field(default=TOWN_HEIGHT, ge=11, le=101)
+    map_seed: int | None = Field(default=None, ge=0, description=_FIXED_TOWN)
+    map_width: int | None = Field(default=None, ge=11, le=101, description=_FIXED_TOWN)
+    map_height: int | None = Field(default=None, ge=11, le=101, description=_FIXED_TOWN)
     agents: int = Field(default=40, ge=1, le=100)
     traffic: int = Field(
         default=30,
@@ -306,11 +323,13 @@ class ModelList(_Model):
     models: list[str] = Field(description="Known model ids, the default first.")
     live_key_set: bool = Field(description="An OpenRouter key is set; live runs need one.")
     spend_cap_usd: float = Field(description="The configured spend cap per live run.")
+    default_traffic: int = Field(description="The traffic-only agent count a request defaults to.")
 
 
 # The models the TypeScript types are generated from, in output order.
 EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     MapPlace,
+    MapStreet,
     MapView,
     DisruptionRequest,
     RunRequest,

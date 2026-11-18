@@ -369,6 +369,24 @@ def test_a_run_that_is_not_the_preregistered_data_is_named(scripted_run):
     assert "missing: not in this database" in problems
 
 
+def test_a_grid_town_run_is_not_e2_data(scripted_run):
+    """E2 is pre-registered on town2; expected: a run recorded on the 31 x 21 grid is named."""
+    with closing(db.connect_writer(scripted_run)) as conn:
+        (config,) = conn.execute(
+            "SELECT config_json FROM runs WHERE run_id = 'scripted'"
+        ).fetchone()
+        record = {**json.loads(config), "map": {"seed": 1, "width": 31, "height": 21, "block": 10}}
+        conn.execute(
+            "INSERT INTO runs (run_id, status, config_json, config_hash, seed, map_seed,"
+            " map_fingerprint, code_version, lost_rate)"
+            " VALUES ('grid', 'complete', ?, 'h', 1, 1, 'f', 'v', 0)",
+            (json.dumps(record),),
+        )
+        conn.commit()
+    with closing(db.connect_reader(scripted_run)) as conn:
+        assert "grid: on the grid town, not town2" in data_problems(conn, ["grid"])
+
+
 def test_arm_measures_counts_calls_and_handles_a_free_run(scripted_run):
     """A scripted run costs nothing; expected: calls per agent-tick from the tables, no cost."""
     with closing(db.connect_reader(scripted_run)) as conn:

@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from sandbox.core.step import step
-from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
 from sandbox.domain.disruptions import Disruption, DisruptionType
 from sandbox.runner import readers, run
 from sandbox.runner.db import connect_writer
@@ -22,10 +21,10 @@ from sandbox.runner.run import (
     resume_run,
     start_run,
 )
+from sandbox.runner.scenarios import ROADBLOCK_TILE
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
-ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(15, 10),))
+ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (ROADBLOCK_TILE,))
 CONFIG = RunConfig(seed=1, n_agents=40, n_ticks=120, disruptions=(ROADBLOCK,))
 SHORT = replace(CONFIG, n_ticks=16)
 
@@ -114,7 +113,7 @@ def test_killed_process_resumes_to_the_same_fingerprint(db_path, reference):
     stored) resumes in-process to the uninterrupted run's final fingerprint."""
     cmd = [sys.executable, "-m", "sandbox.runner", "--db", str(db_path), "run"]
     cmd += ["--seed", "1", "--agents", "40", "--ticks", "120", "--run-id", "k"]
-    cmd += ["--roadblock", "15,10,4,24,0.8"]
+    cmd += ["--roadblock", "20,15,4,24,0.8"]  # ROADBLOCK_TILE
     proc = subprocess.Popen(
         cmd, cwd=REPO_ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
     )

@@ -179,3 +179,44 @@ changes no pattern, cell or threshold.
 - **P7's memory-off arm runs on seeds 1-3** (owner, 2026-11-11), paired with the live gate's
   three runs, not on seeds 1-5 as Addendum 3 asked. P7's rule, measure and interval are
   unchanged; it is scored on the pairs that exist.
+
+## Addendum 5 (2026-11-18, before any E2 run on it): the town2 layout; 30 traffic-only agents
+
+The owner replaced the 31 x 21 grid town with one fixed, hand-authored town for every new run
+(spec `docs/superpowers/specs/2026-11-18-redesign-and-town-design.md`, 2026-11-18). This
+changes the world the E2 runs use. It changes no pattern, cell or threshold.
+
+- **Town:** 41 x 31, hand-authored as data (`src/sandbox/domain/town2.py`,
+  `map.layout = "town2"`); building kinds still come from the seeded mix on map seed 1
+  (home 167, work 42, shop 39, park 15, civic 12: 275 places, 276 road tiles). Fingerprint
+  `2859314cee974686b6f30eea655e739b2d70157ba2ca4822a67bdbbbe34ff3eb`. Three roundabouts
+  (rings of road tiles round an open centre), staircase curves, T-junctions and a cul-de-sac;
+  the main roads keep straight stretches of six tiles or more. A road closure is still a
+  straight run of tiles. The network is connected and every place has a road entrance
+  (`tests/test_town2.py`). Runs stored on the grid town keep the grid town; the replay check
+  is in `docs/town2-runs.md`.
+- **Population:** 40 agents, as before, plus 30 traffic-only agents (`n_traffic`), the same
+  number as before. It was chosen by a rule fixed before measuring
+  (`scripts/town2_checks.py tune`): of 30-100 in steps of 10, the one whose shares of
+  resident trips four or more steps late, before the disruptions (ticks 0-7) and during the
+  closure (ticks 60-89), are closest to those of the 31 x 21 town with 30 traffic-only,
+  measured in the same invocation (smallest sum of the two gaps, ties to the smaller
+  number). Distance rule, no model, seeds 1-3. With 30: 4.6% before and 33.3% during the
+  closure, against 4.2% and 39.4% on the grid town (the recorded grid values are about 4%
+  and 39%). Table in `docs/town2-runs.md`.
+- **Placements:** re-pinned by the rules in `tests/town2_rules.py`: roadblock tile 635
+  (20, 15), construction place 120 (16, 13), closure tiles 517, 558, 599 (x = 25, y = 12-14)
+  (`docs/stage3-scenario.md`).
+- **Which runs count:** `E2_LAYOUT = "town2"` and `E2_TRAFFIC = 30`
+  (`src/sandbox/runner/e2.py`). `data_problems` now names a run on any other town (a run
+  with no `map.layout` is on the grid town), as it already names one with another number of
+  traffic-only agents.
+- **Names:** street and place names (`STREETS`, `PLACE_NAMES`) are display data for the
+  screens and `GET /api/map`. They never enter a prompt.
+- **Unchanged:** the prompt (`s3-3`), the decision rules and the constants. No pattern, cell
+  or threshold changes.
+- **Recorded E2 results:** the recorded E2 results (`docs/e2-results.md`, grid runs,
+  2026-11-17) reproduce at commit 19ab5ee. At later commits `data_problems` refuses them as
+  grid-town runs, and they will be superseded by the town2 runs.
+- **Before E2 on this town:** the live gate (seeds 1-3), seeds 4 and 5 and the memory-off arm
+  (seeds 1-3) are run on it, each paid run with the owner's go.

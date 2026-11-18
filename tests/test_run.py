@@ -7,7 +7,7 @@ import pytest
 from sandbox.core import traffic
 from sandbox.core.state import WorldConfig, WorldState, initial_state
 from sandbox.core.step import step
-from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
+from sandbox.domain.citymap import generate_map, town2_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
 from sandbox.domain.routine import Phase, assign_destinations, phase_of
@@ -15,14 +15,22 @@ from sandbox.runner import readers, run
 from sandbox.runner.db import connect_writer
 from sandbox.runner.frames import InPlace, OnRoad
 from sandbox.runner.run import RunConfig, config_hash, start_run
+from sandbox.runner.scenarios import ROADBLOCK_TILE
 from sandbox.tables import load_respondents
 
-CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
+GRID31 = dict(map_layout="grid", map_width=31, map_height=21, map_block=10)
+TOWN2 = dict(map_layout="town2", map_width=41, map_height=31, map_block=None)
+CITY = generate_map(1, 31, 21, 10)
 ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(15, 10),))
-CONFIG = RunConfig(seed=1, n_agents=40, n_ticks=120, disruptions=(ROADBLOCK,))
-# 40 synthetic agents (committed table) and 30 traffic-only, 120 ticks, the town runs use,
-# roadblock at (15, 10) from tick 4 for 24 ticks at severity 0.8; no model.
+CONFIG = RunConfig(
+    seed=1, n_agents=40, n_traffic=30, n_ticks=120, disruptions=(ROADBLOCK,), **GRID31
+)
+# 40 synthetic agents (committed table) and 30 traffic-only, 120 ticks, the 31 x 21 grid town
+# (explicit: grid runs must still replay exactly, NFR-01), roadblock at (15, 10) from tick 4
+# for 24 ticks at severity 0.8; no model.
 COMMITTED_FINGERPRINT = "c72df3b8efa7c4fe11ffa3dab73885b97e297fe924208aa5fa3476a725ae8d20"
+# The same run on town2, the town new runs use, roadblock at ROADBLOCK_TILE (20, 15).
+TOWN2_COMMITTED_FINGERPRINT = "f0bb310c133a7cfc19fb756f38d6da3fc14aca8af7ca0da92c5ecb981ab360be"
 SETUP_AND_TICK_TABLES = (
     "places", "agents", "disruptions", "agent_ticks", "stimuli", "index_series", "frames",
     "checkpoints",
@@ -125,8 +133,8 @@ def test_only_the_last_checkpoint_is_kept_and_it_matches_its_fingerprint(complet
 
 def test_a_run_stored_without_a_block_size_keeps_the_earlier_town():
     """A configuration stored before runs recorded their road spacing reads back with a road
-    every 5 tiles and rebuilds that town; a new one records 10; expected: 5, the earlier
-    town's fingerprint, and 10 for a new record."""
+    every 5 tiles and rebuilds that town; a 31 x 21 grid record stores 10; expected: 5, the
+    earlier town's fingerprint, and 10 for the grid record."""
     record = run.config_dict(CONFIG, run._file_sha256(CONFIG.respondents_path))
     assert record["map"]["block"] == 10
     old = {**record, "map": {"seed": 1, "width": 41, "height": 31}}
@@ -227,3 +235,47 @@ def test_cli_run_and_export(tmp_path, capsys):
     assert main(args) == 0
     assert summary(db, "off").config["distance_rule"] is False
     assert summary(db, "cli").config["distance_rule"] is True
+    assert summary(db, "cli").config["map"]["layout"] == "town2"
+
+
+def test_a_town2_run_matches_its_committed_fingerprint(db_path):
+    """The committed run on town2 with its roadblock at the centre road tile; expected:
+    complete with the committed town2 fingerprint."""
+    roadblock = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (ROADBLOCK_TILE,))
+    cfg = RunConfig(seed=1, n_agents=40, n_traffic=30, n_ticks=120, disruptions=(roadblock,))
+    start_run(db_path, cfg, run_id="t2full")
+    s = summary(db_path, "t2full")
+    assert (s.status, s.final_fingerprint) == ("complete", TOWN2_COMMITTED_FINGERPRINT)
+
+
+def test_a_grid_record_is_unchanged_and_round_trips():
+    cfg = RunConfig(**GRID31)
+    sha = run._file_sha256(cfg.respondents_path)
+    record = run.config_dict(cfg, sha)
+    assert record["map"] == {"seed": 1, "width": 31, "height": 21, "block": 10}
+    assert run.config_dict(run.run_config_from_record(record), sha) == record
+
+
+def test_a_town2_record_names_its_layout_and_has_no_block():
+    cfg = RunConfig(**TOWN2)
+    sha = run._file_sha256(cfg.respondents_path)
+    record = run.config_dict(cfg, sha)
+    assert record["map"] == {"layout": "town2", "seed": 1, "width": 41, "height": 31}
+    assert run.config_dict(run.run_config_from_record(record), sha) == record
+    assert run._generate(record) == town2_map()
+
+
+@pytest.mark.parametrize(
+    "bad", [dict(map_layout="town3"), dict(GRID31, map_block=None), dict(TOWN2, map_block=10)]
+)
+def test_a_config_with_a_wrong_layout_is_refused(bad):
+    with pytest.raises(ValueError):
+        RunConfig(**bad)
+
+
+def test_a_town2_run_stores_the_town2_map(db_path):
+    start_run(db_path, RunConfig(n_ticks=8, **TOWN2), run_id="t2")
+    assert summary(db_path, "t2").status == "complete"
+    with readers.open_reader(db_path) as conn:
+        stored = conn.execute("SELECT map_fingerprint FROM runs WHERE run_id = 't2'").fetchone()[0]
+    assert stored == town2_map().fingerprint()

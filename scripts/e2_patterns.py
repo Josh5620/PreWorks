@@ -89,7 +89,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path)
     parser.add_argument("--runs", nargs="+", required=True)
-    parser.add_argument("--memory-off", nargs="+", help="the memory-off arm, paired in order with the first --runs")
+    parser.add_argument(
+        "--memory-off",
+        nargs="+",
+        help="the memory-off arm, paired in order with the first --runs",
+    )
     parser.add_argument("--exploratory", action="store_true")
     args = parser.parse_args(argv)
     path = db.resolve_db_path(args.db or get_settings().database_path)

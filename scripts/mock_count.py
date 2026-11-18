@@ -15,6 +15,9 @@ cap bound (the council's rule: add a one-tick carry-over only if it binds on mor
 of ticks), triggers dropped by reason, and the onset/change decisions per distance band
 (E2's street cells need at least 20). Writes docs/stage3-mock-count.md and .json.
 
+It runs on town2 since 2026-11-18; the recorded docs/stage3-mock-count.* are from the grid
+town (see git history).
+
     .venv/Scripts/python.exe scripts/mock_count.py
 """
 

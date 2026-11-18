@@ -15,7 +15,7 @@ from dataclasses import replace
 
 import pytest
 
-from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
+from sandbox.domain.citymap import build_map, town2_map
 from sandbox.domain.decision import CallKind
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.providers.errors import ReplayMismatchError, ReplayMissingError, SpendCapError
@@ -29,9 +29,12 @@ from sandbox.runner.run import (
     start_run,
     validate_placements,
 )
+from sandbox.runner.scenarios import ROADBLOCK_TILE
 from sandbox.settings import Settings
 
-CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
+CITY = town2_map()
+GRID31 = dict(map_layout="grid", map_width=31, map_height=21, map_block=10)
+TOWN2 = dict(map_layout="town2", map_width=41, map_height=31, map_block=None)
 N_AGENTS = 12
 TICKS = 28
 
@@ -39,9 +42,10 @@ TICKS = 28
 def _scenario() -> tuple[Disruption, ...]:
     """A roadblock at the centre from tick 2, then a more severe two-tile road closure from
     tick 10 near it, so leaders change; both checked for a valid placement."""
-    block = Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (CITY.tile(15, 10),))
-    for x in range(9, 22):
-        for y in range(5, 16):
+    block = Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (ROADBLOCK_TILE,))
+    cx, cy = CITY.xy(ROADBLOCK_TILE)
+    for x in range(cx - 6, cx + 7):
+        for y in range(cy - 5, cy + 6):
             tiles = (CITY.tile(x, y), CITY.tile(x + 1, y))
             if not all(t in CITY.roads for t in tiles) or block.tiles[0] in tiles:
                 continue
@@ -756,3 +760,19 @@ def test_the_models_level_is_held_only_to_the_distance_cap(db_path, settings):
     bands = {"street": 0, "nearby": 1, "area": 2}
     for raw, level, band in rows:
         assert level == min(raw, ONSET_CAP * DECAY[bands[band]])
+
+
+@pytest.mark.parametrize("layout", [GRID31, TOWN2], ids=["grid", "town2"])
+def test_a_rule_run_replays_to_the_same_fingerprint_on_either_town(db_path, settings, layout):
+    # Without a disruption nobody is stirred, so there are no decisions to replay.
+    city = build_map(layout["map_layout"], 1, layout["map_width"], layout["map_height"],
+                     layout["map_block"])  # fmt: skip
+    road = min(city.roads, key=lambda t: abs(t % city.width - 15) + abs(t // city.width - 10))
+    block = (Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (road,)),)
+    cfg = RunConfig(seed=2, n_agents=N_AGENTS, n_ticks=TICKS, n_traffic=30, decider="rule",
+                    disruptions=block, **layout)  # fmt: skip
+    start_run(db_path, cfg, run_id="src", settings=settings)
+    start_run(db_path, replay_config(db_path, "src"), run_id="again", settings=settings)
+    a, b = run_row(db_path, "src"), run_row(db_path, "again")
+    assert b["status"] == "complete" and a["final_fingerprint"] == b["final_fingerprint"]
+    assert json.loads(a["config_json"])["map"] == json.loads(b["config_json"])["map"]

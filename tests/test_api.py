@@ -1,34 +1,39 @@
 import time
 import typing
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+import sandbox
 from sandbox.api import jobs, schemas
 from sandbox.api.app import create_app
 from sandbox.core import traffic
 from sandbox.domain.actions import Action
 from sandbox.domain.citymap import (
-    TOWN_BLOCK,
-    TOWN_HEIGHT,
-    TOWN_WIDTH,
+    GRID_BLOCK,
+    GRID_HEIGHT,
+    GRID_WIDTH,
+    LAYOUTS,
     PlaceKind,
-    Tile,
     generate_map,
+    town2_map,
 )
 from sandbox.domain.decision import CallKind, FailureReason, TriggerKind
 from sandbox.domain.disruptions import Disruption, DisruptionType
 from sandbox.domain.routine import Phase, phase_of
+from sandbox.domain.town2 import PLACE_NAMES, ROWS, STREETS
 from sandbox.providers.models import CAPABILITIES
 from sandbox.providers.scripted import ScriptedProvider
 from sandbox.runner import db, run
+from sandbox.runner.scenarios import ROADBLOCK_TILE
 from sandbox.settings import Settings, get_settings
 
-CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
+CITY = town2_map()
 ROADBLOCK = {
     "kind": "roadblock",
-    "tiles": [CITY.tile(15, 10)],
+    "tiles": [ROADBLOCK_TILE],
     "severity": 0.8,
     "start_tick": 2,
     "duration": 6,
@@ -98,26 +103,54 @@ def fresh(tmp_path):
         yield client, db_path
 
 
-def test_map_matches_the_generated_map():
-    """GET /api/map?seed=1; expected: the 31 x 21 town with a road every 10 tiles, one tile
-    code per tile and no zones, the same road count and places as generate_map on it, each
-    place with its id, kind, building and entrances only, its building a building tile and
-    its entrances road tiles."""
-    response = TestClient(create_app()).get("/api/map", params={"seed": 1})
-    assert response.status_code == 200
-    body = response.json()
+def test_map_defaults_to_town2_with_street_and_place_names():
+    body = TestClient(create_app()).get("/api/map").json()
+    town = town2_map()
+    assert set(body) == {"width", "height", "tiles", "places", "streets"}
+    assert (body["width"], body["height"]) == (41, 31)
+    assert body["tiles"] == [int(t) for t in town.tiles]
+    letters = {ch: [] for ch in STREETS}
+    for i, ch in enumerate("".join(ROWS)):
+        if ch in letters:
+            letters[ch].append(i)
+    assert body["streets"] == [{"name": STREETS[k], "tiles": v} for k, v in letters.items()]
+    named = {town.tile(x, y): n for (x, y), (n, _) in PLACE_NAMES.items()}
+    assert {p["building"]: p["name"] for p in body["places"] if "name" in p} == named
+
+
+@pytest.mark.parametrize(
+    ("params", "city"),
+    [
+        ({"layout": "grid", "seed": 1, "width": 31, "height": 21, "block": 10},
+         generate_map(1, GRID_WIDTH, GRID_HEIGHT, GRID_BLOCK)),
+        ({"layout": "grid", "seed": 1, "width": 41, "height": 31, "block": 5}, generate_map(1)),
+    ],
+)
+def test_an_old_run_gets_its_grid_map_exactly_as_before(params, city):
+    body = TestClient(create_app()).get("/api/map", params=params).json()
     assert set(body) == {"width", "height", "block", "tiles", "places"}
-    assert (body["width"], body["height"], body["block"]) == (31, 21, 10)
-    assert len(body["tiles"]) == 31 * 21
-    assert body["tiles"].count(Tile.ROAD) == len(CITY.roads)
-    assert set(body["tiles"]) <= {0, 1, 2}
-    assert len(body["places"]) == len(CITY.places)
-    for place, expected in zip(body["places"], CITY.places, strict=True):
-        assert set(place) == {"place_id", "kind", "building", "entrances"}
-        assert place["place_id"] == expected.place_id
-        assert place["kind"] == expected.kind.value
-        assert body["tiles"][place["building"]] == Tile.BUILDING
-        assert all(body["tiles"][t] == Tile.ROAD for t in place["entrances"])
+    assert body["tiles"] == [int(t) for t in city.tiles] and body["block"] == params["block"]
+    assert all(set(p) == {"place_id", "kind", "building", "entrances"} for p in body["places"])
+
+
+@pytest.mark.parametrize("params", [{"seed": 2}, {"width": 31}, {"block": 5}])
+def test_town2_map_refuses_other_settings(params):
+    r = TestClient(create_app()).get("/api/map", params={"layout": "town2", **params})
+    assert r.status_code == 400 and r.json()["detail"].startswith("setup: ")
+
+
+def test_an_unknown_layout_is_a_422():
+    assert TestClient(create_app()).get("/api/map", params={"layout": "town3"}).status_code == 422
+
+
+def test_names_never_reach_the_engine():
+    """Only the API reads the names, so they cannot reach a prompt or a result."""
+    src = Path(sandbox.__file__).parent
+    allowed = {src / "api" / "app.py", src / "domain" / "town2.py"}
+    for path in src.rglob("*.py"):
+        if path not in allowed:
+            text = path.read_text(encoding="utf-8")
+            assert "STREETS" not in text and "PLACE_NAMES" not in text, path
 
 
 def test_run_completes_and_reports_its_summary(finished):
@@ -474,6 +507,7 @@ def test_models_lists_known_models_and_the_key_state(tmp_path):
         body = client.get("/api/models").json()
     assert body["default_model"] == run.DEFAULT_MODEL == body["models"][0]
     assert set(CAPABILITIES) <= set(body["models"])
+    assert body["default_traffic"] == schemas.RunRequest().traffic
     assert body["live_key_set"] is False and body["spend_cap_usd"] == 2.0
     with make_client(tmp_path / "b.db", openrouter_api_key=FAKE_KEY, sim_model="x/y") as client:
         response = client.get("/api/models")
@@ -547,6 +581,7 @@ def test_live_request_defaults_its_model_and_spend_cap(tmp_path):
         (schemas.Decider, set(run.DECIDERS)),
         (schemas.Activation, set(run.ACTIVATIONS)),
         (schemas.RequestDecider, set(run.DECIDERS) - {"replay"}),
+        (schemas.Layout, set(LAYOUTS)),
     ],
 )
 def test_api_literals_match_the_engine_enums(literal, values):
