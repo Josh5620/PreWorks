@@ -1,8 +1,6 @@
 import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
-  fetchResident,
   isNight,
-  plainError,
   plainRefs,
   tickLabel,
   type CityMap,
@@ -118,7 +116,6 @@ function Meta({ d }: { d: DecisionEntry }) {
 }
 
 interface Props {
-  runId: string;
   map: CityMap;
   disruptions: ConfigDisruption[];
   nTicks: number;
@@ -132,6 +129,9 @@ interface Props {
   burdenNow: Map<number, number>;
   residentIds: number[];
   selected: number | null;
+  /** The picked resident's story, loaded by the page. */
+  detail: ResidentDetail | null;
+  detailError: string | null;
   where: string;
   onSelect: (id: number | null, opener?: HTMLElement | null) => void;
   onSeek: (tick: number) => void;
@@ -144,27 +144,11 @@ interface Props {
 function ResidentsPanel(p: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [showAll, setShowAll] = useState(false);
-  const [detail, setDetail] = useState<ResidentDetail | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
   const [showLater, setShowLater] = useState(false);
+  const { detail, detailError } = p;
 
   useEffect(() => setShowAll(false), [p.tick]);
-  useEffect(() => {
-    setShowLater(false);
-    setDetail(null);
-    setDetailError(null);
-  }, [p.selected]);
-  // Load the resident; while a run is written, load again as it grows.
-  useEffect(() => {
-    if (p.selected === null) return;
-    let gone = false;
-    fetchResident(p.runId, p.selected)
-      .then((d) => !gone && setDetail(d))
-      .catch((e: Error) => !gone && setDetailError(plainError(e.message)));
-    return () => {
-      gone = true;
-    };
-  }, [p.runId, p.selected, p.done]);
+  useEffect(() => setShowLater(false), [p.selected]);
   // Move focus to the heading when the view changes because someone picked or closed a resident.
   useEffect(() => {
     if (p.focusKey > 0) heading.current?.focus();

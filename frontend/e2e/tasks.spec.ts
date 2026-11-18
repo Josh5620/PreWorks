@@ -291,6 +291,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.waitForTimeout(400);
     await clickTile(page, firstMap, home.building);
     await expect(page.locator('.panel h2')).toHaveText(/Resident \d+/);
+    const picked = (await page.locator('.panel h2').innerText()).replace('Resident ', '');
+    await expect(page.locator('canvas.mapcanvas')).toHaveAttribute('data-callout', picked);
   });
 
   await test.step('11. Compare Scenario A and B', async () => {

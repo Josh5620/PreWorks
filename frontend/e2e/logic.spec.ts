@@ -2,7 +2,48 @@ import { expect, test } from '@playwright/test';
 import { town } from './helpers';
 import { isOldTown, layoutOf } from '../src/api';
 import { blankDraft, problems, stepsDone } from '../src/newrun/draft';
-import { homeUpsetOf, peakOf, upsetStep } from '../src/lib/upset';
+import { homeUpsetOf, peakOf, upsetStep, worstHome } from '../src/lib/upset';
+import { latestQuote } from '../src/lib/words';
+import type { AgentState, DecisionEntry, ResidentDetail } from '../src/api';
+
+/** Residents 0, 1, 2 … with these burdens. */
+const agents = (burdens: number[]): AgentState[] =>
+  burdens.map((burden, agent_id) => ({ agent_id, burden, place_id: 0, lost: 0, travelled: false }));
+
+const decision = (over: Partial<DecisionEntry>): DecisionEntry => ({
+  agent_id: 0,
+  call_kind: 'decide',
+  trigger_kind: 'onset',
+  origin_tick: 0,
+  action: 'talk_to',
+  target: 'A1',
+  utterance: null,
+  rationale: null,
+  upset_raw: 0.5,
+  upset_applied: null,
+  charged: null,
+  burden_channel: false,
+  attempt: 1,
+  attempts: 1,
+  outcome: 'applied',
+  failure_reason: null,
+  earlier_failures: [],
+  injected: false,
+  ...over,
+});
+
+/** Decisions at ticks 2 (utterance "a"), 5 (reflection "b"), 9 (utterance "c"). */
+const detail: ResidentDetail = {
+  agent_id: 0,
+  traits: [],
+  burden: [],
+  memories: [],
+  decisions: [
+    { tick: 2, decision: decision({ utterance: 'a' }) },
+    { tick: 5, decision: decision({ call_kind: 'reflect', trigger_kind: null, origin_tick: null, action: null, target: null, rationale: 'b' }) },
+    { tick: 9, decision: decision({ utterance: 'c' }) },
+  ],
+};
 
 test('upsetStep bins upset into none and four steps', () => {
   expect([0, 0.19, 0.2, 0.39, 0.4, 0.6, 0.8, 1].map(upsetStep)).toEqual([0, 0, 1, 1, 2, 3, 4, 4]);
@@ -37,4 +78,15 @@ test('stepsDone ticks disruptions, who decides and town', () => {
   expect(stepsDone(ai, problems(ai), true)[1]).toBe(false);
   const none = { ...d, agents: '0' };
   expect(stepsDone(none, problems(none), false)[2]).toBe(false);
+});
+
+test('worstHome prefers homes where two or more live, by their average upset', () => {
+  // home 10: residents 0 (0.6) and 1 (0.8); home 11: resident 2 (0.9)
+  expect(worstHome(agents([0.6, 0.8, 0.9]), new Map([[0, 10], [1, 10], [2, 11]]))).toBe(10);
+  expect(worstHome(agents([0.01, 0.01, 0.01]), new Map([[0, 10], [1, 10], [2, 11]]))).toBeNull();
+});
+test('latestQuote is the newest words at or before now', () => {
+  // decisions at ticks 2 (utterance "a"), 5 (reflection "b"), 9 (utterance "c")
+  expect(latestQuote(detail, 6)).toBe('b');
+  expect(latestQuote(detail, 1)).toBeNull();
 });

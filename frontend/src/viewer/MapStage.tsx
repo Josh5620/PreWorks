@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { isNight, type AgentState, type CityMap, type ConfigDisruption, type Frame } from '../api';
-import { upsetColour } from '../lib/colour';
-import { signLabel, type SignState } from '../lib/draw';
-import { isActive, placesById, xyOf } from '../lib/geometry';
+import { token } from '../lib/colour';
+import { callout as drawCallout, roundRect, signLabel, type SignState } from '../lib/draw';
+import { isActive, placeAtTile, placesById, xyOf } from '../lib/geometry';
 import { homeUpsetOf } from '../lib/upset';
-import { drawAreas, drawSigns, drawTown, fitView, palette, type Insets } from '../lib/town';
+import { drawAreas, drawSigns, drawTown, fitView, palette, tileAtPoint, type Insets } from '../lib/town';
 
 export type { Insets };
-export interface WorstBlock {
-  bx: number;
-  by: number;
-  label: string;
-}
-
 
 interface Props {
   map: CityMap;
@@ -26,7 +20,10 @@ interface Props {
   /** Each resident's home place. */
   homes: Map<number, number> | null;
   selected: number | null;
-  worst: WorstBlock | null;
+  /** The most upset home at the run's worst moment, ringed with a sign naming it. */
+  worst: { placeId: number; label: string } | null;
+  /** The picked resident's latest words, pinned to their home. */
+  callout: { agentId: number; quote: string | null } | null;
   insets: Insets;
   /** Number tags next to disruptions (the editor uses them). */
   numbered?: boolean;
@@ -34,11 +31,13 @@ interface Props {
   label: string;
 }
 
+/** Where each resident is now: a dot on a road, or indoors at a place (not drawn). */
 interface Drawn {
   id: number;
   x: number;
   y: number;
   road: boolean;
+  place?: number;
 }
 
 function stateOf(d: ConfigDisruption, tick: number): SignState {
@@ -47,13 +46,14 @@ function stateOf(d: ConfigDisruption, tick: number): SignState {
 
 /** The town map on a canvas: roads, buildings, homes shaded by upset, signs and moving residents. */
 export default function MapStage(props: Props) {
-  const { map, disruptions, tick, step, frame, agents, homes, selected, worst, insets, numbered, onPick, label } = props;
+  const { map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, onPick, label } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawn = useRef<Drawn[]>([]);
   const view = useRef({ ox: 0, oy: 0, ts: 16 });
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [tip, setTip] = useState<{ x: number; y: number; text: string; sub: string } | null>(null);
   const places = useMemo(() => placesById(map), [map]);
+  const atTile = useMemo(() => placeAtTile(map), [map]);
 
   useEffect(() => {
     const el = canvasRef.current?.parentElement;
@@ -79,6 +79,10 @@ export default function MapStage(props: Props) {
     const X = (x: number) => ox + (x + 0.5) * ts;
     const Y = (y: number) => oy + (y + 0.5) * ts;
     const C = palette();
+    const centre = (pid: number): [number, number] | null => {
+      const p = places.get(pid);
+      return p ? [X(p.building % map.width), Y(Math.floor(p.building / map.width))] : null;
+    };
 
     // buildings; homes shaded in clear steps by the most upset person living there
     drawTown(ctx, map, v, size.w, size.h, C, { homeUpset: homeUpsetOf(agents ?? [], homes ?? new Map()) });
@@ -86,21 +90,22 @@ export default function MapStage(props: Props) {
     drawAreas(ctx, map, v, C, disruptions.filter((d) => isActive(d, tick)), places);
     if (isNight(tick)) {
       ctx.save();
-      ctx.globalAlpha = 0.09;
+      ctx.globalAlpha = 0.12;
       ctx.fillStyle = C.ink;
       ctx.fillRect(ox, oy, map.width * ts, map.height * ts);
       ctx.restore();
     }
 
-    // the most upset block, outlined with a sign naming it
-    if (worst) {
+    // the most upset home at the worst moment, ringed; a pinned quote takes its place so the two never overlap
+    const worstAt = worst && !callout ? centre(worst.placeId) : null;
+    if (worstAt) {
       ctx.save();
       ctx.strokeStyle = C.ink;
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([6, 4]);
-      const x = ox + (worst.bx * map.block + 0.6) * ts;
-      const y = oy + (worst.by * map.block + 0.6) * ts;
-      ctx.strokeRect(x, y, (map.block - 0.2) * ts, (map.block - 0.2) * ts);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(worstAt[0], worstAt[1], ts * 0.9, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -114,105 +119,76 @@ export default function MapStage(props: Props) {
       const a = agents?.[i];
       return a ? -1 - a.place_id : null;
     };
-    const tileXY = (pos: number): [number, number] | null => {
-      if (pos >= 0) return xyOf(map, pos);
-      const p = places.get(-1 - pos);
-      return p ? xyOf(map, p.building) : null;
+    // Someone on a road: slid towards their next tile, kept to the left, facing the next tile minus this one,
+    // else this one minus the last, else no way at all.
+    const onRoad = (i: number, p0: number) => {
+      const p1 = posAt(i, Math.min(59, si + 1));
+      const pm = si > 0 ? posAt(i, si - 1) : null;
+      const [x0, y0] = xyOf(map, p0);
+      const [x1, y1] = p1 !== null && p1 >= 0 ? xyOf(map, p1) : [x0, y0];
+      let hx = x1 - x0;
+      let hy = y1 - y0;
+      if (!hx && !hy && pm !== null && pm >= 0) {
+        const [xm, ym] = xyOf(map, pm);
+        hx = x0 - xm;
+        hy = y0 - ym;
+      }
+      const len = Math.hypot(hx, hy);
+      const ux = len ? hx / len : 0;
+      const uy = len ? hy / len : 0;
+      // keep to the left of the road, as in Malaysia
+      return { x: X(x0 + (x1 - x0) * f) + uy * ts * 0.2, y: Y(y0 + (y1 - y0) * f) - ux * ts * 0.2, ux, uy };
     };
-    // traffic-only residents (no AI, no mood): small grey dots on the road, under everyone else
+    // traffic-only residents (no AI, no mood): small grey cars along their heading, under everyone else
     const width = agents ? (frame?.steps[si]?.length ?? 0) : 0;
-    ctx.save();
-    ctx.globalAlpha = 0.45;
-    ctx.fillStyle = C.ink;
+    ctx.fillStyle = token('--car');
     for (let i = n; i < width; i++) {
       const p0 = posAt(i, si);
       if (p0 === null || p0 < 0) continue;
-      const p1 = posAt(i, Math.min(59, si + 1)) ?? p0;
-      const [x0, y0] = xyOf(map, p0);
-      const [x1, y1] = p1 >= 0 ? xyOf(map, p1) : [x0, y0];
-      const dx = x1 - x0;
-      const dy = y1 - y0;
-      ctx.beginPath();
-      ctx.arc(X(x0 + dx * f) + dy * ts * 0.2, Y(y0 + dy * f) - dx * ts * 0.2, ts * 0.22, 0, Math.PI * 2);
+      const c = onRoad(i, p0);
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(Math.atan2(c.uy, c.ux));
+      roundRect(ctx, -ts * 0.23, -ts * 0.13, ts * 0.46, ts * 0.26, ts * 0.06);
       ctx.fill();
+      ctx.restore();
     }
-    ctx.restore();
+    // residents on a road: white dots with an arrow the way they are going; nobody indoors is drawn
+    const r = ts * 0.3;
+    const lw = Math.max(1.3, ts * 0.07);
     for (let i = 0; i < n; i++) {
-      const a = agents![i];
+      const id = agents![i].agent_id;
       const p0 = posAt(i, si);
       if (p0 === null) continue;
-      const p1 = posAt(i, Math.min(59, si + 1)) ?? p0;
-      const xy0 = tileXY(p0);
-      if (!xy0) continue;
-      let x = xy0[0];
-      let y = xy0[1];
-      let dx = 0;
-      let dy = 0;
-      const road = p0 >= 0;
-      if (road && p1 >= 0) {
-        const xy1 = xyOf(map, p1);
-        dx = xy1[0] - xy0[0];
-        dy = xy1[1] - xy0[1];
-        x += dx * f;
-        y += dy * f;
+      if (p0 < 0) {
+        const at = centre(-1 - p0);
+        if (at) list.push({ id, x: at[0], y: at[1], road: false, place: -1 - p0 });
+        continue;
       }
-      let cx = X(x);
-      let cy = Y(y);
-      const col = upsetColour(a.burden);
-      if (road) {
-        // keep to the left of the road, as in Malaysia
-        cx += dy * ts * 0.2;
-        cy += -dx * ts * 0.2;
-        // a short dark trail behind them, so warm colours only ever mean upset
-        ctx.save();
-        ctx.strokeStyle = C.ink;
-        ctx.lineCap = 'round';
-        ctx.lineWidth = ts * 0.12;
-        let prev: [number, number] = [cx, cy];
-        for (let k = 1; k <= 5; k++) {
-          const q = posAt(i, si - k);
-          if (q === null || q < 0 || si - k < 0) break;
-          const [qx, qy] = xyOf(map, q);
-          const nx = X(qx) + dy * ts * 0.2;
-          const ny = Y(qy) - dx * ts * 0.2;
-          ctx.globalAlpha = 0.32 * (1 - k / 6);
-          ctx.beginPath();
-          ctx.moveTo(prev[0], prev[1]);
-          ctx.lineTo(nx, ny);
-          ctx.stroke();
-          prev = [nx, ny];
-        }
-        ctx.restore();
-        const r = ts * 0.32;
-        const lw = Math.max(1.3, ts * 0.07);
+      const c = onRoad(i, p0);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = C.ink;
+      ctx.stroke();
+      if (c.ux || c.uy) {
+        const b = r + lw / 2;
+        const half = ts * 0.13;
         ctx.beginPath();
-        ctx.arc(cx, cy, r + lw, 0, Math.PI * 2);
-        ctx.fillStyle = '#fff';
+        ctx.moveTo(c.x + c.ux * (b + ts * 0.22), c.y + c.uy * (b + ts * 0.22));
+        ctx.lineTo(c.x + c.ux * b - c.uy * half, c.y + c.uy * b + c.ux * half);
+        ctx.lineTo(c.x + c.ux * b + c.uy * half, c.y + c.uy * b - c.ux * half);
+        ctx.closePath();
+        ctx.fillStyle = C.ink;
         ctx.fill();
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fillStyle = col;
-        ctx.fill();
-        ctx.lineWidth = lw;
-        ctx.strokeStyle = C.ink;
-        ctx.stroke();
-      } else {
-        const k = i % 4;
-        cx += (k % 2 ? 0.19 : -0.19) * ts;
-        cy += (k > 1 ? 0.19 : -0.19) * ts;
-        ctx.beginPath();
-        ctx.arc(cx, cy, ts * 0.15, 0, Math.PI * 2);
-        ctx.fillStyle = col;
-        ctx.fill();
-        ctx.lineWidth = Math.max(1, ts * 0.045);
-        ctx.strokeStyle = C.ink;
-        ctx.stroke();
       }
-      list.push({ id: a.agent_id, x: cx, y: cy, road });
+      list.push({ id, x: c.x, y: c.y, road: true });
     }
     drawn.current = list;
 
-    // the selected resident: their route this quarter-day, a ring and a name sign
+    // the selected resident: their route this quarter-day, and a ring while they are out
     if (selected !== null && agents) {
       const i = agents.findIndex((a) => a.agent_id === selected);
       if (i >= 0 && frame) {
@@ -223,7 +199,7 @@ export default function MapStage(props: Props) {
         }
         if (pts.length) {
           ctx.save();
-          ctx.strokeStyle = C.ink;
+          ctx.strokeStyle = C.action;
           ctx.lineWidth = Math.max(1.5, ts * 0.09);
           ctx.setLineDash([ts * 0.12, ts * 0.2]);
           ctx.lineCap = 'round';
@@ -233,9 +209,9 @@ export default function MapStage(props: Props) {
           ctx.restore();
         }
       }
-      const d = list.find((o) => o.id === selected);
+      const d = list.find((o) => o.id === selected && o.road);
       if (d) {
-        const rad = ts * (d.road ? 0.66 : 0.48);
+        const rad = ts * 0.66;
         ctx.lineWidth = Math.max(3, ts * 0.16);
         ctx.strokeStyle = '#fff';
         ctx.beginPath();
@@ -253,16 +229,33 @@ export default function MapStage(props: Props) {
     drawSigns(ctx, map, v, C, disruptions, places, (d) => stateOf(d, tick), !!numbered);
 
     // labels last so nothing paints over them
-    if (worst) {
-      signLabel(ctx, worst.label, ox + worst.bx * map.block * ts, oy + worst.by * map.block * ts - 26, size.w);
+    if (worstAt && worst) signLabel(ctx, worst.label, worstAt[0] - ts * 0.9, Math.max(4, worstAt[1] - ts * 0.9 - 28), size.w);
+    // the picked resident's words, pinned to their home (or to where they are, before homes are known)
+    let pin: [number, number] | null = null;
+    if (callout) {
+      const home = homes?.get(callout.agentId);
+      const here = list.find((o) => o.id === callout.agentId);
+      pin = home !== undefined ? centre(home) : here ? [here.x, here.y] : null;
     }
-    if (selected !== null) {
-      const d = list.find((o) => o.id === selected);
-      if (d) signLabel(ctx, `Resident ${selected}`, d.x + ts * 0.7, d.y - ts * 1.6, size.w);
-    }
-  }, [map, disruptions, tick, step, frame, agents, homes, selected, worst, insets, numbered, size, places]);
+    if (callout && pin) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pin[0], pin[1], ts * 0.5, 0, Math.PI * 2);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = C.action;
+      ctx.stroke();
+      ctx.restore();
+      drawCallout(ctx, pin, `Resident ${callout.agentId}`, callout.quote, size);
+      canvas.dataset.callout = String(callout.agentId);
+    } else delete canvas.dataset.callout;
+  }, [map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, size, places]);
 
-  const nearest = (e: ReactMouseEvent): Drawn | null => {
+  // What a click or hover picks: the nearest dot on a road, else the building under the pointer:
+  // a home gives its most upset resident, another building the most upset person inside it now.
+  const pickAt = (e: ReactMouseEvent): { id: number; road: boolean; home: boolean } | null => {
     const b = canvasRef.current!.getBoundingClientRect();
     const mx = e.clientX - b.left;
     const my = e.clientY - b.top;
@@ -270,12 +263,21 @@ export default function MapStage(props: Props) {
     let bd = Math.max(10, view.current.ts * 0.7);
     for (const d of drawn.current) {
       const dd = Math.hypot(d.x - mx, d.y - my);
-      if (dd < bd) {
+      if (d.road && dd < bd) {
         bd = dd;
         best = d;
       }
     }
-    return best;
+    if (best) return { id: best.id, road: true, home: false };
+    const tile = tileAtPoint(map, view.current, mx, my);
+    const place = tile === null ? undefined : atTile.get(tile);
+    if (!place || !agents) return null;
+    const home = place.kind === 'home';
+    const inside = (a: AgentState) =>
+      home ? homes?.get(a.agent_id) === place.place_id : drawn.current.some((d) => d.id === a.agent_id && d.place === place.place_id);
+    let top: AgentState | null = null;
+    for (const a of agents) if (inside(a) && (!top || a.burden > top.burden)) top = a;
+    return top ? { id: top.agent_id, road: false, home } : null;
   };
 
   return (
@@ -288,20 +290,20 @@ export default function MapStage(props: Props) {
         style={{ cursor: tip ? 'pointer' : 'default' }}
         onMouseMove={(e) => {
           if (!onPick) return;
-          const d = nearest(e);
+          const d = pickAt(e);
           if (!d) return setTip(null);
           const a = agents?.find((x) => x.agent_id === d.id);
           setTip({
             x: e.clientX,
             y: e.clientY,
             text: `Resident ${d.id}`,
-            sub: `upset ${Math.round((a?.burden ?? 0) * 10)} of 10 · ${d.road ? 'on the move' : 'indoors'}`,
+            sub: `upset ${Math.round((a?.burden ?? 0) * 10)} of 10 · ${d.road ? 'on the move' : d.home ? 'lives here' : 'inside'}`,
           });
         }}
         onMouseLeave={() => setTip(null)}
         onClick={(e) => {
           if (!onPick) return;
-          const d = nearest(e);
+          const d = pickAt(e);
           onPick(d ? d.id : null);
         }}
       />

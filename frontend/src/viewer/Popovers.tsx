@@ -93,21 +93,23 @@ export function MapKey() {
           <KeyRow
             icon={
               <svg viewBox="-1 -1 2 2" width="22" height="22" aria-hidden="true">
-                <circle r=".55" fill="var(--u3)" stroke="var(--ink)" strokeWidth=".14" />
+                <circle cx="-.2" r=".46" fill="#fff" stroke="var(--ink)" strokeWidth=".11" />
+                <path d="M.32 -.22 L.72 0 L.32 .22 Z" fill="var(--ink)" />
               </svg>
             }
           >
-            On the move, coloured by how upset they are
+            On the move, pointing where they are going
           </KeyRow>
           <KeyRow
             icon={
               <svg viewBox="-1 -1 2 2" width="22" height="22" aria-hidden="true">
-                <circle r=".3" fill="var(--u3)" stroke="var(--ink)" strokeWidth=".1" />
+                <rect x="-.7" y="-.4" width="1.4" height=".8" rx=".18" fill="var(--car)" />
               </svg>
             }
           >
-            Indoors
+            Traffic only: no AI, no mood
           </KeyRow>
+          <KeyRow icon={null}>Click a home or a resident to read what they said</KeyRow>
           <KeyRow icon={null}>Disruption index: how upset the whole town is, 0 to 100. Upset residents: those at 5 of 10 or more.</KeyRow>
         </ul>
       </div>

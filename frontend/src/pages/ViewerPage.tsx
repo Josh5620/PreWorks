@@ -14,6 +14,7 @@ import {
   phaseOf,
   placeLabel,
   plainError,
+  plainRefs,
   runLabel,
   stopRun,
   tickLabel,
@@ -24,17 +25,19 @@ import {
 import { href, rememberRun } from '../router';
 import { upsetRamp } from '../lib/colour';
 import { disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
-import { blocksText, durationText } from '../lib/words';
+import { worstHome } from '../lib/upset';
+import { blocksText, durationText, latestQuote } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
 import { Icon } from '../ui/Icons';
 import { InlineConfirm, Progress } from '../ui/kit';
 import { useToast } from '../ui/toast';
-import MapStage, { type Insets, type WorstBlock } from '../viewer/MapStage';
+import MapStage, { type Insets } from '../viewer/MapStage';
 import TimeBar, { SPEEDS } from '../viewer/TimeBar';
 import ResidentsPanel from '../viewer/ResidentsPanel';
 import DisruptionList from '../viewer/DisruptionList';
 import { MapKey, RunDetails, usePopover } from '../viewer/Popovers';
 import { useTickData } from '../viewer/useTickData';
+import { useResident } from '../viewer/useResident';
 import '../styles/viewer.css';
 
 const STEPS = 60;
@@ -422,31 +425,23 @@ export default function ViewerPage({ runId }: { runId: string }) {
     return near ? `${base}, ${blocksText(near.d)} from the ${near.kind}` : base;
   }, [selected, map, cur, places, step, homes, disruptions, pos.t]);
 
-  // Where upset was worst: at the peak, the block whose residents are most upset on average.
-  const worst = useMemo((): WorstBlock | null => {
+  // Where upset was worst: at the peak, the home whose residents are most upset on average.
+  const worst = useMemo(() => {
     if (peak === null || pos.t !== peak || !map || !homes || !places || !cur) return null;
-    const blocks = new Map<string, { sum: number; n: number; bx: number; by: number }>();
-    for (const a of cur.agents) {
-      const pid = homes.get(a.agent_id);
-      const place = pid === undefined ? undefined : places.get(pid);
-      if (!place) continue;
-      const [x, y] = xyOf(map, place.building);
-      const bx = Math.floor(x / map.block);
-      const by = Math.floor(y / map.block);
-      const b = blocks.get(`${bx},${by}`) ?? { sum: 0, n: 0, bx, by };
-      b.sum += a.burden;
-      b.n += 1;
-      blocks.set(`${bx},${by}`, b);
-    }
-    // A block with one resident is a weak claim, so prefer blocks where two or more live.
-    const all = [...blocks.values()];
-    const pool = all.some((b) => b.n >= 2) ? all.filter((b) => b.n >= 2) : all;
-    let best: { sum: number; n: number; bx: number; by: number } | null = null;
-    for (const b of pool) if (!best || b.sum / b.n > best.sum / best.n) best = b;
-    if (!best || best.sum / best.n < 0.05) return null;
-    const near = nearestKind(map, [best.bx * map.block + map.block / 2, best.by * map.block + map.block / 2], disruptions);
-    return { bx: best.bx, by: best.by, label: near ? `Most upset: homes near the ${near.kind}` : 'Most upset: these homes' };
+    const placeId = worstHome(cur.agents, homes);
+    const place = placeId === null ? undefined : places.get(placeId);
+    if (!place) return null;
+    const near = nearestKind(map, xyOf(map, place.building), disruptions);
+    return { placeId: place.place_id, label: near ? `Most upset: homes near the ${near.kind}` : 'Most upset: these homes' };
   }, [peak, pos.t, map, homes, places, cur, disruptions]);
+
+  // The picked resident's story, for the panel and for their words pinned on the map.
+  const resident = useResident(runId, selected, done);
+  const quote = resident.detail ? latestQuote(resident.detail, pos.t) : null;
+  const callout = useMemo(
+    () => (selected !== null && resident.detail ? { agentId: selected, quote: quote && plainRefs(quote, map) } : null),
+    [selected, resident.detail, quote, map],
+  );
 
   // The run plate and Export on the header band.
   const details = usePopover();
@@ -616,6 +611,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           homes={homes}
           selected={selected}
           worst={worst}
+          callout={callout}
           insets={INSETS}
           numbered={disruptions.length > 1}
           onPick={pick}
@@ -724,7 +720,6 @@ export default function ViewerPage({ runId }: { runId: string }) {
       <div className="sidecol">
         <DisruptionList map={map} disruptions={disruptions} tick={pos.t} done={done} onJump={jump} />
         <ResidentsPanel
-          runId={runId}
           map={map}
           disruptions={disruptions}
           nTicks={nTicks}
@@ -736,6 +731,8 @@ export default function ViewerPage({ runId }: { runId: string }) {
           burdenNow={burdenNow}
           residentIds={ids}
           selected={selected}
+          detail={resident.detail}
+          detailError={resident.error}
           where={where}
           onSelect={select}
           onSeek={jump}

@@ -1,5 +1,5 @@
 // Plain words for what the backend stores as codes.
-import { plainRefs, type CityMap, type DecisionEntry } from '../api';
+import { plainRefs, type CityMap, type DecisionEntry, type ResidentDetail } from '../api';
 
 const ACTION_TEXT: Record<NonNullable<DecisionEntry['action']>, string> = {
   do_nothing: 'does nothing',
@@ -29,6 +29,16 @@ export function decisionText(d: DecisionEntry, map: CityMap | null): string {
 /** What a resident said in their own words: the utterance, else a reflection's text, else null. */
 export function quoteOf(d: DecisionEntry): string | null {
   return d.utterance || (d.call_kind === 'reflect' ? d.rationale || null : null);
+}
+
+/** The newest thing a resident said at or before a quarter-day, or null if nothing yet. */
+export function latestQuote(detail: ResidentDetail, now: number): string | null {
+  for (let k = detail.decisions.length - 1; k >= 0; k--) {
+    const r = detail.decisions[k];
+    const q = r.tick <= now ? quoteOf(r.decision) : null;
+    if (q) return q;
+  }
+  return null;
 }
 
 /** "after a disruption started", or null for a reflection. */

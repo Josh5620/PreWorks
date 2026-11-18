@@ -150,7 +150,7 @@ export function numberTag(ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.textAlign = 'start';
 }
 
-/** A dark sign label with a white keyline, e.g. "Resident 4" or "Most upset: …". Returns its box. */
+/** A dark sign label with a white keyline, e.g. "Most upset: …". Returns its box. */
 export function signLabel(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -164,7 +164,7 @@ export function signLabel(
   const px = Math.max(4, Math.min(maxX - w - 4, x));
   plateShadow(ctx, true);
   rr(ctx, px, y, w, h, 6);
-  ctx.fillStyle = token('--ink');
+  ctx.fillStyle = token('--bar');
   ctx.fill();
   plateShadow(ctx, false);
   ctx.strokeStyle = '#fff';
@@ -175,4 +175,80 @@ export function signLabel(
   ctx.textBaseline = 'middle';
   ctx.fillText(text, px + 8, y + h / 2 + 0.5);
   return { x: px, y, w, h };
+}
+
+/** Cut text into at most two lines that fit a width, the second ending in "…" if it had to stop. */
+function twoLines(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > max) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  lines.push(line);
+  const fit = (l: string, more: boolean) => {
+    if (!more && ctx.measureText(l).width <= max) return l;
+    while (l && ctx.measureText(`${l}…`).width > max) l = l.slice(0, -1);
+    return `${l.trimEnd()}…`;
+  };
+  return lines.length === 1 ? [fit(lines[0], false)] : [fit(lines[0], false), fit(lines[1], lines.length > 2)];
+}
+
+/** A pinned quote: a white box with the resident's latest words and a green leader line to their home. */
+export function callout(
+  ctx: CanvasRenderingContext2D,
+  anchor: [number, number],
+  title: string,
+  quote: string | null,
+  bounds: { w: number; h: number },
+): void {
+  const pad = 8;
+  const gap = 40;
+  const inner = 260 - pad * 2;
+  const ui = token('--ui');
+  ctx.save();
+  ctx.font = `400 13px ${token('--voice')}`;
+  const lines = quote ? twoLines(ctx, `“${quote}”`, inner) : [];
+  const body = quote ? lines.map((l) => ctx.measureText(l).width) : [];
+  ctx.font = `400 12px ${ui}`;
+  const empty = 'No words yet at this moment.';
+  if (!quote) body.push(ctx.measureText(empty).width);
+  ctx.font = `600 12px ${ui}`;
+  const w = Math.min(260, Math.ceil(Math.max(ctx.measureText(title).width, ...body)) + pad * 2);
+  const h = pad + 16 + 2 + (quote ? lines.length * 18 : 16) + pad;
+  // On the side of the home nearer the middle of the map, kept inside the canvas.
+  const right = anchor[0] < bounds.w / 2;
+  const x = Math.max(4, Math.min(bounds.w - w - 4, right ? anchor[0] + gap : anchor[0] - gap - w));
+  const y = Math.max(4, Math.min(bounds.h - h - 4, anchor[1] - h / 2));
+  const ex = right ? x : x + w;
+  const ey = Math.max(y + 6, Math.min(y + h - 6, anchor[1]));
+  const action = token('--action');
+  ctx.strokeStyle = action;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(ex, ey);
+  ctx.lineTo(anchor[0], anchor[1]);
+  ctx.stroke();
+  plateShadow(ctx, true);
+  rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 6);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  plateShadow(ctx, false);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = token('--ink');
+  ctx.fillText(title, x + pad, y + pad + 8);
+  if (quote) {
+    ctx.font = `400 13px ${token('--voice')}`;
+    lines.forEach((l, k) => ctx.fillText(l, x + pad, y + pad + 18 + 9 + k * 18));
+  } else {
+    ctx.font = `400 12px ${ui}`;
+    ctx.fillStyle = token('--ink-3');
+    ctx.fillText(empty, x + pad, y + pad + 18 + 8);
+  }
+  ctx.restore();
 }
