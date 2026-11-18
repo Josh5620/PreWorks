@@ -1,5 +1,5 @@
 /* The run viewer: the map with its time bar on the left, disruptions and residents in a column on the right.
-   .stage, .mapcanvas and .toprow are shared with New run, whose stage still floats its pieces on the map. */
+   .stage, .mapcanvas and .toprow are shared with New run; every Viewer layout rule sits under .stage.viewer. */
 .stage {
   position: relative;
   height: calc(100vh - var(--band-h));
@@ -11,7 +11,7 @@
   grid-template-columns: minmax(0, 1fr) var(--side-w);
   grid-template-rows: minmax(0, 1fr) auto;
 }
-.mapcell {
+.stage.viewer > .mapcell {
   position: relative;
   grid-column: 1;
   grid-row: 1;
@@ -308,7 +308,7 @@ button.runplate[aria-expanded='true'] {
 }
 
 /* ---------- side column: disruptions, then what residents said ---------- */
-.sidecol {
+.stage.viewer > .sidecol {
   grid-column: 2;
   grid-row: 1 / span 2;
   display: flex;
@@ -707,7 +707,7 @@ details.about[open] summary::before {
 }
 
 /* ---------- time bar, under the map ---------- */
-.stage > .timebar {
+.stage.viewer > .timebar {
   grid-column: 1;
   grid-row: 2;
 }
