@@ -294,6 +294,9 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.getByRole('checkbox', { name: 'Compare Scenario A' }).check();
     await page.getByRole('checkbox', { name: 'Compare Scenario B' }).check();
     await expect(page.getByRole('region', { name: 'Verdict' })).toContainText('Overall');
+    await expect(page.getByRole('region', { name: 'Verdict' })).toContainText(/by \d+\.\d points|about the same/);
+    await expect(page.locator('.towns .minitown canvas')).toHaveCount(2);
+    await fits1366(page);
     await expect(page.locator('table.data tbody tr')).toHaveCount(2);
     await shot(page, 'compare');
   });
