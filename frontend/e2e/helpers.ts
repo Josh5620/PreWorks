@@ -1,6 +1,6 @@
 import type { CityMap, Place } from '../src/api';
 
-export const API = 'http://localhost:8000/api';
+export const API = `http://localhost:${process.env.E2E_API_PORT ?? '8000'}/api`;
 
 /** '#' road, 'B' building (a home unless kinds says otherwise), '.' empty. Place ids follow reading order;
  *  each place's entrances are its 4-neighbour road tiles; block is 0. */
