@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   isNight,
   plainRefs,
@@ -149,10 +149,12 @@ function ResidentsPanel(p: Props) {
   // The chart is drawn in real pixels so the marks stay round.
   const chartBox = useRef<SVGSVGElement>(null);
   const [cw, setCw] = useState(340);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = chartBox.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setCw(Math.max(120, Math.round(el.getBoundingClientRect().width))));
+    const measure = () => setCw(Math.max(120, Math.round(el.getBoundingClientRect().width)));
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, [p.selected, !!detail]);
@@ -280,7 +282,7 @@ function ResidentsPanel(p: Props) {
             className="uchart"
             viewBox={`0 0 ${cw} ${ch}`}
             ref={chartBox}
-            role="img"
+            role="group"
             aria-label={`Upset over the run: highest ${Math.round(hi[1] * 10)} of 10 on ${tickLabel(hi[0]).toLowerCase()}; now ${Math.round(now * 10)} of 10. Click to jump to a moment; each dot is a reaction.`}
             onClick={(e) => {
               const b = e.currentTarget.getBoundingClientRect();
@@ -311,19 +313,20 @@ function ResidentsPanel(p: Props) {
             <line x1={xx(p.nowTick + 0.5)} x2={xx(p.nowTick + 0.5)} y1={0} y2={ch} stroke={token('--action')} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
             {detail.decisions.map((r) => {
               const q = quoteOf(r.decision);
-              const v = detail.burden.find(([t]) => t === r.tick)?.[1];
-              if (v === undefined) return null;
+              const v = burden.find(([t]) => t === r.tick)?.[1];
+              if (r.tick >= p.done || v === undefined) return null;
               const label = q ? `${tickLabel(r.tick)}: “${q.slice(0, 60)}”` : `${tickLabel(r.tick)}: ${decisionText(r.decision, p.map)}`;
               const go = () => p.onSeek(r.tick);
               return (
                 <circle
                   key={`${r.tick}-${r.decision.call_kind}`}
                   className="mark"
+                  data-tick={r.tick}
                   cx={xx(r.tick + 0.5)}
                   cy={yy(v)}
                   r={3.5}
                   fill={token(q ? '--ink' : '--ink-3')}
-                  stroke="#fff"
+                  stroke={token('--paper')}
                   strokeWidth={1.5}
                   role="button"
                   tabIndex={0}

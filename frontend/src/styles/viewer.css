@@ -593,6 +593,7 @@ button.runplate[aria-expanded='true'] {
   height: 120px;
   display: block;
   cursor: pointer;
+  overflow: visible;
 }
 .uchart .mark {
   cursor: pointer;

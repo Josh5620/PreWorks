@@ -275,7 +275,15 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByRole('heading', { name: /What they remember/ })).toBeVisible();
     await expect(page.locator('.panel h3').first()).toHaveText(/How upset they were/);
     await expect(page.locator('.traits')).toBeVisible();
-    await expect(page.locator('.uchart .mark').first()).toBeVisible();
+    await expect(page.locator('.traits')).not.toBeEmpty();
+    await expect(page.locator('.uchart')).toHaveAttribute('role', 'group');
+    const mark = page.locator('.uchart .mark:not([data-tick="8"])').first();
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveAttribute('aria-label', /^Day \d+, \w+: /);
+    const markTick = Number(await mark.getAttribute('data-tick'));
+    await mark.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.readout')).toContainText(`Quarter-day ${markTick + 1} of`);
     await shot(page, 'viewer-resident');
   });
 
