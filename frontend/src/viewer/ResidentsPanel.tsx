@@ -9,7 +9,7 @@ import {
   type ResidentDetail,
 } from '../api';
 import { token, upsetColour } from '../lib/colour';
-import { MEMORY_KINDS, decisionText, replyBadges, triggerText, upsetOutOf10 } from '../lib/words';
+import { MEMORY_KINDS, decisionText, quoteOf, replyBadges, triggerText, upsetOutOf10 } from '../lib/words';
 import { Icon } from '../ui/Icons';
 
 const SHOWN = 8;
@@ -146,6 +146,16 @@ function ResidentsPanel(p: Props) {
   const [showAll, setShowAll] = useState(false);
   const [showLater, setShowLater] = useState(false);
   const { detail, detailError } = p;
+  // The chart is drawn in real pixels so the marks stay round.
+  const chartBox = useRef<SVGSVGElement>(null);
+  const [cw, setCw] = useState(340);
+  useEffect(() => {
+    const el = chartBox.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setCw(Math.max(120, Math.round(el.getBoundingClientRect().width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [p.selected, !!detail]);
 
   useEffect(() => setShowAll(false), [p.tick]);
   useEffect(() => setShowLater(false), [p.selected]);
@@ -238,8 +248,7 @@ function ResidentsPanel(p: Props) {
       let hi = burden[0] ?? [0, 0];
       for (const b of burden) if (b[1] > hi[1]) hi = b;
       const now = burden.find(([t]) => t === p.nowTick)?.[1] ?? 0;
-      const cw = 340;
-      const ch = 96;
+      const ch = 120;
       const xx = (t: number) => (t / p.nTicks) * cw;
       const yy = (v: number) => 8 + (1 - v) * (ch - 16);
       const react = (r: (typeof detail.decisions)[number], later: boolean) => (
@@ -270,9 +279,9 @@ function ResidentsPanel(p: Props) {
           <svg
             className="uchart"
             viewBox={`0 0 ${cw} ${ch}`}
-            preserveAspectRatio="none"
+            ref={chartBox}
             role="img"
-            aria-label={`Upset over the run: highest ${Math.round(hi[1] * 10)} of 10 on ${tickLabel(hi[0]).toLowerCase()}; now ${Math.round(now * 10)} of 10. Click to jump to a moment.`}
+            aria-label={`Upset over the run: highest ${Math.round(hi[1] * 10)} of 10 on ${tickLabel(hi[0]).toLowerCase()}; now ${Math.round(now * 10)} of 10. Click to jump to a moment; each dot is a reaction.`}
             onClick={(e) => {
               const b = e.currentTarget.getBoundingClientRect();
               p.onSeek(Math.max(0, Math.min(p.done - 1, Math.floor(((e.clientX - b.left) / b.width) * p.nTicks))));
@@ -300,6 +309,38 @@ function ResidentsPanel(p: Props) {
               vectorEffect="non-scaling-stroke"
             />
             <line x1={xx(p.nowTick + 0.5)} x2={xx(p.nowTick + 0.5)} y1={0} y2={ch} stroke={token('--action')} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+            {detail.decisions.map((r) => {
+              const q = quoteOf(r.decision);
+              const v = detail.burden.find(([t]) => t === r.tick)?.[1];
+              if (v === undefined) return null;
+              const label = q ? `${tickLabel(r.tick)}: “${q.slice(0, 60)}”` : `${tickLabel(r.tick)}: ${decisionText(r.decision, p.map)}`;
+              const go = () => p.onSeek(r.tick);
+              return (
+                <circle
+                  key={`${r.tick}-${r.decision.call_kind}`}
+                  className="mark"
+                  cx={xx(r.tick + 0.5)}
+                  cy={yy(v)}
+                  r={3.5}
+                  fill={token(q ? '--ink' : '--ink-3')}
+                  stroke="#fff"
+                  strokeWidth={1.5}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={label}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    go();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      go();
+                    }
+                  }}
+                />
+              );
+            })}
           </svg>
           <div className="uaxis mono" aria-hidden="true">
             <span>Day 1</span>
@@ -335,8 +376,7 @@ function ResidentsPanel(p: Props) {
             <p className="empty">Nothing yet.</p>
           )}
           {later > 0 && <p className="more">{later} more memor{later === 1 ? 'y forms' : 'ies form'} later in the run</p>}
-          <details className="about">
-            <summary>About this resident</summary>
+          <h3 className="sub">About this resident</h3>
             <dl className="traits">
               {detail.traits.map((t) => (
                 <div key={t.name}>
@@ -345,7 +385,6 @@ function ResidentsPanel(p: Props) {
                 </div>
               ))}
             </dl>
-          </details>
         </>
       );
     }

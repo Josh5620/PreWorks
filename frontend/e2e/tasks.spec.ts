@@ -273,8 +273,9 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByRole('heading', { name: /How upset they were/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Reactions so far/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: /What they remember/ })).toBeVisible();
-    await page.getByText('About this resident').click();
-    await expect(page.locator('.traits')).not.toBeEmpty();
+    await expect(page.locator('.panel h3').first()).toHaveText(/How upset they were/);
+    await expect(page.locator('.traits')).toBeVisible();
+    await expect(page.locator('.uchart .mark').first()).toBeVisible();
     await shot(page, 'viewer-resident');
   });
 
