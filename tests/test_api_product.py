@@ -393,7 +393,8 @@ def test_a_road_closure_runs_through_the_api(client):
 def test_a_map_size_reaches_the_map_and_the_run(client, width, height):
     """GET /api/map and a run both take the size; the run records it with a road every 10
     tiles."""
-    body = client.get("/api/map", params={"seed": 1, "width": width, "height": height}).json()
+    params = {"layout": "grid", "seed": 1, "width": width, "height": height}
+    body = client.get("/api/map", params=params).json()
     assert (body["width"], body["height"]) == (width, height)
     assert len(body["tiles"]) == width * height
     run_id = start(client, disruptions=[], map_width=width, map_height=height, ticks=4)
@@ -405,7 +406,7 @@ def test_a_map_size_reaches_the_map_and_the_run(client, width, height):
 
 def test_a_map_size_the_grid_cannot_make_is_refused(client):
     """Width - 1 must be a multiple of the block size (10): 33 is a 400, with nothing created."""
-    assert client.get("/api/map", params={"width": 33}).status_code == 400
+    assert client.get("/api/map", params={"layout": "grid", "width": 33}).status_code == 400
     response = client.post("/api/runs", json={**SHORT, "disruptions": [], "map_width": 33})
     assert response.status_code == 400
     assert client.get("/api/runs").json() == []

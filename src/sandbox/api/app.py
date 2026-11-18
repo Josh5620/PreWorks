@@ -30,7 +30,9 @@ from sandbox.api.schemas import (
     FramePositions,
     IndexSeries,
     IndexSummaries,
+    Layout,
     MapPlace,
+    MapStreet,
     MapView,
     ModelList,
     ResidentDecision,
@@ -44,8 +46,17 @@ from sandbox.api.schemas import (
     RunStats,
     ScopeSummary,
 )
-from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, MapError
+from sandbox.domain.citymap import (
+    TOWN2_HEIGHT,
+    TOWN2_WIDTH,
+    TOWN_BLOCK,
+    TOWN_HEIGHT,
+    TOWN_LAYOUT,
+    TOWN_WIDTH,
+    MapError,
+)
 from sandbox.domain.persona import TRAITS, decode
+from sandbox.domain.town2 import PLACE_NAMES, ROWS, STREETS
 from sandbox.providers.models import CAPABILITIES
 from sandbox.runner import export, readers
 from sandbox.runner.db import (
@@ -195,21 +206,32 @@ def create_app() -> FastAPI:
             respondents=settings.respondents,
         )
 
-    @app.get("/api/map", response_model=MapView)
+    @app.get("/api/map", response_model=MapView, response_model_exclude_none=True)
     def get_map(
         seed: Annotated[int, Query(ge=0)] = 1,
-        width: Annotated[int, Query(ge=11, le=101)] = TOWN_WIDTH,
-        height: Annotated[int, Query(ge=11, le=101)] = TOWN_HEIGHT,
-        block: Annotated[int, Query(ge=3, le=50)] = TOWN_BLOCK,
+        width: Annotated[int | None, Query(ge=11, le=101)] = None,
+        height: Annotated[int | None, Query(ge=11, le=101)] = None,
+        block: Annotated[int | None, Query(ge=3, le=50)] = None,
+        layout: Layout = TOWN_LAYOUT,
     ) -> MapView:
+        town = layout == "town2"
+        if town:
+            width, height = width or TOWN2_WIDTH, height or TOWN2_HEIGHT
+        else:
+            width, height, block = width or TOWN_WIDTH, height or TOWN_HEIGHT, block or TOWN_BLOCK
         try:
-            city = jobs.city_for(seed, width, height, block)
+            city = jobs.city_for(layout, seed, width, height, block)
         except MapError as e:
             raise HTTPException(400, f"setup: {e}") from e
+        names = {city.tile(x, y): n for (x, y), (n, _) in PLACE_NAMES.items()} if town else {}
+        roads: dict[str, list[int]] = {ch: [] for ch in STREETS}
+        for i, ch in enumerate("".join(ROWS)):
+            if ch in roads:
+                roads[ch].append(i)
         return MapView(
             width=city.width,
             height=city.height,
-            block=block,
+            block=None if town else block,
             tiles=[int(t) for t in city.tiles],
             places=[
                 MapPlace(
@@ -217,9 +239,13 @@ def create_app() -> FastAPI:
                     kind=p.kind.value,
                     building=p.building,
                     entrances=list(p.entrances),
+                    name=names.get(p.building),
                 )
                 for p in city.places
             ],
+            streets=[MapStreet(name=STREETS[k], tiles=v) for k, v in roads.items()]
+            if town
+            else None,
         )
 
     @app.get("/api/models", response_model=ModelList)
@@ -230,6 +256,7 @@ def create_app() -> FastAPI:
             models=list(dict.fromkeys([default, *sorted(CAPABILITIES)])),
             live_key_set=jobs.live_key_set(settings),
             spend_cap_usd=settings.spend_cap_usd,
+            default_traffic=RunRequest.model_fields["traffic"].default,
         )
 
     @app.post("/api/runs", response_model=RunAccepted, status_code=202)

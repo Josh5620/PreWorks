@@ -29,11 +29,9 @@ from typing import Any
 from sandbox.api.schemas import RunRequest
 from sandbox.domain.citymap import (
     TOWN_BLOCK,
-    TOWN_HEIGHT,
-    TOWN_WIDTH,
     CityMap,
     MapError,
-    generate_map,
+    build_map,
 )
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
@@ -61,11 +59,9 @@ class RequestError(ValueError):
 
 
 @lru_cache(maxsize=16)
-def city_for(
-    map_seed: int, width: int = TOWN_WIDTH, height: int = TOWN_HEIGHT, block: int = TOWN_BLOCK
-) -> CityMap:
-    """The map for a seed, size and road spacing (cached; maps are immutable)."""
-    return generate_map(map_seed, width=width, height=height, block=block)
+def city_for(layout: str, map_seed: int, width: int, height: int, block: int | None) -> CityMap:
+    """The map a layout, seed, size and road spacing name (cached; maps are immutable)."""
+    return build_map(layout, map_seed, width, height, block)
 
 
 def default_model(settings: Settings) -> str:
@@ -92,7 +88,7 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
     except PlacementError as e:
         raise RequestError(f"placement: {e}") from e
     try:
-        city = city_for(body.map_seed, body.map_width, body.map_height)
+        city = city_for("grid", body.map_seed, body.map_width, body.map_height, TOWN_BLOCK)
     except MapError as e:
         raise RequestError(f"setup: {e}") from e
     live = body.decider == "live"
@@ -154,7 +150,13 @@ def check_request(body: RunRequest, settings: Settings) -> RunConfig:
             " scripts/build_respondents.py or set RESPONDENTS=synthetic"
         )
     try:
-        city = city_for(config.map_seed, config.map_width, config.map_height, config.map_block)
+        city = city_for(
+            config.map_layout,
+            config.map_seed,
+            config.map_width,
+            config.map_height,
+            config.map_block,
+        )
         validate_placements(city, config.disruptions)
     except PlacementError as e:
         raise RequestError(f"placement: {e}") from e

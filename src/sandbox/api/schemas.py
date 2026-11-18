@@ -12,6 +12,7 @@ from sandbox.domain.citymap import TOWN_HEIGHT, TOWN_WIDTH
 RunStatus = Literal["pending", "running", "complete", "failed", "stopped"]
 DisruptionKind = Literal["roadblock", "road_closure", "construction"]
 PlaceKind = Literal["home", "work", "shop", "civic", "park"]
+Layout = Literal["grid", "town2"]  # tests/test_api.py checks it matches citymap.LAYOUTS
 # Stage 3. These mirror the enums in sandbox.domain (tests/test_api.py checks they match).
 Decider = Literal["none", "rule", "scripted", "live", "replay"]
 RequestDecider = Literal["none", "rule", "scripted", "live"]
@@ -47,6 +48,16 @@ class MapPlace(_Model):
     kind: PlaceKind
     building: int = Field(ge=0, description="The building's tile.")
     entrances: list[int] = Field(description="Road tiles next to the building, first is main.")
+    name: str | None = Field(
+        default=None, description="Display only, town2; never part of a run or a prompt."
+    )
+
+
+class MapStreet(_Model):
+    """A named street of the town2 map and its road tiles, ascending."""
+
+    name: str
+    tiles: list[int]
 
 
 class MapView(_Model):
@@ -54,9 +65,14 @@ class MapView(_Model):
 
     width: int = Field(ge=1)
     height: int = Field(ge=1)
-    block: int = Field(ge=3, description="A road runs every `block` tiles.")
+    block: int | None = Field(
+        default=None, ge=3, description="Grid towns only: a road runs every `block` tiles."
+    )
     tiles: list[int] = Field(description="Per tile: 0 empty, 1 road, 2 building.")
     places: list[MapPlace]
+    streets: list[MapStreet] | None = Field(
+        default=None, description="Display only, town2; never part of a run or a prompt."
+    )
 
 
 class DisruptionRequest(_Model):
@@ -306,11 +322,13 @@ class ModelList(_Model):
     models: list[str] = Field(description="Known model ids, the default first.")
     live_key_set: bool = Field(description="An OpenRouter key is set; live runs need one.")
     spend_cap_usd: float = Field(description="The configured spend cap per live run.")
+    default_traffic: int = Field(description="The traffic-only agent count a request defaults to.")
 
 
 # The models the TypeScript types are generated from, in output order.
 EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     MapPlace,
+    MapStreet,
     MapView,
     DisruptionRequest,
     RunRequest,

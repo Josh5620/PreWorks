@@ -9,17 +9,27 @@ export interface MapPlace {
   building: number;
   /** Road tiles next to the building, first is main. */
   entrances: number[];
+  /** Display only, town2; never part of a run or a prompt. */
+  name?: string | null;
+}
+
+/** A named street of the town2 map and its road tiles, ascending. */
+export interface MapStreet {
+  name: string;
+  tiles: number[];
 }
 
 /** `GET /api/map`: the map for a seed, size and road spacing. Tile = y * width + x. */
 export interface MapView {
   width: number;
   height: number;
-  /** A road runs every `block` tiles. */
-  block: number;
+  /** Grid towns only: a road runs every `block` tiles. */
+  block?: number | null;
   /** Per tile: 0 empty, 1 road, 2 building. */
   tiles: number[];
   places: MapPlace[];
+  /** Display only, town2; never part of a run or a prompt. */
+  streets?: MapStreet[] | null;
 }
 
 /** One disruption to place. A roadblock names one road tile, a road closure a straight run of two or more; construction names a place and no tiles. */
@@ -233,4 +243,6 @@ export interface ModelList {
   live_key_set: boolean;
   /** The configured spend cap per live run. */
   spend_cap_usd: number;
+  /** The traffic-only agent count a request defaults to. */
+  default_traffic: number;
 }
