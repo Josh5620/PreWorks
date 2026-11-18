@@ -92,9 +92,9 @@ function verdict(runs: CompareRun[]): string {
   const m = (c: CompareRun) => c.summary.all.mean.toFixed(1);
   if (runs.length === 2) {
     if (hi.summary.all.mean - lo.summary.all.mean < TIE) return `Overall, the two runs were about the same, both averaging ${m(hi)}.`;
-    return `Overall, ${runLabel(asRun(hi))} was worse by ${(hi.summary.all.mean - lo.summary.all.mean).toFixed(1)} points, averaging ${m(hi)} against ${m(lo)}.`;
+    return `Overall, ${runLabel(asRun(hi))} was worse by ${(Number(m(hi)) - Number(m(lo))).toFixed(1)} points, averaging ${m(hi)} against ${m(lo)}.`;
   }
-  return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}, ${(hi.summary.all.mean - lo.summary.all.mean).toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
+  return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}, ${(Number(m(hi)) - Number(m(lo))).toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
 }
 
 /** What else differs between the runs, besides their disruptions. */

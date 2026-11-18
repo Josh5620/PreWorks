@@ -62,14 +62,6 @@
 .runs-page tr[aria-current='true'] .name a {
   color: var(--action);
 }
-.runs-page .tag {
-  font: 500 11px/1 var(--ui);
-  color: var(--ink-2);
-  padding: 4px 6px;
-  border: 1px solid var(--field);
-  border-radius: 6px;
-  white-space: nowrap;
-}
 /* A run's setup: decider · signs · numbers, wrapping only between facts. */
 .runs-page .set {
   display: block;
@@ -161,22 +153,6 @@
 }
 .runs-page .preview > figure {
   padding: 0 16px;
-}
-.runs-page .minitown {
-  width: 100%;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--ground);
-}
-.runs-page .minitown canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.runs-page .minitown.loading {
-  aspect-ratio: 31 / 21;
-  background: var(--skeleton);
 }
 .runs-page .preview > figure > figcaption {
   margin-top: 8px;
