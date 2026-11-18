@@ -36,7 +36,7 @@ SEEDS = (1, 2, 3)
 CANDIDATES = (30, 40, 50, 60, 70, 80, 90, 100)
 WINDOWS = {"before": (0, 7), "day": (8, 119), "closure": (60, 89)}
 TICKS = 120  # run length of the scenario checks
-CLOSURE = (8, 47)  # "index during the closure", as docs/town-31x21-runs.md
+UAT_WINDOW = (8, 47)  # the Scenario A/B window, as docs/town-31x21-runs.md
 LATE = 4  # steps lost on a trip for it to count as late
 
 # stage3 as pinned on the 31 x 21 grid town (2026-11-06 to 2026-11-18).
@@ -138,7 +138,7 @@ def scenario_checks(db_path: Path) -> dict:
     for key, name in (("scenario-a", "scenario-a"), ("scenario-b", "scenario-b"), ("none", None)):
         run_id = run(key, name, 1)
         with readers.open_reader(db_path) as conn:
-            result[key] = mean_index(conn, run_id, CLOSURE)
+            result[key] = mean_index(conn, run_id, UAT_WINDOW)
         print(f"  {key}: {result[key]}", flush=True)
     result["stage3"] = {}
     for seed in SEEDS:

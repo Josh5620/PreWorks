@@ -4,8 +4,8 @@
 > one fixed, hand-authored 41 x 31 town of irregular streets (`map.layout = "town2"`, map
 > seed 1; `src/sandbox/domain/town2.py`, layout and counts in `docs/town2-runs.md`). Runs
 > stored on the 31 x 21 grid town keep that town. Runs have 40 residents and 30
-> traffic-only residents (the number is unchanged from 2026-11-11). The three placements are re-pinned by rule on it, measured from the
-> centre (20, 15):
+> traffic-only residents (the number is unchanged from 2026-11-11). The three placements
+> are re-pinned by rule on it, measured from the centre (20, 15):
 >
 > | Id | Kind | Severity | Where | Ticks |
 > |---|---|---|---|---|

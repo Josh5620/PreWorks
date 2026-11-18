@@ -73,6 +73,14 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 Tick = Annotated[int, PathParam(ge=0)]
 NO_STATS = readers.DecisionStats(0, 0, 0.0, 0, 0, 0, 0.0)  # a run not stored yet
 ACTIVE_STATUSES = ("pending", "running")
+
+
+def _street_views() -> list[MapStreet]:
+    roads: dict[str, list[int]] = {ch: [] for ch in STREETS}
+    for i, ch in enumerate("".join(ROWS)):
+        if ch in roads:
+            roads[ch].append(i)
+    return [MapStreet(name=STREETS[k], tiles=v) for k, v in roads.items()]
 MAX_COMPARED = 6
 
 
@@ -224,10 +232,6 @@ def create_app() -> FastAPI:
         except MapError as e:
             raise HTTPException(400, f"setup: {e}") from e
         names = {city.tile(x, y): n for (x, y), (n, _) in PLACE_NAMES.items()} if town else {}
-        roads: dict[str, list[int]] = {ch: [] for ch in STREETS}
-        for i, ch in enumerate("".join(ROWS)):
-            if ch in roads:
-                roads[ch].append(i)
         return MapView(
             width=city.width,
             height=city.height,
@@ -243,9 +247,7 @@ def create_app() -> FastAPI:
                 )
                 for p in city.places
             ],
-            streets=[MapStreet(name=STREETS[k], tiles=v) for k, v in roads.items()]
-            if town
-            else None,
+            streets=_street_views() if town else None,
         )
 
     @app.get("/api/models", response_model=ModelList)

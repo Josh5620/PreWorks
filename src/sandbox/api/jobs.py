@@ -85,8 +85,8 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
     town = {"map_seed": TOWN2_SEED, "map_width": TOWN2_WIDTH, "map_height": TOWN2_HEIGHT}
     if wrong := [k for k, v in town.items() if getattr(body, k) not in (None, v)]:
         raise RequestError(
-            "setup: new runs use the fixed 41 x 31 town on map seed 1; leave out "
-            + ", ".join(wrong)
+            f"setup: new runs use the fixed {TOWN2_WIDTH} x {TOWN2_HEIGHT} town on map seed "
+            f"{TOWN2_SEED}; leave out " + ", ".join(wrong)
         )
     live = body.decider == "live"
     if body.model is not None and not live:

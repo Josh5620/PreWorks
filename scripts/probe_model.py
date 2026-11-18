@@ -9,7 +9,7 @@ What it checks for the model (default: the D1 working default):
 - each reply passes the D13 checks;
 - a deliberately wrong key ends with a typed AuthError (a 401 costs nothing).
 
-The prompts are real: a 40-agent `stage3-dev` world (seed 101, synthetic respondents) is
+The prompts are real: a 40-agent `stage3-dev` world on town2 (seed 101, synthetic respondents) is
 run offline with the rule-based provider up to its first onset tick, and the requests the
 decision loop builds there (plus one reflection) are sent to the model. Writes
 docs/stage3-probe.json; the capability flags in src/sandbox/providers/models.py are then
@@ -27,7 +27,7 @@ from pathlib import Path
 
 from sandbox.core.mind import MindState
 from sandbox.core.state import WorldConfig, initial_state
-from sandbox.domain.citymap import generate_map
+from sandbox.domain.citymap import town2_map
 from sandbox.domain.decision import CallKind, CallRequest, RawReply
 from sandbox.domain.population import sample_population
 from sandbox.domain.routine import assign_destinations
@@ -38,7 +38,7 @@ from sandbox.providers.rulebased import RuleBasedProvider
 from sandbox.providers.schema import check_reply
 from sandbox.runner.decide import DecisionLoop
 from sandbox.runner.run import DEFAULT_MODEL
-from sandbox.runner.scenarios import MAP_SEED, scenario
+from sandbox.runner.scenarios import scenario
 from sandbox.settings import get_settings
 from sandbox.tables import SYNTHETIC_PATH, load_respondents
 
@@ -67,7 +67,7 @@ class Capture:
 def real_requests() -> list[CallRequest]:
     """Decision requests from the first tick with onsets, and one reflection request."""
     ticks, disruptions = scenario("stage3-dev")
-    city = generate_map(MAP_SEED)
+    city = town2_map()
     specs = tuple(sample_population(load_respondents(SYNTHETIC_PATH), 40, SEED))
     cfg = WorldConfig(
         city,

@@ -383,9 +383,11 @@ def test_a_road_closure_runs_through_the_api(client):
     body = wait_for(client, run_id)
     assert body["status"] == "complete", body["failure_reason"]
     assert body["config"]["disruptions"][0]["tiles"] == CLOSURE["tiles"]
-    bent = {**CLOSURE, "tiles": [CLOSURE_TILES[0], ROADBLOCK_TILE]}
+    # (25, 14) and (24, 15): road tiles that touch only diagonally, so not a straight run
+    bent = {**CLOSURE, "tiles": [599, 639]}
     response = client.post("/api/runs", json={**SHORT, "disruptions": [bent]})
     assert response.status_code == 400
+    assert "straight run" in response.json()["detail"]
 
 
 @pytest.mark.parametrize(("width", "height"), [(21, 21), (41, 31)])

@@ -23,8 +23,9 @@ is the 31 x 21 grid town with 30 traffic-only residents, measured in the same ru
 
 The reference is close to the recorded grid values for before (4.2% against 4%), closure
 (39.4% against 39%) and day (24.1% against 24%); its index is 22.4 against the recorded 21.3,
-1.1 higher. Chosen: **30**, unchanged (gap 6.5 points against 10.2 at 40 and more above):
-more residents raise the pre-disruption lateness far faster than the closure lateness.
+1.1 higher. Chosen: **30**, unchanged. The gap is 6.5 points at 30 and larger for every other
+candidate (10.2 at 40, 13.6 at 50, 13.3 at 60, 14.5 at 70, 15.7 at 80, 21.4 at 90, 24.1 at
+100): more residents raise the pre-disruption lateness far faster than the closure lateness.
 Commit 3a59f60, 2026-11-18.
 
 ## Layout
@@ -152,11 +153,10 @@ Measured 2026-11-18.
 
 Runs stored on the grid town keep the grid town (a config with no `map.layout` is a grid
 run) and rebuild it from their config. Free check: the newest complete grid run with decider
-`live` and the newest with decider `rule`, both on this code version, replayed on a copy of `data/sandbox.db` (every
-stored reply reused, no model call).
+`live` and the newest with decider `rule`, both on this code version, replayed on a copy of
+the owner's database (`data/sandbox.db`), reusing every stored reply, with no model call.
 
-Code version `0.1.0+state1.frames1.schema6`. Replays were made on a copy of the owner's
-database, in the default way (every stored reply reused, no model call):
+Code version `0.1.0+state1.frames1.schema6`:
 
 | Source run | Decider | Source final fingerprint | Replay | Replay final fingerprint | Match |
 |---|---|---|---|---|---|

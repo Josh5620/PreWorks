@@ -248,7 +248,6 @@ def test_a_town2_run_matches_its_committed_fingerprint(db_path):
     assert (s.status, s.final_fingerprint) == ("complete", TOWN2_COMMITTED_FINGERPRINT)
 
 
-
 def test_a_grid_record_is_unchanged_and_round_trips():
     cfg = RunConfig(**GRID31)
     sha = run._file_sha256(cfg.respondents_path)

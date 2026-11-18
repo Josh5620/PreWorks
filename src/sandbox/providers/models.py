@@ -4,9 +4,10 @@ section 4 "Client"; risk 3).
 A model on OpenRouter may reject strict structured output, token probabilities, a seed, a
 temperature or the reasoning switch, or answer them silently wrong. The client asks only for
 what a model's flags allow, so a known gap never costs a failed call. An unknown model gets
-the defaults (everything on except token probabilities, which many routes reject; no provider pinning): a rejected structured-output request
-then falls back to `json_object` once (see `openrouter.py`), and any other rejected
-parameter ends the run with a typed `provider_config` error, so a wrong flag is loud.
+the defaults (everything on except token probabilities, which many routes reject; no
+provider pinning): a rejected structured-output request then falls back to `json_object`
+once (see `openrouter.py`), and any other rejected parameter ends the run with a typed
+`provider_config` error, so a wrong flag is loud.
 
 Flags are written by the probe (build order step 10) and are provisional until it runs.
 """
