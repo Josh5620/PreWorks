@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
-  DEFAULT_MAP_HEIGHT,
-  DEFAULT_MAP_WIDTH,
-  OLD_MAP_BLOCK,
   KIND_LABELS,
   dayOf,
   describeRun,
   exportUrl,
   fetchAgents,
   fetchIndex,
-  fetchMap,
+  fetchMapFor,
   fetchRun,
   fetchStats,
   isNight,
@@ -157,8 +154,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
   useEffect(() => {
     if (!run) return;
     let gone = false;
-    const c = run.config;
-    fetchMap(mapSeedOf(c), c.map?.width ?? DEFAULT_MAP_WIDTH, c.map?.height ?? DEFAULT_MAP_HEIGHT, c.map?.block ?? OLD_MAP_BLOCK)
+    fetchMapFor(run.config)
       .then((m) => !gone && setMap(m))
       .catch((e: Error) => !gone && setError(plainError(e.message)));
     return () => {

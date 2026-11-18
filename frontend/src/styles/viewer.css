@@ -445,11 +445,6 @@ button.runplate[aria-expanded='true'] {
   flex: none;
   box-shadow: 0 0 0 1.5px var(--ink);
 }
-.voice {
-  font: 400 16px/1.45 var(--voice);
-  font-style: normal;
-  color: var(--ink);
-}
 .why {
   font: 400 13px/1.45 var(--ui);
   color: var(--ink-2);

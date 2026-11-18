@@ -3,6 +3,7 @@ import { isNight, type AgentState, type CityMap, type ConfigDisruption, type Fra
 import { upsetColour } from '../lib/colour';
 import { signLabel, type SignState } from '../lib/draw';
 import { isActive, placesById, xyOf } from '../lib/geometry';
+import { homeUpsetOf } from '../lib/upset';
 import { drawAreas, drawSigns, drawTown, fitView, palette, type Insets } from '../lib/town';
 
 export type { Insets };
@@ -80,10 +81,7 @@ export default function MapStage(props: Props) {
     const C = palette();
 
     // buildings; homes shaded in clear steps by the most upset person living there
-    const burdenOf = new Map((agents ?? []).map((a) => [a.agent_id, a.burden]));
-    const homeUpset = new Map<number, number>();
-    if (homes) for (const [id, pid] of homes) homeUpset.set(pid, Math.max(homeUpset.get(pid) ?? 0, burdenOf.get(id) ?? 0));
-    drawTown(ctx, map, v, size.w, size.h, C, (pid) => homeUpset.get(pid));
+    drawTown(ctx, map, v, size.w, size.h, C, { homeUpset: homeUpsetOf(agents ?? [], homes ?? new Map()) });
     // disruption areas under the residents
     drawAreas(ctx, map, v, C, disruptions.filter((d) => isActive(d, tick)), places);
     if (isNight(tick)) {

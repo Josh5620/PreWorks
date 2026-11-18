@@ -56,16 +56,13 @@ export function palette() {
 }
 export type Palette = ReturnType<typeof palette>;
 
-/** Ground, roads with dashed lanes, and buildings by kind. `shade` gives a home's upset (0-1) to tint it in steps. */
-export function drawTown(
-  ctx: CanvasRenderingContext2D,
-  map: CityMap,
-  v: View,
-  w: number,
-  h: number,
-  P: Palette,
-  shade?: (placeId: number) => number | undefined,
-): void {
+export interface TownOpts {
+  /** Each home's upset (place id to 0-1), tinting it in steps. */
+  homeUpset?: Map<number, number>;
+}
+
+/** Ground, roads with dashed lanes, and buildings by kind, homes tinted by upset. */
+export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w: number, h: number, P: Palette, opts?: TownOpts): void {
   const { ox, oy, ts } = v;
   const W = map.width;
   const H = map.height;
@@ -99,7 +96,7 @@ export function drawTown(
     const s = ts - g * 2;
     ctx.fillStyle = P.kind[p.kind] ?? P.kind.home;
     ctx.fillRect(x, y, s, s);
-    const u = shade?.(p.place_id);
+    const u = opts?.homeUpset?.get(p.place_id);
     const step = u === undefined ? 0 : upsetStep(u);
     if (step > 0) {
       ctx.save();

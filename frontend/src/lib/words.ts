@@ -26,6 +26,11 @@ export function decisionText(d: DecisionEntry, map: CityMap | null): string {
   return d.target ? `${ACTION_TEXT[d.action]} ${plainRefs(d.target, map)}` : ACTION_TEXT[d.action];
 }
 
+/** What a resident said in their own words: the utterance, else a reflection's text, else null. */
+export function quoteOf(d: DecisionEntry): string | null {
+  return d.utterance || (d.call_kind === 'reflect' ? d.rationale || null : null);
+}
+
 /** "after a disruption started", or null for a reflection. */
 export function triggerText(d: DecisionEntry): string | null {
   return d.trigger_kind ? `after ${TRIGGER_TEXT[d.trigger_kind]}` : null;
@@ -85,4 +90,13 @@ export function durationText(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
   const m = Math.floor(s / 60);
   return m ? `about ${m} min ${s % 60} s` : `about ${s} s`;
+}
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "18 Nov, 14:02", or "Queued" for a run not started. */
+export function madeText(iso: string | null): string {
+  if (!iso) return 'Queued';
+  const d = new Date(iso);
+  return `${d.getDate()} ${MON[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }

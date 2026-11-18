@@ -78,7 +78,7 @@ export interface RunConfig {
   n_traffic?: number;
   n_ticks?: number;
   map_seed?: number;
-  map?: { seed?: number; width?: number; height?: number; block?: number };
+  map?: { seed?: number; width?: number; height?: number; block?: number; layout?: string };
   distance_rule?: boolean;
   disruptions?: ConfigDisruption[];
   respondents?: { name?: string };
@@ -97,11 +97,11 @@ export type RunListItem = RunStatusResponse;
 
 /** An HTTP error carrying the backend's `detail`, formatted for display. */
 export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  // A plain field, not a parameter property, so the e2e specs can import this file.
+  readonly status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
     this.name = 'ApiError';
   }
 }
@@ -146,8 +146,43 @@ export function fetchHealth(): Promise<Health> {
   return request<Health>('/api/health');
 }
 
+function gridUrl(seed: number, width: number, height: number, block: number): string {
+  return `/api/map?seed=${encodeURIComponent(seed)}&width=${width}&height=${height}&block=${block}&layout=grid`;
+}
+
 export function fetchMap(seed: number, width = DEFAULT_MAP_WIDTH, height = DEFAULT_MAP_HEIGHT, block = DEFAULT_MAP_BLOCK): Promise<CityMap> {
-  return request<CityMap>(`/api/map?seed=${encodeURIComponent(seed)}&width=${width}&height=${height}&block=${block}`);
+  return request<CityMap>(gridUrl(seed, width, height, block));
+}
+
+/** The town new runs are made on. */
+export const CURRENT_LAYOUT: string = 'grid';
+
+/** A run's town layout; runs that store none were made on the grid. */
+export function layoutOf(config: RunConfig): string {
+  return config.map?.layout ?? 'grid';
+}
+
+/** A run made on a town that is no longer the one new runs use. */
+export function isOldTown(config: RunConfig): boolean {
+  return layoutOf(config) !== CURRENT_LAYOUT;
+}
+
+const maps = new Map<string, Promise<CityMap>>();
+
+/** The town a run was made on, asked for once per town. `block` only goes to the API, to rebuild a grid. */
+export function fetchMapFor(c: RunConfig): Promise<CityMap> {
+  const layout = layoutOf(c);
+  const url =
+    layout === 'grid'
+      ? gridUrl(mapSeedOf(c), c.map?.width ?? DEFAULT_MAP_WIDTH, c.map?.height ?? DEFAULT_MAP_HEIGHT, c.map?.block ?? OLD_MAP_BLOCK)
+      : `/api/map?layout=${encodeURIComponent(layout)}`;
+  let p = maps.get(url);
+  if (!p) {
+    p = request<CityMap>(url);
+    maps.set(url, p);
+    p.catch(() => maps.delete(url));
+  }
+  return p;
 }
 
 export function createRun(body: RunRequest): Promise<RunAccepted> {

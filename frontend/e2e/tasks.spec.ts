@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { API } from './helpers';
 
 // The tester's sheet in the vault's uat-task-script, step by step, against the real API.
 // Scenario A and B use the free scripted replies, so nothing here spends money.
@@ -13,7 +14,6 @@ interface MapView {
   places: { place_id: number; kind: string; building: number }[];
 }
 
-const API = 'http://localhost:8000/api';
 const ROAD = 1;
 const SCREENS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'screens');
 
@@ -64,6 +64,16 @@ async function goToQuarter(page: Page, tick: number) {
   await expect(page.locator('.readout')).toContainText(`Quarter-day ${tick + 1} of`);
 }
 
+/** The first quarter-day at which a run's disruption index is highest. */
+async function peakTick(request: APIRequestContext, name: string): Promise<number> {
+  const runs: { run_id: string; name: string | null }[] = await (await request.get(`${API}/runs`)).json();
+  const run = runs.find((r) => r.name === name);
+  const index: { all: [number, number][] } = await (await request.get(`${API}/runs/${run?.run_id}/index`)).json();
+  let best = index.all[0];
+  for (const p of index.all) if (p[1] > best[1]) best = p;
+  return best[0];
+}
+
 async function startScenario(request: APIRequestContext, name: string, tile: number) {
   const response = await request.post(`${API}/runs`, {
     data: {
@@ -107,6 +117,7 @@ async function setField(page: Page, label: string | RegExp, value: string, scope
 test('a tester can finish every task on the sheet', async ({ page, request }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  const preview = page.getByRole('region', { name: 'Run preview' });
 
   const firstMap = await mapFor(request, 1);
   await startScenario(request, 'Scenario A', centreRoad(firstMap));
@@ -124,6 +135,11 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   await test.step('1. Find a run, open it, then press New run', async () => {
     await page.goto('/#/runs');
     await expect(page.getByRole('heading', { name: 'Runs', exact: true })).toBeVisible();
+    await page.locator('tr', { hasText: 'Scenario A' }).locator('.statuscell').click();
+    await expect(preview).toContainText('Scenario A');
+    await expect(preview.locator('.minitown canvas')).toHaveAttribute('data-tick', String(await peakTick(request, 'Scenario A')));
+    await expect(preview.getByRole('link', { name: 'Open' })).toBeVisible();
+    await fits1366(page);
     await shot(page, 'runs');
     await page.getByRole('link', { name: 'Scenario A', exact: true }).click();
     await expect(page.locator('button.runplate')).toContainText('Scenario A');
@@ -276,6 +292,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
 
   await test.step('12. Reuse the settings of the run from step 5', async () => {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();
+    await page.locator('tr', { hasText: ownRun }).locator('.statuscell').click();
+    await expect(preview).toContainText('used the distance rule, so residents said nothing');
     await page.getByRole('link', { name: `Reuse the settings of ${ownRun}` }).click();
     await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
     await expect(page.getByLabel('Residents seed')).toHaveValue('7');
@@ -292,6 +310,9 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();
     const row = page.locator('tr', { hasText: 'Running' }).first();
     await expect(row).toBeVisible();
+    await row.locator('.statuscell').click();
+    await expect(preview).toContainText('Still running');
+    await expect(preview.getByRole('link', { name: 'Watch' })).toBeVisible();
     await row.getByRole('link', { name: 'Watch' }).click();
     await page.getByRole('button', { name: 'Stop run' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stop run' }).click();
