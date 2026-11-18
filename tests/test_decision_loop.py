@@ -15,7 +15,7 @@ from dataclasses import replace
 
 import pytest
 
-from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
+from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, build_map, generate_map
 from sandbox.domain.decision import CallKind
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.providers.errors import ReplayMismatchError, ReplayMissingError, SpendCapError
@@ -32,6 +32,8 @@ from sandbox.runner.run import (
 from sandbox.settings import Settings
 
 CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
+GRID31 = dict(map_layout="grid", map_width=31, map_height=21, map_block=10)
+TOWN2 = dict(map_layout="town2", map_width=41, map_height=31, map_block=None)
 N_AGENTS = 12
 TICKS = 28
 
@@ -756,3 +758,19 @@ def test_the_models_level_is_held_only_to_the_distance_cap(db_path, settings):
     bands = {"street": 0, "nearby": 1, "area": 2}
     for raw, level, band in rows:
         assert level == min(raw, ONSET_CAP * DECAY[bands[band]])
+
+
+@pytest.mark.parametrize("layout", [GRID31, TOWN2], ids=["grid", "town2"])
+def test_a_rule_run_replays_to_the_same_fingerprint_on_either_town(db_path, settings, layout):
+    # Without a disruption nobody is stirred, so there are no decisions to replay.
+    city = build_map(layout["map_layout"], 1, layout["map_width"], layout["map_height"],
+                     layout["map_block"])  # fmt: skip
+    road = min(city.roads, key=lambda t: abs(t % city.width - 15) + abs(t // city.width - 10))
+    block = (Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (road,)),)
+    cfg = RunConfig(seed=2, n_agents=N_AGENTS, n_ticks=TICKS, n_traffic=30, decider="rule",
+                    disruptions=block, **layout)  # fmt: skip
+    start_run(db_path, cfg, run_id="src", settings=settings)
+    start_run(db_path, replay_config(db_path, "src"), run_id="again", settings=settings)
+    a, b = run_row(db_path, "src"), run_row(db_path, "again")
+    assert b["status"] == "complete" and a["final_fingerprint"] == b["final_fingerprint"]
+    assert json.loads(a["config_json"])["map"] == json.loads(b["config_json"])["map"]

@@ -52,12 +52,13 @@ from sandbox.core.state import (
 )
 from sandbox.core.step import TickOutput, step
 from sandbox.domain.citymap import (
+    LAYOUTS,
     OLD_BLOCK,
     TOWN_BLOCK,
     TOWN_HEIGHT,
     TOWN_WIDTH,
     CityMap,
-    generate_map,
+    build_map,
 )
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.disruptions import validate_placement as _validate_one
@@ -162,7 +163,8 @@ class RunConfig:
     map_seed: int = 1
     map_width: int = TOWN_WIDTH
     map_height: int = TOWN_HEIGHT
-    map_block: int = TOWN_BLOCK
+    map_layout: str = "grid"
+    map_block: int | None = TOWN_BLOCK
     disruptions: tuple[Disruption, ...] = ()
     respondents_path: Path = field(default=SYNTHETIC_PATH, compare=False)
     distance_rule: bool = True
@@ -188,6 +190,10 @@ class RunConfig:
             raise ValueError("n_traffic cannot be negative")
         if self.n_ticks < 0:
             raise ValueError("n_ticks cannot be negative")
+        if self.map_layout not in LAYOUTS:
+            raise ValueError(f"map_layout must be one of {LAYOUTS}")
+        if (self.map_layout == "grid") == (self.map_block is None):
+            raise ValueError("a grid map takes a block size and a town2 map takes none")
         if self.decider not in DECIDERS:
             raise ValueError(f"decider must be one of {DECIDERS}")
         if self.activation not in ACTIVATIONS:
@@ -236,6 +242,14 @@ def _file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _map_record(c: RunConfig) -> dict[str, Any]:
+    # The grid record keeps its original keys (no layout), so stored hashes still match.
+    size = {"seed": c.map_seed, "width": c.map_width, "height": c.map_height}
+    if c.map_layout == "grid":
+        return {**size, "block": c.map_block}
+    return {"layout": c.map_layout, **size}
+
+
 def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any]:
     """The canonical configuration record: the request, the respondent table's digest and
     the model constants this code runs with. Disruptions in id order."""
@@ -245,12 +259,7 @@ def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any
         "seed": run_config.seed,
         "n_agents": run_config.n_agents,
         "n_ticks": run_config.n_ticks,
-        "map": {
-            "seed": run_config.map_seed,
-            "width": run_config.map_width,
-            "height": run_config.map_height,
-            "block": run_config.map_block,
-        },
+        "map": _map_record(run_config),
         "respondents": {
             "name": run_config.respondents_path.name,
             "sha256": respondents_sha256,
@@ -289,6 +298,11 @@ def decision_record(run_config: RunConfig) -> dict[str, Any]:
     }
 
 
+def _record_block(m: dict[str, Any]) -> int | None:
+    # A grid record without "block" predates 2026-11-06 (every 5 tiles); town2 has none.
+    return m.get("block", OLD_BLOCK) if m.get("layout", "grid") == "grid" else None
+
+
 def run_config_from_record(record: dict[str, Any]) -> RunConfig:
     """The RunConfig a stored configuration record was made from (the respondent table is
     found by name under survey/ and must still hash to the recorded digest)."""
@@ -296,6 +310,7 @@ def run_config_from_record(record: dict[str, Any]) -> RunConfig:
     if not path.is_file() or _file_sha256(path) != record["respondents"]["sha256"]:
         raise ConfigMismatchError(f"respondent table {path.name} is missing or has changed")
     decision = record.get("decision") or {}
+    layout = record["map"].get("layout", "grid")
     return RunConfig(
         seed=record["seed"],
         n_agents=record["n_agents"],
@@ -304,7 +319,8 @@ def run_config_from_record(record: dict[str, Any]) -> RunConfig:
         map_seed=record["map"]["seed"],
         map_width=record["map"]["width"],
         map_height=record["map"]["height"],
-        map_block=record["map"].get("block", OLD_BLOCK),
+        map_layout=layout,
+        map_block=_record_block(record["map"]),
         disruptions=tuple(_disruption_from_json(d) for d in record["disruptions"]),
         respondents_path=path,
         distance_rule=record["distance_rule"],
@@ -355,8 +371,8 @@ def new_run_id() -> str:
 
 def _generate(cfg: dict[str, Any]) -> CityMap:
     m = cfg["map"]
-    return generate_map(
-        m["seed"], width=m["width"], height=m["height"], block=m.get("block", OLD_BLOCK)
+    return build_map(
+        m.get("layout", "grid"), m["seed"], m["width"], m["height"], _record_block(m)
     )
 
 

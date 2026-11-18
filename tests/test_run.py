@@ -7,7 +7,7 @@ import pytest
 from sandbox.core import traffic
 from sandbox.core.state import WorldConfig, WorldState, initial_state
 from sandbox.core.step import step
-from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
+from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map, town2_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
 from sandbox.domain.routine import Phase, assign_destinations, phase_of
@@ -227,3 +227,40 @@ def test_cli_run_and_export(tmp_path, capsys):
     assert main(args) == 0
     assert summary(db, "off").config["distance_rule"] is False
     assert summary(db, "cli").config["distance_rule"] is True
+
+
+GRID31 = dict(map_layout="grid", map_width=31, map_height=21, map_block=10)
+TOWN2 = dict(map_layout="town2", map_width=41, map_height=31, map_block=None)
+
+
+def test_a_grid_record_is_unchanged_and_round_trips():
+    cfg = RunConfig(**GRID31)
+    sha = run._file_sha256(cfg.respondents_path)
+    record = run.config_dict(cfg, sha)
+    assert record["map"] == {"seed": 1, "width": 31, "height": 21, "block": 10}
+    assert run.config_dict(run.run_config_from_record(record), sha) == record
+
+
+def test_a_town2_record_names_its_layout_and_has_no_block():
+    cfg = RunConfig(**TOWN2)
+    sha = run._file_sha256(cfg.respondents_path)
+    record = run.config_dict(cfg, sha)
+    assert record["map"] == {"layout": "town2", "seed": 1, "width": 41, "height": 31}
+    assert run.config_dict(run.run_config_from_record(record), sha) == record
+    assert run._generate(record) == town2_map()
+
+
+@pytest.mark.parametrize(
+    "bad", [dict(map_layout="town3"), dict(GRID31, map_block=None), dict(TOWN2, map_block=10)]
+)
+def test_a_config_with_a_wrong_layout_is_refused(bad):
+    with pytest.raises(ValueError):
+        RunConfig(**bad)
+
+
+def test_a_town2_run_stores_the_town2_map(db_path):
+    start_run(db_path, RunConfig(n_ticks=8, **TOWN2), run_id="t2")
+    assert summary(db_path, "t2").status == "complete"
+    with readers.open_reader(db_path) as conn:
+        stored = conn.execute("SELECT map_fingerprint FROM runs WHERE run_id = 't2'").fetchone()[0]
+    assert stored == town2_map().fingerprint()
