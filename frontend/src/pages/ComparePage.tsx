@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   DECIDER_LABELS,
+  isOldTown,
   compareRuns,
   listRuns,
   mapSeedOf,
@@ -17,8 +18,10 @@ import { href } from '../router';
 import { facts } from '../lib/words';
 import { RUN_SLOTS, token } from '../lib/colour';
 import { useHealth } from '../lib/health';
+import { useWorstMoment } from '../lib/peek';
 import { Icon } from '../ui/Icons';
-import { Note } from '../ui/kit';
+import MiniTown from '../ui/MiniTown';
+import { ErrText, Note } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import CompareChart from '../compare/CompareChart';
 import '../styles/compare.css';
@@ -50,6 +53,37 @@ function LineKey({ slot }: { slot: number }) {
   );
 }
 
+/** One run's town at its worst moment, with the line key and the number. */
+function TownCard({ c, slot }: { c: CompareRun; slot: number }) {
+  const r = asRun(c);
+  const peak = c.summary.all.peak_tick;
+  const moment = useWorstMoment(r.run_id, r.config, peak);
+  const label = runLabel(r);
+  return (
+    <div className="card town">
+      <h3>
+        <LineKey slot={slot} />
+        <span>{label}</span>
+      </h3>
+      {moment === 'failed' ? (
+        <p className="err" role="alert">
+          <Icon name="alert" small />
+          <span>
+            <ErrText what="Couldn’t load this run’s town." fix="Check the simulator is running, then pick the runs again." />
+          </span>
+        </p>
+      ) : moment ? (
+        <MiniTown moment={moment} disruptions={r.config.disruptions ?? []} label={`The town at the worst moment of ${label}, ${tickLabel(peak)}`} />
+      ) : (
+        <div className="minitown loading" />
+      )}
+      <p className="cap">
+        Worst: {tickLabel(peak)} · {Math.round(c.summary.all.peak)} of 100
+      </p>
+    </div>
+  );
+}
+
 /** One sentence: which run was worse, by its average index. */
 function verdict(runs: CompareRun[]): string {
   const order = [...runs].sort((a, b) => b.summary.all.mean - a.summary.all.mean);
@@ -58,9 +92,9 @@ function verdict(runs: CompareRun[]): string {
   const m = (c: CompareRun) => c.summary.all.mean.toFixed(1);
   if (runs.length === 2) {
     if (hi.summary.all.mean - lo.summary.all.mean < TIE) return `Overall, the two runs were about the same, both averaging ${m(hi)}.`;
-    return `Overall, ${runLabel(asRun(hi))} was worse, averaging ${m(hi)} against ${m(lo)}.`;
+    return `Overall, ${runLabel(asRun(hi))} was worse by ${(hi.summary.all.mean - lo.summary.all.mean).toFixed(1)} points, averaging ${m(hi)} against ${m(lo)}.`;
   }
-  return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}. ${runLabel(asRun(lo))} was the calmest, at ${m(lo)}.`;
+  return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}, ${(hi.summary.all.mean - lo.summary.all.mean).toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
 }
 
 /** What else differs between the runs, besides their disruptions. */
@@ -187,7 +221,10 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                       />
                     </label>
                     <span>
-                      <b>{runLabel(r)}</b>
+                      <b>
+                        {runLabel(r)}
+                        {isOldTown(r.config) && <span className="tag">old town</span>}
+                      </b>
                       {why ? (
                         <span className="why" id={`why-${r.run_id}`}>
                           {why}
@@ -232,7 +269,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
             </section>
           ) : (
             <>
-              <section className="sign navy verdict" aria-label="Verdict">
+              <section className="verdict" aria-label="Verdict">
                 <span className="lab">Disruption index, averaged over the run</span>
                 <p>{verdict(shown)}</p>
                 <span className="sub">The index is how upset the whole town is, from 0 to 100.</span>
@@ -252,6 +289,14 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                 </header>
                 <div className="body">
                   <CompareChart runs={shown} shaded={shade} />
+                </div>
+              </section>
+              <section className="towns" aria-labelledby="towns-title">
+                <h2 id="towns-title">The towns at their worst moments</h2>
+                <div className="grid">
+                  {shown.map((c, i) => (
+                    <TownCard key={c.run.run_id} c={c} slot={i} />
+                  ))}
                 </div>
               </section>
               <section className="card" aria-labelledby="side-title">
