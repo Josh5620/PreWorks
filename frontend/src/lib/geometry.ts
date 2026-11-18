@@ -1,4 +1,4 @@
-// The town's grid: a road every `map.block` tiles, buildings around each block.
+// Positions on the town's tile grid: roads, places, straight runs and whether the roads stay connected.
 import { TILE_ROAD, type CityMap, type ConfigDisruption, type Place } from '../api';
 
 export function xyOf(map: CityMap, tile: number): [number, number] {

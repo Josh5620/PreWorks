@@ -47,6 +47,8 @@ const TOOLS: { value: Tool; label: string }[] = [
   { value: 'construction', label: 'Construction' },
 ];
 
+const NO_SETTINGS = 'Couldn’t load the town’s settings. Check the simulator is running, then reload.';
+
 /** A backend refusal, kept next to the field it is about. */
 interface ServerError {
   field: 'who' | 'dis' | 'general';
@@ -73,6 +75,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const say = useToast();
   const { down } = useHealth();
   const [models, setModels] = useState<ModelList | null>(null);
+  const [modelsFailed, setModelsFailed] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(from ? null : blankDraft(null));
   const [fromName, setFromName] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
     let gone = false;
     fetchModels()
       .then((m) => !gone && setModels(m))
-      .catch(() => {});
+      .catch(() => !gone && setModelsFailed(true));
     if (from)
       fetchRun(from)
         .then((r) => {
@@ -116,10 +119,14 @@ export default function NewRunPage({ from }: { from: string | null }) {
         ...draft,
         limit: `$${models.spend_cap_usd.toFixed(2)}`,
         model: draft.model || models.default_model,
-        traffic: draft.traffic ?? models.default_traffic,
         // a fresh run defaults to the AI when a key is set; a copied run keeps its own choice
         who: !from && models.live_key_set ? 'ai' : draft.who,
       });
+  }, [models, draft]);
+  // Its own fill, so a limit typed before the models arrive cannot leave it unset.
+  useEffect(() => {
+    // an updater, so it keeps the limit the effect above may have just set in the same pass
+    if (models && draft && draft.traffic === null) setDraft((d) => (d && d.traffic === null ? { ...d, traffic: models.default_traffic } : d));
   }, [models, draft]);
 
   useEffect(() => {
@@ -281,7 +288,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const noKey = models !== null && !models.live_key_set;
   const run = async () => {
     if (!draft) return;
-    if (draft.traffic === null) return say('The town’s settings are still loading. Try again in a moment.');
+    if (draft.traffic === null) return say(modelsFailed ? NO_SETTINGS : 'The town’s settings are still loading. Try again in a moment.');
     const keys = Object.keys(bad);
     if (keys.length) {
       const first = keys[0];
@@ -350,6 +357,11 @@ export default function NewRunPage({ from }: { from: string | null }) {
             <Note warn>
               <b>Can’t reach the simulator.</b> Start the backend (see the README), then try again. Your set-up stays here.
             </Note>
+          </div>
+        )}
+        {modelsFailed && (
+          <div className="offbar">
+            <Note warn>{NO_SETTINGS}</Note>
           </div>
         )}
         {loadError && (

@@ -149,12 +149,13 @@ export function stepsDone(d: Draft, bad: Record<string, Problem>, noKey: boolean
 
 /** The request for a draft that has no problems. */
 export function toRequest(d: Draft): RunRequest {
+  if (d.traffic === null) throw new Error('The traffic default has not loaded yet.');
   const decider = deciderOf(d);
   return {
     name: d.name.trim() || null,
     seed: num(d.seed),
     agents: num(d.agents),
-    traffic: d.traffic ?? 0, // run() waits for the default, so 0 only reaches a test
+    traffic: d.traffic,
     ticks: ticksOf(d),
     // Without a decider the distance rule can be switched off for a control run; with one it must stay on.
     distance_rule: decider === 'none' ? d.distanceRule : true,

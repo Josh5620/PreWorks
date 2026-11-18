@@ -109,7 +109,7 @@ const rb: ConfigDisruption = { kind: 'roadblock', severity: 0.8, start_tick: 1, 
 const cl: ConfigDisruption = { kind: 'road_closure', severity: 0.8, start_tick: 1, duration: 4, tiles: [5, 6] };
 
 test('toRequest sends no map seed or size', () => {
-  expect(Object.keys(toRequest(blankDraft(2))).filter((k) => k.startsWith('map_'))).toEqual([]);
+  expect(Object.keys(toRequest({ ...blankDraft(2), traffic: 30 })).filter((k) => k.startsWith('map_'))).toEqual([]);
 });
 test('reusing an old-town run drops its disruptions and says how many', () => {
   const old = draftFromRun(runWith({ map: { seed: 1, width: 31, height: 21 }, disruptions: [rb, cl] }), 2);
@@ -118,4 +118,8 @@ test('reusing an old-town run drops its disruptions and says how many', () => {
   const current = draftFromRun(runWith({ map: { layout: 'town2' }, disruptions: [rb, cl] }), 2);
   expect(current.disruptions).toHaveLength(2);
   expect(current.dropped).toBe(0);
+});
+test('reusing an old-town run takes the default traffic again; a new-town run keeps its own', () => {
+  expect(draftFromRun(runWith({ map: { seed: 1, width: 31, height: 21 }, n_traffic: 60 }), 2).traffic).toBeNull();
+  expect(draftFromRun(runWith({ map: { layout: 'town2' }, n_traffic: 60 }), 2).traffic).toBe(60);
 });

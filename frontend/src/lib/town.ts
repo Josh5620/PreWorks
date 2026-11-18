@@ -38,7 +38,6 @@ export function palette() {
   return {
     ground: token('--ground'),
     road: token('--road'),
-    lane: token('--hair'),
     action: token('--action'),
     ink: token('--ink'),
     orange: token('--orange'),
