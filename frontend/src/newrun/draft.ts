@@ -151,6 +151,15 @@ export function problems(d: Draft): Record<string, Problem> {
   return out;
 }
 
+/** Whether steps 1 to 3 are done; step 4 is ticked by the page while the run starts. */
+export function stepsDone(d: Draft, bad: Record<string, Problem>, noKey: boolean): [boolean, boolean, boolean] {
+  return [
+    d.disruptions.length > 0 && !Object.keys(bad).some((k) => k.startsWith('dis-')),
+    !bad.limit && !(d.who === 'ai' && noKey),
+    !bad.agents && !bad.days && !bad.seed,
+  ];
+}
+
 /** The request for a draft that has no problems. */
 export function toRequest(d: Draft): RunRequest {
   const decider = deciderOf(d);

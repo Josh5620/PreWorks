@@ -17,7 +17,7 @@ import { go } from '../router';
 import { useHealth } from '../lib/health';
 import { placeAtTile, placesById, straightRun, xyOf } from '../lib/geometry';
 import { Icon, SignIcon } from '../ui/Icons';
-import { ChoiceCards, ErrText, Field, InlineConfirm, Note, Segmented, Stepper, Switch } from '../ui/kit';
+import { ChoiceCards, ErrText, Field, Note, Segmented, Stepper, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import EditorMap from '../newrun/EditorMap';
 import DisruptionItem, { SIGN } from '../newrun/DisruptionItem';
@@ -28,13 +28,12 @@ import {
   blankDraft,
   deciderOf,
   draftFromRun,
-  num,
   problems,
+  stepsDone,
   ticksOf,
   toRequest,
   type Draft,
   type DraftDisruption,
-  type MapSize,
 } from '../newrun/draft';
 import { closureFrom, spotProblem } from '../newrun/rules';
 import { tilesOf } from '../lib/town';
@@ -54,7 +53,22 @@ interface ServerError {
   text: string;
 }
 
-/** New run: the map editor on the stage and the settings panel on the right. */
+function Badge({ n, done }: { n: number; done: boolean }) {
+  return (
+    <span className="badge">
+      {done ? (
+        <>
+          <Icon name="check" small />
+          <span className="sr">done</span>
+        </>
+      ) : (
+        n
+      )}
+    </span>
+  );
+}
+
+/** New run: the checklist of settings on the left and the map editor beside it. */
 export default function NewRunPage({ from }: { from: string | null }) {
   const say = useToast();
   const { down } = useHealth();
@@ -68,8 +82,6 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const [moving, setMoving] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const [town, setTown] = useState<{ seed: string; size: MapSize } | null>(null);
-  const [seedText, setSeedText] = useState('1');
   const [busy, setBusy] = useState(false);
   const [server, setServer] = useState<ServerError | null>(null);
   const nextKey = useRef(1);
@@ -87,7 +99,6 @@ export default function NewRunPage({ from }: { from: string | null }) {
           const d = draftFromRun(r, null);
           nextKey.current = d.disruptions.length + 1;
           setDraft(d);
-          setSeedText(String(d.mapSeed));
           setFromName(runLabel(r));
         })
         .catch((e: Error) => {
@@ -133,29 +144,6 @@ export default function NewRunPage({ from }: { from: string | null }) {
   }, []);
   const setList = (next: DraftDisruption[]) => update({ disruptions: next });
 
-  // The map seed and size: a change clears the disruptions, so ask first when there are any.
-  const changeTown = (seed: string, sz: MapSize) => {
-    if (!draft) return;
-    const n = num(seed);
-    if (!seed.trim() || !Number.isInteger(n) || n < 0) return;
-    if (n === draft.mapSeed && sz === draft.size) return setTown(null);
-    if (draft.disruptions.length) return setTown({ seed, size: sz });
-    applyTown(n, sz);
-  };
-  const applyTown = (seed: number, sz: MapSize) => {
-    update({ mapSeed: seed, size: sz, disruptions: [] });
-    setSeedText(String(seed));
-    setTown(null);
-    setSelected(null);
-    setPending(null);
-    setMoving(null);
-  };
-  useEffect(() => {
-    const t = window.setTimeout(() => draft && changeTown(seedText, draft.size), 450);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seedText]);
-
   // ---- placing on the map ----
   const kindNow: DisruptionKind | null = moving !== null ? (list[moving]?.kind ?? null) : tool === 'select' ? null : tool;
   const why = useCallback(
@@ -192,7 +180,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
     };
     setList([...list, d]);
     setSelected(list.length);
-    say(`${KIND_LABELS[kind]} ${list.length + 1} placed. Set its strength and timing on the right.`);
+    say(`${KIND_LABELS[kind]} ${list.length + 1} placed. Set its strength and timing in the list on the left.`);
   };
   const act = (tile: number) => {
     if (!map || !draft) return;
@@ -278,22 +266,14 @@ export default function NewRunPage({ from }: { from: string | null }) {
       : { lead: 'Road closure:', text: 'now click where it ends, on the same straight road. Esc to cancel.' };
   })();
 
-  // ---- layout: fit the map between the tool row and the panel ----
+  // ---- layout: fit the map under the tool row ----
   const topRef = useRef<HTMLDivElement>(null);
-  const sideRef = useRef<HTMLElement>(null);
-  const [insets, setInsets] = useState({ top: 90, right: 480, bottom: 16, left: 16 });
+  const [insets, setInsets] = useState({ top: 80, right: 16, bottom: 16, left: 16 });
   useLayoutEffect(() => {
-    const read = () =>
-      setInsets({
-        top: 16 + (topRef.current?.offsetHeight ?? 52) + 14,
-        right: 16 + (sideRef.current?.offsetWidth ?? 448) + 16,
-        bottom: 16,
-        left: 16,
-      });
+    const read = () => setInsets({ top: (topRef.current?.offsetHeight ?? 52) + 28, right: 16, bottom: 16, left: 16 });
     read();
     const ro = new ResizeObserver(read);
     if (topRef.current) ro.observe(topRef.current);
-    if (sideRef.current) ro.observe(sideRef.current);
     return () => ro.disconnect();
   }, [draft === null]);
 
@@ -341,6 +321,11 @@ export default function NewRunPage({ from }: { from: string | null }) {
       </div>
     );
 
+  const done = [...stepsDone(draft, bad, noKey)];
+  const count = (k: Place['kind']) => map?.places.filter((p) => p.kind === k).length ?? 0;
+  const townLine = map
+    ? `The same town for every run: ${map.width} × ${map.height} tiles, ${count('home')} homes, ${count('work')} workplaces, ${count('shop')} shops, ${count('park')} parks.`
+    : 'Loading the town…';
   const ai = decider === 'live';
   const ticks = ticksOf(draft);
   const summary = [
@@ -354,48 +339,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
 
   return (
     <div className="stage newrun">
-      {map && (
-        <EditorMap
-          map={map}
-          list={list}
-          placing={kindNow !== null}
-          pending={pending}
-          selected={selected}
-          insets={insets}
-          why={why}
-          preview={preview}
-          onAct={act}
-          onCursor={(t) => setRefusal(kindNow ? why(t) : null)}
-          label="Town map. Pick a sign, then click a spot, or use the arrow keys and Enter."
-          describedBy="nr-hint"
-        />
-      )}
-
-      <div className="toprow" ref={topRef}>
-        <section className="sign white tools" aria-label="Place on the map">
-          <span className="lab">Place</span>
-          <div className="toolseg" role="group" aria-label="Tool">
-            {TOOLS.map((t) => (
-              <button key={t.value} type="button" aria-pressed={tool === t.value && moving === null} onClick={() => pickTool(t.value)}>
-                {t.value === 'select' ? <Icon name="pointer" /> : <SignIcon name={SIGN[t.value]} />}
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </section>
-        <p id="nr-hint" className={refusal && refusal !== 'Cancelled.' ? 'hintsign bad' : 'hintsign'} aria-live="polite">
-          {refusal && refusal !== 'Cancelled.' ? (
-            refusal
-          ) : (
-            <>
-              {refusal && 'Cancelled. '}
-              <b>{hint.lead}</b> {hint.text}
-            </>
-          )}
-        </p>
-      </div>
-
-      <aside className="side" ref={sideRef} aria-labelledby="nr-title">
+      <aside className="side" aria-labelledby="nr-title">
         <header>
           <h1 id="nr-title">New run</h1>
           <p className="sub">
@@ -417,20 +361,64 @@ export default function NewRunPage({ from }: { from: string | null }) {
           </div>
         )}
         <div className="scroll">
-          <Field label={<>Name <span className="tiny">(optional)</span></>} htmlFor="nr-name" hint="Left empty, the run is named after what’s in it.">
-            <input
-              id="nr-name"
-              className="input"
-              autoComplete="off"
-              maxLength={80}
-              value={draft.name}
-              placeholder={autoName(draft)}
-              onChange={(e) => update({ name: e.target.value })}
-            />
-          </Field>
+          <ol className="steps">
+          <li className="step" data-done={String(done[0])}>
+            <h2 id="h-dis">
+              <Badge n={1} done={done[0]} />Disruptions {list.length > 0 && <span>{list.length} placed</span>}
+            </h2>
+            {server?.field === 'dis' && (
+              <Note warn>
+                <b>The simulator refused a disruption.</b> {server.text}
+              </Note>
+            )}
+            {list.length === 0 ? (
+              <p className="emptydis">
+                None yet. Pick Roadblock, Road closure or Construction above the map and click a spot. A run with none is a useful baseline to compare against.
+              </p>
+            ) : (
+              <div className="dislist">
+                {list.map((d, i) => (
+                  <DisruptionItem
+                    key={d.key}
+                    d={d}
+                    no={i + 1}
+                    open={selected === i}
+                    problem={bad[`dis-${d.key}`]}
+                    ticks={ticks}
+                    onToggle={() => setSelected(selected === i ? null : i)}
+                    onChange={(patch) => setList(list.map((x, k) => (k === i ? { ...x, ...patch } : x)))}
+                    onMove={() => {
+                      setMoving(i);
+                      setPending(null);
+                      setRefusal(null);
+                      setTool(d.kind);
+                      document.querySelector<HTMLCanvasElement>('.newrun .mapcanvas')?.focus();
+                    }}
+                    onRemove={() => {
+                      const removed = d;
+                      setList(list.filter((_, k) => k !== i));
+                      setSelected(null);
+                      say(`${KIND_LABELS[d.kind]} removed.`, {
+                        label: 'Undo',
+                        run: () =>
+                          setDraft((cur) => {
+                            if (!cur) return cur;
+                            const next = [...cur.disruptions];
+                            next.splice(i, 0, removed);
+                            return { ...cur, disruptions: next };
+                          }),
+                      });
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </li>
 
-          <section className="sec" aria-labelledby="h-who">
-            <h2 id="h-who">Who decides how residents react</h2>
+          <li className="step" data-done={String(done[1])}>
+            <h2 id="h-who">
+              <Badge n={2} done={done[1]} />Who decides
+            </h2>
             <ChoiceCards
               labelledBy="h-who"
               value={draft.who}
@@ -492,10 +480,12 @@ export default function NewRunPage({ from }: { from: string | null }) {
                 </Field>
               </div>
             )}
-          </section>
+          </li>
 
-          <section className="sec" aria-labelledby="h-town">
-            <h2 id="h-town">The town</h2>
+          <li className="step" data-done={String(done[2])}>
+            <h2 id="h-town">
+              <Badge n={3} done={done[2]} />Town
+            </h2>
             <div className="row2">
               <Field
                 label="Residents"
@@ -540,90 +530,24 @@ export default function NewRunPage({ from }: { from: string | null }) {
                 />
               </Field>
             </div>
-            <Field label="Map size" id="nr-size">
-              <Segmented
-                label="Map size"
-                value={draft.size}
-                onChange={(v) => changeTown(seedText, v)}
-                options={(Object.keys(MAP_SIZES) as MapSize[]).map((k) => ({ value: k, label: MAP_SIZES[k].label, small: `${MAP_SIZES[k].w}×${MAP_SIZES[k].h}` }))}
-              />
-            </Field>
-            {town && (
-              <InlineConfirm
-                message={
-                  <>
-                    <b>
-                      Changing the {num(town.seed) !== draft.mapSeed ? 'map seed' : 'map size'} clears your {list.length} disruption{list.length > 1 ? 's' : ''}.
-                    </b>{' '}
-                    The new town has different roads and buildings.
-                  </>
-                }
-                yes="Change and clear"
-                no="Keep the current town"
-                onYes={() => {
-                  applyTown(num(town.seed), town.size);
-                  say('Town changed. Disruptions cleared.');
-                }}
-                onNo={() => {
-                  setSeedText(String(draft.mapSeed));
-                  setTown(null);
-                }}
-              />
-            )}
-          </section>
+            <p className="townline">{townLine}</p>
+          </li>
 
-          <section className="sec" aria-labelledby="h-dis">
-            <h2 id="h-dis">
-              Disruptions {list.length > 0 && <span>{list.length} placed</span>}
+          <li className="step" data-done={String(busy)}>
+            <h2 id="h-run">
+              <Badge n={4} done={busy} />Run
             </h2>
-            {server?.field === 'dis' && (
-              <Note warn>
-                <b>The simulator refused a disruption.</b> {server.text}
-              </Note>
-            )}
-            {list.length === 0 ? (
-              <p className="emptydis">
-                None yet. Pick Roadblock, Road closure or Construction above the map and click a spot. A run with none is a useful baseline to compare against.
-              </p>
-            ) : (
-              <div className="dislist">
-                {list.map((d, i) => (
-                  <DisruptionItem
-                    key={d.key}
-                    d={d}
-                    no={i + 1}
-                    open={selected === i}
-                    problem={bad[`dis-${d.key}`]}
-                    ticks={ticks}
-                    onToggle={() => setSelected(selected === i ? null : i)}
-                    onChange={(patch) => setList(list.map((x, k) => (k === i ? { ...x, ...patch } : x)))}
-                    onMove={() => {
-                      setMoving(i);
-                      setPending(null);
-                      setRefusal(null);
-                      setTool(d.kind);
-                      document.querySelector<HTMLCanvasElement>('.newrun .mapcanvas')?.focus();
-                    }}
-                    onRemove={() => {
-                      const removed = d;
-                      setList(list.filter((_, k) => k !== i));
-                      setSelected(null);
-                      say(`${KIND_LABELS[d.kind]} removed.`, {
-                        label: 'Undo',
-                        run: () =>
-                          setDraft((cur) => {
-                            if (!cur) return cur;
-                            const next = [...cur.disruptions];
-                            next.splice(i, 0, removed);
-                            return { ...cur, disruptions: next };
-                          }),
-                      });
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
+          <Field label={<>Name <span className="tiny">(optional)</span></>} htmlFor="nr-name" hint="Left empty, the run is named after what’s in it.">
+            <input
+              id="nr-name"
+              className="input"
+              autoComplete="off"
+              maxLength={80}
+              value={draft.name}
+              placeholder={autoName(draft)}
+              onChange={(e) => update({ name: e.target.value })}
+            />
+          </Field>
 
           <details className="more">
             <summary>
@@ -676,6 +600,8 @@ export default function NewRunPage({ from }: { from: string | null }) {
               <b>The run didn’t start.</b> {server.text}
             </Note>
           )}
+          </li>
+          </ol>
         </div>
         <footer>
           <div className="summary mono">{summary}</div>
@@ -689,6 +615,48 @@ export default function NewRunPage({ from }: { from: string | null }) {
           </button>
         </footer>
       </aside>
+      <div className="mapcell">
+        {map && (
+          <EditorMap
+            map={map}
+            list={list}
+            placing={kindNow !== null}
+            pending={pending}
+            selected={selected}
+            insets={insets}
+            why={why}
+            preview={preview}
+            onAct={act}
+            onCursor={(t) => setRefusal(kindNow ? why(t) : null)}
+            label="Town map. Pick a sign, then click a spot, or use the arrow keys and Enter."
+            describedBy="nr-hint"
+          />
+        )}
+
+        <div className="toprow" ref={topRef}>
+          <section className="sign white tools" aria-label="Place on the map">
+            <span className="lab">Place</span>
+            <div className="toolseg" role="group" aria-label="Tool">
+              {TOOLS.map((t) => (
+                <button key={t.value} type="button" aria-pressed={tool === t.value && moving === null} onClick={() => pickTool(t.value)}>
+                  {t.value === 'select' ? <Icon name="pointer" /> : <SignIcon name={SIGN[t.value]} />}
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </section>
+          <p id="nr-hint" className={refusal && refusal !== 'Cancelled.' ? 'hintsign bad' : 'hintsign'} aria-live="polite">
+            {refusal && refusal !== 'Cancelled.' ? (
+              refusal
+            ) : (
+              <>
+                {refusal && 'Cancelled. '}
+                <b>{hint.lead}</b> {hint.text}
+              </>
+            )}
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
