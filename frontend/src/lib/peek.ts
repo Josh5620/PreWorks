@@ -13,25 +13,25 @@ export interface WorstMoment {
   homes: Map<number, number> | null;
 }
 
-/** The run's town, and with a peak its residents at that tick and their homes. Null while loading or on error. */
-export function useWorstMoment(runId: string | null, config: RunConfig | null, peak: number | null): WorstMoment | null {
-  const [moment, setMoment] = useState<WorstMoment | null>(null);
+/** The run's town, and with a peak its residents at that tick and their homes. Null while loading; 'failed' when
+ *  the town itself can't be had. If only the residents fail, the town comes back plain (no tick, no residents). */
+export function useWorstMoment(runId: string | null, config: RunConfig | null, peak: number | null): WorstMoment | 'failed' | null {
+  const [moment, setMoment] = useState<WorstMoment | 'failed' | null>(null);
   useEffect(() => {
     setMoment(null);
     if (!runId || !config) return;
     let gone = false;
     const withHomes = (config.n_ticks ?? 0) > FIRST_NIGHT;
-    Promise.all([
-      fetchMapFor(config),
-      peak === null ? null : fetchAgents(runId, peak),
-      peak === null || !withHomes ? null : fetchAgents(runId, FIRST_NIGHT),
-    ])
-      .then(([map, agents, night]) => {
-        if (gone) return;
-        const homes = night ? new Map(night.map((a) => [a.agent_id, a.place_id])) : null;
-        setMoment({ map, tick: peak, agents, homes });
+    fetchMapFor(config)
+      .then((map): WorstMoment | Promise<WorstMoment> => {
+        const plain = { map, tick: null, agents: null, homes: null };
+        if (peak === null) return plain;
+        return Promise.all([fetchAgents(runId, peak), withHomes ? fetchAgents(runId, FIRST_NIGHT) : null])
+          .then(([agents, night]) => ({ map, tick: peak, agents, homes: night ? new Map(night.map((a) => [a.agent_id, a.place_id])) : null }))
+          .catch(() => plain);
       })
-      .catch(() => {});
+      .then((m) => !gone && setMoment(m))
+      .catch(() => !gone && setMoment('failed'));
     return () => {
       gone = true;
     };

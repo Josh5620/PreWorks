@@ -5,7 +5,7 @@ import { peakOf } from '../lib/upset';
 import { facts, madeText } from '../lib/words';
 import { href } from '../router';
 import { Icon, SignIcon, type SignName } from '../ui/Icons';
-import { StatusBadge } from '../ui/kit';
+import { ErrText, StatusBadge } from '../ui/kit';
 import MiniTown from '../ui/MiniTown';
 
 const SIGN: Record<DisruptionKind, SignName> = { roadblock: 'rb', road_closure: 'cl', construction: 'cn' };
@@ -48,7 +48,7 @@ function Spark({ series, peak }: { series: [number, number][]; peak: number }) {
           <path className="area" d={`${line}L${x(series[series.length - 1][0])} 56L${x(series[0][0])} 56Z`} />
           <path className="line" d={line} vectorEffect="non-scaling-stroke" />
         </svg>
-        <i className="peak" style={{ left: `${x(peak)}%`, top: `${y(top)}px` }} />
+        <span className="peak" style={{ left: `${x(peak)}%`, top: `${y(top)}px` }} />
       </div>
       <div className="ends tiny" aria-hidden="true">
         <span>Day 1</span>
@@ -106,7 +106,14 @@ export default function RunPreview({ run, series }: { run: RunListItem; series: 
       </header>
 
       <figure>
-        {moment ? (
+        {moment === 'failed' ? (
+          <p className="err" role="alert">
+            <Icon name="alert" small />
+            <span>
+              <ErrText what="Couldn’t load this run’s worst moment." fix="Check the simulator is running, then pick the run again." />
+            </span>
+          </p>
+        ) : moment ? (
           <MiniTown
             moment={moment}
             disruptions={run.config.disruptions ?? []}
@@ -140,7 +147,7 @@ export default function RunPreview({ run, series }: { run: RunListItem; series: 
             <p className="none">No resident spoke around the worst moment.</p>
           ) : (
             <figure>
-              <blockquote className="voice">“{plainRefs(quote.text, moment?.map ?? null)}”</blockquote>
+              <blockquote className="voice">“{plainRefs(quote.text, moment && moment !== 'failed' ? moment.map : null)}”</blockquote>
               <figcaption>
                 Resident {quote.agentId}, {tickLabel(quote.tick)}
               </figcaption>

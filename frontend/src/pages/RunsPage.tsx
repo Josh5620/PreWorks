@@ -95,6 +95,12 @@ export default function RunsPage() {
     return out;
   }, [series]);
   const hasOld = runs?.some((r) => isOldTown(r.config)) ?? false;
+  const listed = runs?.filter((r) => showOld || !isOldTown(r.config)).length ?? 0;
+  const toggleOld = (on: boolean) => {
+    setShowOld(on);
+    // Hidden runs can't stay picked for comparing.
+    if (!on) setPicked((p) => p.filter((id) => !runs?.some((r) => r.run_id === id && isOldTown(r.config))));
+  };
   const shown = useMemo(() => {
     const list = (runs ?? []).filter(
       (r) => (showOld || !isOldTown(r.config)) && runLabel(r).toLowerCase().includes(q.trim().toLowerCase()),
@@ -162,7 +168,7 @@ export default function RunsPage() {
       <div className="pagehead">
         <h1>Runs</h1>
         <span className="count">
-          {unloaded ? 'Not loaded' : runs === null ? 'Loading runs…' : `${runs.length} run${runs.length === 1 ? '' : 's'}${q ? ` · ${shown.length} shown` : ''}`}
+          {unloaded ? 'Not loaded' : runs === null ? 'Loading runs…' : `${listed} run${listed === 1 ? '' : 's'}${q ? ` · ${shown.length} shown` : ''}`}
         </span>
         {/* An empty list has its own way forward, the guide sign, so one filled button is enough. */}
         {!empty && (
@@ -218,7 +224,7 @@ export default function RunsPage() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
-              {hasOld && <Switch on={showOld} onChange={setShowOld} label="Show older runs" />}
+              {hasOld && <Switch on={showOld} onChange={toggleOld} label="Show older runs" />}
               <div className="picked">
                 <span className="tiny" aria-live="polite">
                   {n === 0 ? 'Tick 2 to 4 finished runs to compare them' : n === 1 ? 'Tick one more finished run' : `${n} picked`}
@@ -425,7 +431,7 @@ export default function RunsPage() {
             </div>
           )}
         </section>
-        {preview && <RunPreview run={preview} series={series[preview.run_id] ?? null} />}
+        {preview && <RunPreview key={preview.run_id} run={preview} series={series[preview.run_id] ?? null} />}
       </div>
     </div>
   );
