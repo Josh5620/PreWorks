@@ -124,7 +124,7 @@ ol.steps {
   align-items: baseline;
   gap: 8px;
 }
-.step > h2 span:not(.badge) {
+.step > h2 > span:not(.badge) {
   font: 400 12px var(--mono);
   color: var(--ink-3);
 }
