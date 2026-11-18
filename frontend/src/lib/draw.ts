@@ -177,7 +177,8 @@ export function signLabel(
   return { x: px, y, w, h };
 }
 
-/** Cut text into at most two lines that fit a width, the second ending in "…" if it had to stop. */
+/** Cut text into at most two lines that fit a width, the second ending in "…" if it had to stop
+ *  (and "…”" when the text was a quotation, so the closing mark is kept). */
 function twoLines(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
   const lines: string[] = [];
   let line = '';
@@ -189,10 +190,11 @@ function twoLines(ctx: CanvasRenderingContext2D, text: string, max: number): str
     } else line = next;
   }
   lines.push(line);
+  const tail = text.endsWith('”') ? '…”' : '…';
   const fit = (l: string, more: boolean) => {
     if (!more && ctx.measureText(l).width <= max) return l;
-    while (l && ctx.measureText(`${l}…`).width > max) l = l.slice(0, -1);
-    return `${l.trimEnd()}…`;
+    while (l && ctx.measureText(`${l}${tail}`).width > max) l = l.slice(0, -1);
+    return `${l.trimEnd()}${tail}`;
   };
   return lines.length === 1 ? [fit(lines[0], false)] : [fit(lines[0], false), fit(lines[1], lines.length > 2)];
 }
@@ -203,7 +205,8 @@ export function callout(
   anchor: [number, number],
   title: string,
   quote: string | null,
-  bounds: { w: number; h: number },
+  /** The canvas size; `left` is where the map starts, so the box stays clear of anything floating to its left. */
+  bounds: { left?: number; w: number; h: number },
 ): void {
   const pad = 8;
   const gap = 40;
@@ -219,9 +222,10 @@ export function callout(
   ctx.font = `600 12px ${ui}`;
   const w = Math.min(260, Math.ceil(Math.max(ctx.measureText(title).width, ...body)) + pad * 2);
   const h = pad + 16 + 2 + (quote ? lines.length * 18 : 16) + pad;
-  // On the side of the home nearer the middle of the map, kept inside the canvas.
-  const right = anchor[0] < bounds.w / 2;
-  const x = Math.max(4, Math.min(bounds.w - w - 4, right ? anchor[0] + gap : anchor[0] - gap - w));
+  // On the side of the home nearer the middle of the map, kept inside the map's part of the canvas.
+  const left = bounds.left ?? 0;
+  const right = anchor[0] < (left + bounds.w) / 2;
+  const x = Math.max(left + 4, Math.min(bounds.w - w - 4, right ? anchor[0] + gap : anchor[0] - gap - w));
   const y = Math.max(4, Math.min(bounds.h - h - 4, anchor[1] - h / 2));
   const ex = right ? x : x + w;
   const ey = Math.max(y + 6, Math.min(y + h - 6, anchor[1]));

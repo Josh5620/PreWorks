@@ -96,8 +96,8 @@ export default function MapStage(props: Props) {
       ctx.restore();
     }
 
-    // the most upset home at the worst moment, ringed; a pinned quote takes its place so the two never overlap
-    const worstAt = worst && !callout ? centre(worst.placeId) : null;
+    // the most upset home at the worst moment, ringed
+    const worstAt = worst ? centre(worst.placeId) : null;
     if (worstAt) {
       ctx.save();
       ctx.strokeStyle = C.ink;
@@ -229,7 +229,6 @@ export default function MapStage(props: Props) {
     drawSigns(ctx, map, v, C, disruptions, places, (d) => stateOf(d, tick), !!numbered);
 
     // labels last so nothing paints over them
-    if (worstAt && worst) signLabel(ctx, worst.label, worstAt[0] - ts * 0.9, Math.max(4, worstAt[1] - ts * 0.9 - 28), size.w);
     // the picked resident's words, pinned to their home (or to where they are, before homes are known)
     let pin: [number, number] | null = null;
     if (callout) {
@@ -237,6 +236,8 @@ export default function MapStage(props: Props) {
       const here = list.find((o) => o.id === callout.agentId);
       pin = home !== undefined ? centre(home) : here ? [here.x, here.y] : null;
     }
+    // a pinned quote takes the worst home's label (the ring stays) so the two never collide
+    if (worstAt && worst && !pin) signLabel(ctx, worst.label, worstAt[0] - ts * 0.9, Math.max(4, worstAt[1] - ts * 0.9 - 28), size.w);
     if (callout && pin) {
       ctx.save();
       ctx.beginPath();
@@ -248,7 +249,7 @@ export default function MapStage(props: Props) {
       ctx.strokeStyle = C.action;
       ctx.stroke();
       ctx.restore();
-      drawCallout(ctx, pin, `Resident ${callout.agentId}`, callout.quote, size);
+      drawCallout(ctx, pin, `Resident ${callout.agentId}`, callout.quote, { left: insets.left, w: size.w, h: size.h });
       canvas.dataset.callout = String(callout.agentId);
     } else delete canvas.dataset.callout;
   }, [map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, size, places]);

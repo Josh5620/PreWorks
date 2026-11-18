@@ -281,6 +281,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   await test.step('A resident can also be picked by clicking them on the map', async () => {
     await page.getByRole('button', { name: 'Back to what residents said' }).click();
     await expect(page.locator('.panel h2')).toHaveText('What residents said');
+    await expect(page.locator('canvas.mapcanvas')).not.toHaveAttribute('data-callout');
     // At night everyone is at home, so a resident's tile is known from the API.
     await goToQuarter(page, 3);
     const runs: { run_id: string; name: string | null }[] = await (await request.get(`${API}/runs`)).json();
