@@ -426,7 +426,7 @@ Tell the owner (for the frontend session): the commit hash of Step 5, the run id
   - `RunRequest.map_seed/map_width/map_height: int | None = None`.
   - `e2.E2_LAYOUT = "town2"`.
 
-- [ ] **Step 1: Re-pin the tests (they fail until Step 4)**
+- [x] **Step 1: Re-pin the tests (they fail until Step 4)**
 
 - `test_scenarios.py`: `CITY = town2_map()`; replace `test_pinned_placements_are_the_documented_ones` with `test_pinned_placements_follow_the_rules`: `(ROADBLOCK_TILE, CONSTRUCTION_PLACE, CLOSURE_TILES) == stage3_pins(CITY)`, `SCENARIO_A_TILES == scenario_a_tiles(CITY)`, `SCENARIO_B_TILES == scenario_b_tiles(CITY)`, `CITY.xy(ROADBLOCK_TILE) == (20, 15)`. The parametrized validity test then covers all four scenarios.
 - `test_api.py`, `test_api_product.py`, `test_resume.py`, `test_decision_loop.py`: `CITY = town2_map()`; every `CITY.tile(15, 10)` becomes `ROADBLOCK_TILE`. In `test_api_product.py`, `CLOSURE["tiles"] = list(CLOSURE_TILES)` and `bent = [CLOSURE_TILES[0], ROADBLOCK_TILE]`. In `test_decision_loop._scenario`, scan `x in range(cx - 6, cx + 7)`, `y in range(cy - 5, cy + 6)` with `cx, cy = CITY.xy(ROADBLOCK_TILE)` (the same window around the centre as before).
@@ -457,26 +457,26 @@ def test_a_grid_size_the_grid_cannot_make_is_refused(client):
 
 - `test_e2.py`: `test_a_grid_town_run_is_not_e2_data`: insert a `runs` row (as `test_a_replay_takes_its_cost...` does) whose `config_json` is the scripted run's record with `map = {"seed": 1, "width": 31, "height": 21, "block": 10}`; `"grid: on the grid town, not town2"` is in `data_problems(conn, ["grid"])`.
 
-- [ ] **Step 2: Run to see them fail**
+- [x] **Step 2: Run to see them fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_scenarios.py tests/test_api_product.py -q`
 Expected: FAIL (`ImportError: SCENARIO_A_TILES`; the POST tests get 400 or the grid config).
 
-- [ ] **Step 3: Pin the scenarios by rule**
+- [x] **Step 3: Pin the scenarios by rule**
 
 Run: `.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); from town2_rules import *; from sandbox.domain.citymap import town2_map as t; c = t(); print(stage3_pins(c), scenario_a_tiles(c), scenario_b_tiles(c), [c.xy(x) for x in scenario_b_tiles(c)])"`
 Write the printed values into `scenarios.py` as constants (not computed at import). Rewrite the module docstring: each placement with tile, (x, y) and rule, the 31 x 21 pins (325, 77, 237/268/299) kept as history, and A and B as "UAT recordings: one four-tile road closure, severity 0.8, ticks 8-47".
 
-- [ ] **Step 4: Implement the switch**
+- [x] **Step 4: Implement the switch**
 
 `RunConfig` defaults as in Interfaces. `jobs.run_config` no longer builds a city; it refuses any of `map_seed`, `map_width`, `map_height` that is given and differs from 1, 41, 31 with `RequestError("setup: new runs use the fixed 41 x 31 town on map seed 1; leave out " + names)`, and builds `RunConfig` without map arguments. `RunRequest` map fields become `int | None = Field(default=None, ...)`, description "Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted)". The CLI drops the three map flags; `--roadblock` bounds use `TOWN2_WIDTH`, `TOWN2_HEIGHT`; the `--scenario` map check goes. `e2.data_problems` adds a problem `f"{run_id}: on the {layout} town, not {E2_LAYOUT}"` when `record["map"].get("layout", "grid") != E2_LAYOUT`. Rename the grid constants.
 
-- [ ] **Step 5: Regenerate types and run everything**
+- [x] **Step 5: Regenerate types and run everything**
 
 Run: `.venv/Scripts/python.exe scripts/gen_types.py && .venv/Scripts/python.exe -m pytest -q && .venv/Scripts/python.exe -m ruff check src tests scripts`
 Expected: all pass, ruff clean. A further failure in a test that pins a grid-specific count (for example in `test_review_fixes.py` or `test_gate_checks.py`) is re-pinned from the town2 run with its docstring's numbers updated; never by loosening the assertion. Report each such change in the commit body.
 
-- [ ] **Step 6: Commit on this session's branch**
+- [x] **Step 6: Commit on this session's branch**
 
 ```bash
 git add src tests frontend/src/generated/types.ts
@@ -502,7 +502,7 @@ git commit -m "Make town2 the town for every new run and re-pin the scenarios on
   - `choose_traffic(measured: dict[int, dict[str, float]], reference: dict[str, float]) -> int`: smallest `round(|before - ref| + |closure - ref|, 4)`, ties to the smaller number.
   - `main(argv)` with subcommands `tune` and `scenarios` (Task 6).
 
-- [ ] **Step 1: Write the failing tests** (load the script as `tests/test_traffic_experiment.py` does)
+- [x] **Step 1: Write the failing tests** (load the script as `tests/test_traffic_experiment.py` does)
 
 ```python
 def test_choose_traffic_takes_the_closest_and_the_smaller_on_a_tie():
@@ -521,26 +521,26 @@ def test_late_shares_count_resident_trips_four_or_more_steps_late(tmp_path):
     assert shares["day"] is None and shares["closure"] is None
 ```
 
-- [ ] **Step 2: Run to see them fail**
+- [x] **Step 2: Run to see them fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_town2_checks.py -q`
 Expected: FAIL, script file not found.
 
-- [ ] **Step 3: Implement `scripts/town2_checks.py`**
+- [x] **Step 3: Implement `scripts/town2_checks.py`**
 
 Docstring: free (decider `none`, distance rule on, synthetic respondents, no model call); the selection rule above, fixed before any measurement. `tune` makes runs in a fresh `tempfile.mkdtemp()` database: the reference (grid 31 x 21 every 10, `n_traffic=30`, `GRID_STAGE3`, seeds 1-3) and town2 with each candidate (`scenario("stage3")`, seeds 1-3); for each, per-seed and mean `late_shares` and `mean_index(conn, id, (8, 119))`; the target is the reference measured in the same invocation; prints a markdown table and the chosen number; writes the `"tune"` key of `docs/town2-checks.json` (read, update, write). `late_shares` is one `AVG(lost >= 4)` query per window.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_town2_checks.py -q`
 Expected: PASS.
 
-- [ ] **Step 5: Tune (free, about 27 runs; run in the background)**
+- [x] **Step 5: Tune (free, about 27 runs; run in the background)**
 
 Run: `.venv/Scripts/python.exe scripts/town2_checks.py tune`
 Expected: a table with the grid reference row near the recorded values (before 4%, closure 39%, day 24%, index 21.3; docs/town-31x21-runs.md) and one row per candidate, then `chosen: N`. If the reference is more than 1 point off those values, keep going (the target is the measured reference) and say so in the docs. If even 100 stays below the reference, stop and report to the owner (`RunRequest.traffic` allows at most 100).
 
-- [ ] **Step 6: Set N everywhere and pin it**
+- [x] **Step 6: Set N everywhere and pin it**
 
 Set `RunConfig.n_traffic`, `RunRequest.traffic` default, the CLI `--traffic` default and `E2_TRAFFIC` to N (update the `RunConfig` comment: "30 until 2026-11-18; N since, tuned on town2"). Add to `tests/test_town2_checks.py`, with N written as the literal number:
 
@@ -550,11 +550,11 @@ def test_the_traffic_defaults_agree():
     assert _parser().parse_args(["run"]).traffic == N
 ```
 
-- [ ] **Step 7: Record and verify**
+- [x] **Step 7: Record and verify**
 
 Create `docs/town2-runs.md` with a "Traffic-only residents" section: the rule, the table from Step 5, the chosen N, commit and date. Run: `.venv/Scripts/python.exe scripts/gen_types.py && .venv/Scripts/python.exe -m pytest -q`. Expected: all pass (pinned fingerprints set `n_traffic=30` explicitly, so none move).
 
-- [ ] **Step 8: Commit on this session's branch**
+- [x] **Step 8: Commit on this session's branch**
 
 ```bash
 git add scripts/town2_checks.py tests/test_town2_checks.py src docs/town2-runs.md docs/town2-checks.json frontend/src/generated/types.ts
@@ -573,7 +573,7 @@ git commit -m "Tune traffic-only residents to N on town2 with free distance-rule
 - Consumes: `scenario("stage3" | "scenario-a" | "scenario-b")`, `late_shares`, `mean_index`, the defaults of Task 5.
 - Produces: `scenario_checks(db_path: Path) -> dict` and the `"scenarios"` key of `docs/town2-checks.json`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 def test_the_scenario_checks_name_every_scenario(monkeypatch, tmp_path):
@@ -583,21 +583,21 @@ def test_the_scenario_checks_name_every_scenario(monkeypatch, tmp_path):
     assert set(result["stage3"]) == {"1", "2", "3"}
 ```
 
-- [ ] **Step 2: Run to see it fail**
+- [x] **Step 2: Run to see it fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_town2_checks.py -q -k scenario_checks`
 Expected: FAIL, `AttributeError: scenario_checks`.
 
-- [ ] **Step 3: Implement `scenario_checks`**
+- [x] **Step 3: Implement `scenario_checks`**
 
 Seed 1, default `RunConfig` (town2, N): `scenario-a`, `scenario-b` and no disruption, each with `mean_index` over ticks 8-47 ("index during the closure", as docs/town-31x21-runs.md); `stage3` seeds 1-3 with `mean_index` 8-119 and `late_shares`. `TICKS = 120` module constant; windows past the run end give `None`. The `scenarios` subcommand prints the table and writes its key.
 
-- [ ] **Step 4: Run the tests, then the free check**
+- [x] **Step 4: Run the tests, then the free check**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_town2_checks.py -q && .venv/Scripts/python.exe scripts/town2_checks.py scenarios`
 Expected: tests pass; the check prints A, B and none indexes and expects A > B > none, as on the 31 x 21 town (23.0, 9.7, 5.2 with 60 traffic-only). If the order differs, stop and report it to the owner; do not change a rule, a pin or the layout to fix it.
 
-- [ ] **Step 5: Check that an old run still replays exactly (free)**
+- [x] **Step 5: Check that an old run still replays exactly (free)**
 
 Pick the newest complete grid run with decider `live` whose `code_version` equals this code's `CODE_VERSION`:
 
@@ -609,18 +609,18 @@ sqlite3 "$TMP/replay-check.db" "SELECT run_id, final_fingerprint FROM runs WHERE
 
 (Use Python's `sqlite3` module if the CLI is missing. Replay reuses the stored replies and makes no model call; the copy keeps the owner's run list clean.) Expected: `status: complete` and the source run's final fingerprint. If no stored live run matches the current code version, record that and rely on the Task 2 and Task 4 tests.
 
-- [ ] **Step 6: Write the record**
+- [x] **Step 6: Write the record**
 
 - `docs/town2-runs.md`: add "Layout" (the `ROWS` picture in a code block, street and named-place list, place counts by kind, `TOWN2_FINGERPRINT`), "Pinned placements" (stage3, A, B with tiles, (x, y) and rule), "Free checks" (the Step 4 table) and "Old runs" (the Step 5 run ids and fingerprint).
 - `docs/stage3-scenario.md`: a new amendment at the top in the style of the 2026-11-06 one: "Amended 2026-11-18, before any E2 run on it: the town2 layout", with the re-pinned table (id, kind, severity, where, ticks), the rules as written in `tests/town2_rules.py`, N traffic-only residents, and Scenario A and B.
 - `docs/e2-patterns-preregistration.md`: "## Addendum 5 (2026-11-18, before any E2 run on it): the town2 layout; N traffic-only agents", in the style of Addenda 3 and 4: the town (41 x 31, hand-authored, map seed 1 kinds, fingerprint, roundabouts, curves, cul-de-sac; road closures still straight runs); the population (40 agents plus N traffic-only, chosen by the stated rule, with the before/closure figures); the re-pinned placements (`docs/stage3-scenario.md`); `E2_LAYOUT` and `E2_TRAFFIC` in `data_problems`; street and place names are display data that never enter a prompt; prompt, decision rules and constants unchanged, and no pattern, cell or threshold changes; before E2 on this town the live gate (seeds 1-3), seeds 4 and 5 and the memory-off arm (seeds 1-3) are run on it, each paid run with the owner's go.
 
-- [ ] **Step 7: Full check**
+- [x] **Step 7: Full check**
 
 Run: `.venv/Scripts/python.exe -m pytest -q && .venv/Scripts/python.exe -m ruff check src tests scripts && .venv/Scripts/python.exe scripts/gen_types.py --check`
 Expected: all pass, ruff clean, types up to date.
 
-- [ ] **Step 8: Commit on this session's branch**
+- [x] **Step 8: Commit on this session's branch**
 
 ```bash
 git add scripts/town2_checks.py tests/test_town2_checks.py docs/town2-runs.md docs/town2-checks.json docs/stage3-scenario.md docs/e2-patterns-preregistration.md
