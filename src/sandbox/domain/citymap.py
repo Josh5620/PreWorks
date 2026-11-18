@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 
 from sandbox.domain.rng import stream
+from sandbox.domain.town2 import ROWS
 
 
 class Tile(IntEnum):
@@ -48,6 +49,12 @@ KIND_WEIGHTS: dict[PlaceKind, float] = {
 TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK = 31, 21, 10
 # Runs recorded before then store no block size; their town had a road every 5 tiles.
 OLD_BLOCK = 5
+
+# Map layouts a run's config can name (map.layout; absent means "grid"). New runs use the
+# hand-authored town2 (decided 2026-11-18); every run stored before it keeps the grid.
+LAYOUTS = ("grid", "town2")
+TOWN_LAYOUT = "town2"
+TOWN2_WIDTH, TOWN2_HEIGHT, TOWN2_SEED = 41, 31, 1
 
 
 class MapError(ValueError):
@@ -182,6 +189,42 @@ def generate_map(
     city = CityMap(width, height, tuple(tiles), tuple(places))
     _check(city)
     return city
+
+
+def town2_map() -> CityMap:
+    """The hand-authored town2 street plan (town2.ROWS), with kinds from map seed 1."""
+    width, height = TOWN2_WIDTH, TOWN2_HEIGHT
+    tiles = [
+        Tile.ROAD if ch.isupper() else Tile.BUILDING if ch == "." else Tile.EMPTY
+        for row in ROWS
+        for ch in row
+    ]
+    rng = stream(TOWN2_SEED, "map")
+    places: list[Place] = []
+    for tile, kind in enumerate(tiles):
+        if kind != Tile.BUILDING:
+            continue
+        x, y = tile % width, tile // width
+        entrances = [n for n in _orthogonal(x, y, width, height) if tiles[n] == Tile.ROAD]
+        if not entrances:
+            raise MapError(f"the lot at ({x}, {y}) has no road entrance")
+        place_kind = rng.choices(list(KIND_WEIGHTS), weights=list(KIND_WEIGHTS.values()))[0]
+        places.append(Place(len(places), place_kind, tile, tuple(entrances)))
+
+    city = CityMap(width, height, tuple(tiles), tuple(places))
+    _check(city)
+    return city
+
+
+def build_map(layout: str, seed: int, width: int, height: int, block: int | None) -> CityMap:
+    """The town a run's map settings name: the seeded grid, or the fixed town2."""
+    if layout == "grid":
+        return generate_map(seed, width=width, height=height, block=block)
+    if layout == "town2":
+        if (seed, width, height, block) != (TOWN2_SEED, TOWN2_WIDTH, TOWN2_HEIGHT, None):
+            raise MapError("the town2 layout is 41 x 31 on map seed 1 with no block size")
+        return town2_map()
+    raise MapError(f"unknown map layout {layout!r}; known: {LAYOUTS}")
 
 
 def _orthogonal(x: int, y: int, width: int, height: int) -> list[int]:
