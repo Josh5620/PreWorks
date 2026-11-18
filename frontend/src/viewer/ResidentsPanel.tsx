@@ -140,7 +140,7 @@ interface Props {
   focusKey: number;
 }
 
-/** The side panel: what residents decided now, or one resident's story so far. */
+/** The side panel: what residents said now, or one resident's story so far. */
 function ResidentsPanel(p: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [showAll, setShowAll] = useState(false);
@@ -183,7 +183,7 @@ function ResidentsPanel(p: Props) {
       <header>
         <div>
           <h2 ref={heading} tabIndex={-1}>
-            What residents decided
+            What residents said
           </h2>
           <div className="when mono">{tickLabel(p.tick)}</div>
         </div>
@@ -237,7 +237,7 @@ function ResidentsPanel(p: Props) {
           </h2>
           <div className="here">{p.where}</div>
         </div>
-        <button type="button" className="iconbtn" aria-label="Back to what residents decided" onClick={() => p.onSelect(null)}>
+        <button type="button" className="iconbtn" aria-label="Back to what residents said" onClick={() => p.onSelect(null)}>
           <Icon name="close" />
         </button>
         {finder}

@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { KIND_LABELS, dayOf, isNight, tickLabel, type ConfigDisruption } from '../api';
+import { KIND_LABELS, isNight, tickLabel, type ConfigDisruption } from '../api';
 import { token } from '../lib/colour';
-import { Icon, SignIcon, type SignName } from '../ui/Icons';
+import { Icon, SignIcon } from '../ui/Icons';
 
 export const SPEEDS = [
   { value: 4, label: '1x' },
@@ -9,7 +9,6 @@ export const SPEEDS = [
   { value: 16, label: '4x' },
   { value: 32, label: '8x' },
 ];
-const SIGN: Record<ConfigDisruption['kind'], SignName> = { roadblock: 'rb', road_closure: 'cl', construction: 'cn' };
 
 interface Props {
   nTicks: number;
@@ -32,7 +31,7 @@ interface Props {
   onSpeed: (v: number) => void;
   /** Seek to a tick and step (from the timeline). */
   onSeek: (tick: number, step: number) => void;
-  /** Jump to a moment (chips, keys): lands mid-quarter-day so people are out. */
+  /** Jump to a moment (the worst-moment chip, keys). */
   onJump: (tick: number) => void;
 }
 
@@ -49,7 +48,7 @@ const PAD_R = 6;
 const TOP = 8;
 const LINE_H = 46;
 
-/** The time bar: play, step and speed, jump chips, and the index over the run as a keyboard slider. */
+/** The time bar: play, step and speed, the worst-moment chip, and the index over the run as a keyboard slider. */
 function TimeBar(p: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(700);
@@ -172,7 +171,6 @@ function TimeBar(p: Props) {
     p.onJump(Math.max(0, Math.min(p.done - 1, t)));
   };
 
-  const starts = [...p.disruptions].sort((a, b) => a.start_tick - b.start_tick);
   return (
     <section className="timebar" aria-label="Playback">
       <div className="controls">
@@ -198,23 +196,6 @@ function TimeBar(p: Props) {
       <div className="track">
         {p.statusRow}
         <div className="jumps">
-          <span>Jump to</span>
-          {starts.map((d, i) => {
-            const ready = d.start_tick < p.done;
-            return (
-              <button
-                key={i}
-                type="button"
-                className="jump"
-                disabled={!ready}
-                aria-label={`Jump to when the ${KIND_LABELS[d.kind].toLowerCase()} starts, ${tickLabel(d.start_tick).toLowerCase()}`}
-                onClick={() => p.onJump(d.start_tick)}
-              >
-                <SignIcon name={SIGN[d.kind]} />
-                {KIND_LABELS[d.kind]} · day {dayOf(d.start_tick)}
-              </button>
-            );
-          })}
           {p.peak !== null && (
             <button
               type="button"

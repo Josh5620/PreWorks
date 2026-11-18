@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KIND_LABELS,
   dayOf,
@@ -32,6 +32,7 @@ import { useToast } from '../ui/toast';
 import MapStage, { type Insets, type WorstBlock } from '../viewer/MapStage';
 import TimeBar, { SPEEDS } from '../viewer/TimeBar';
 import ResidentsPanel from '../viewer/ResidentsPanel';
+import DisruptionList from '../viewer/DisruptionList';
 import { MapKey, RunDetails, usePopover } from '../viewer/Popovers';
 import { useTickData } from '../viewer/useTickData';
 import '../styles/viewer.css';
@@ -40,21 +41,9 @@ const STEPS = 60;
 const LAST_STEP = STEPS - 0.001;
 const UPSET = 0.5;
 const FIRST_NIGHT = 3;
-
-/** Watches an element's size. */
-function useSize(ref: RefObject<HTMLElement>, ready: boolean): { w: number; h: number } {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const read = () => setSize({ w: el.offsetWidth, h: el.offsetHeight });
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    read();
-    return () => ro.disconnect();
-  }, [ref, ready]);
-  return size;
-}
+const STATCOL_W = 200;
+// The map fills its cell, clear of the stats column floating at its top left.
+const INSETS: Insets = { top: 16, right: 16, bottom: 16, left: STATCOL_W + 32 };
 
 /** The nearest disruption to a spot, as "road closure". */
 function nearestKind(map: CityMap, at: [number, number], list: NonNullable<RunStatusResponse['config']['disruptions']>) {
@@ -243,9 +232,14 @@ export default function ViewerPage({ runId }: { runId: string }) {
     else setHeldTick((h) => h ?? posRef.current.t);
   }, [holding, playing]);
 
+  // A finished run opens paused on its worst moment; pressing play then starts from the beginning,
+  // unless the reader has moved somewhere else first.
+  const opened = useRef(false);
+  const fromStart = useRef(false);
   const clamp = useCallback((t: number) => Math.max(0, Math.min(done - 1, t)), [done]);
   const seek = useCallback(
     (t: number, s = 0) => {
+      fromStart.current = false;
       const tt = clamp(t);
       setPos({ t: tt, s });
       setHeldTick((h) => (h === null ? null : tt));
@@ -272,9 +266,20 @@ export default function ViewerPage({ runId }: { runId: string }) {
       return;
     }
     const p = posRef.current;
-    if (p.t >= done - 1 && (isNight(p.t) || p.s >= LAST_STEP)) setPos({ t: 0, s: 0 });
+    if (fromStart.current || (p.t >= done - 1 && (isNight(p.t) || p.s >= LAST_STEP))) setPos({ t: 0, s: 0 });
+    fromStart.current = false;
     setPlaying(true);
   }, [playing, done, tell]);
+
+  useEffect(() => {
+    if (opened.current || !run) return;
+    if (isLive) opened.current = true;
+    else if (peak !== null) {
+      opened.current = true;
+      jump(peak);
+      fromStart.current = true;
+    }
+  }, [run, isLive, peak, jump]);
 
   // Playback: steps advance with time, a night holds briefly, and it waits when the next quarter-day isn't loaded.
   // The loop reads the latest values through a ref so it only restarts on play, pause or a new speed.
@@ -443,19 +448,6 @@ export default function ViewerPage({ runId }: { runId: string }) {
     return { bx: best.bx, by: best.by, label: near ? `Most upset: homes near the ${near.kind}` : 'Most upset: these homes' };
   }, [peak, pos.t, map, homes, places, cur, disruptions]);
 
-  // Measure the floating pieces so the map fits in the space between them.
-  const ready = !!(run && map && done > 0);
-  const topRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const top = useSize(topRef, ready);
-  const bar = useSize(barRef, ready);
-  const panel = useSize(panelRef, ready);
-  const insets: Insets = useMemo(
-    () => ({ top: 16 + top.h + 14, right: 16 + panel.w + 22, bottom: 16 + bar.h + 14, left: 22 }),
-    [top.h, panel.w, bar.h],
-  );
-
   // The run plate and Export on the header band.
   const details = usePopover();
   useBandExtra(
@@ -612,67 +604,69 @@ export default function ViewerPage({ runId }: { runId: string }) {
           : null;
 
   return (
-    <div className="stage">
-      <MapStage
-        map={map}
-        disruptions={disruptions}
-        tick={pos.t}
-        step={pos.s}
-        frame={cur?.frame ?? null}
-        agents={cur?.agents ?? null}
-        homes={homes}
-        selected={selected}
-        worst={worst}
-        insets={insets}
-        numbered={disruptions.length > 1}
-        onPick={pick}
-        label={`Map of the town, ${tickLabel(pos.t).toLowerCase()}: ${counts.moving} residents on the move, ${counts.upset} upset.`}
-      />
+    <div className="stage viewer">
+      <div className="mapcell">
+        <MapStage
+          map={map}
+          disruptions={disruptions}
+          tick={pos.t}
+          step={pos.s}
+          frame={cur?.frame ?? null}
+          agents={cur?.agents ?? null}
+          homes={homes}
+          selected={selected}
+          worst={worst}
+          insets={INSETS}
+          numbered={disruptions.length > 1}
+          onPick={pick}
+          label={`Map of the town, ${tickLabel(pos.t).toLowerCase()}: ${counts.moving} residents on the move, ${counts.upset} upset.`}
+        />
 
-      <div className="toprow" ref={topRef}>
-        <section className="sign navy town" aria-label="The town now">
-          <div className="row">
+        <section className="statcol" aria-label="The town now" style={{ width: STATCOL_W }}>
+          <div className="ix">
             <span className="lab">Disruption index</span>
-            <span className="val num">
+            <span className="big num">
               <b>{value === undefined ? '–' : Math.round(value)}</b>
               <small>of 100</small>
             </span>
+            <p className="hint">How upset the whole town is, 0 to 100. Higher is worse.</p>
           </div>
-          <div className="row">
-            <span className="lab">Upset residents</span>
-            <span className="val num">
-              <b>{cur ? counts.upset : '–'}</b>
-              <small>of {counts.total}</small>
-            </span>
-          </div>
-          <div className="row">
-            <span className="lab">On the move</span>
-            <span className="val num">
-              <b>{cur ? counts.moving : '–'}</b>
-            </span>
-          </div>
-          {(run?.config.n_traffic ?? 0) > 0 && (
-            <div className="row">
-              <span className="lab">Traffic only (grey, no AI)</span>
-              <span className="val num">
-                <b>{run?.config.n_traffic}</b>
-              </span>
+          <dl className="counts">
+            <div>
+              <dt>Upset residents</dt>
+              <dd className="num">
+                <b>{cur ? counts.upset : '–'}</b> of {counts.total}
+              </dd>
             </div>
-          )}
+            <div>
+              <dt>On the move</dt>
+              <dd className="num">
+                <b>{cur ? counts.moving : '–'}</b>
+              </dd>
+            </div>
+            {(run.config.n_traffic ?? 0) > 0 && (
+              <div>
+                <dt>Traffic only (grey, no AI)</dt>
+                <dd className="num">
+                  <b>{run.config.n_traffic}</b>
+                </dd>
+              </div>
+            )}
+          </dl>
+          <div className="when">
+            <b className="num">Day {dayOf(pos.t)}</b>
+            <span>{phaseOf(pos.t)}</span>
+          </div>
           <div className="key" aria-hidden="true">
-            <span>Calm</span>
             <span className="ramp">
               {upsetRamp().map((c) => (
                 <i key={c} style={{ background: c }} />
               ))}
             </span>
-            <span>Very upset</span>
-          </div>
-        </section>
-        <section className="sign white day" aria-label="Time">
-          <div className="when">
-            <b className="num">Day {dayOf(pos.t)}</b>
-            <span>{phaseOf(pos.t)}</span>
+            <span className="ends">
+              <span>Calm</span>
+              <span>Very upset</span>
+            </span>
           </div>
           <div className="keywrap">
             <button
@@ -694,7 +688,41 @@ export default function ViewerPage({ runId }: { runId: string }) {
         </section>
       </div>
 
-      <div className="panelwrap" ref={panelRef} style={{ top: 16 + top.h + 12 }}>
+      <TimeBar
+        nTicks={nTicks}
+        done={done}
+        tick={pos.t}
+        step={pos.s}
+        playing={playing}
+        speed={speed}
+        index={index}
+        peak={isLive ? null : peak}
+        disruptions={disruptions}
+        notRun={run.status === 'stopped' ? 'Not run: stopped' : run.status === 'failed' ? 'Not run: the run failed' : 'Not run yet'}
+        statusRow={
+          liveRow ??
+          (notice ? (
+            <div className="statusrow">
+              <span className={notice.pill === 'Failed' ? 'pill failed' : 'pill'}>{notice.pill}</span>
+              <span className="txt">{notice.text}</span>
+              <a className="lnk" href={href({ name: 'new', from: run.run_id })}>
+                Reuse these settings
+              </a>
+            </div>
+          ) : (
+            finishedRow
+          ))
+        }
+        onPlay={togglePlay}
+        onBack={onBack}
+        onForward={onForward}
+        onSpeed={setSpeed}
+        onSeek={seek}
+        onJump={jump}
+      />
+
+      <div className="sidecol">
+        <DisruptionList map={map} disruptions={disruptions} tick={pos.t} done={done} onJump={jump} />
         <ResidentsPanel
           runId={runId}
           map={map}
@@ -714,41 +742,6 @@ export default function ViewerPage({ runId }: { runId: string }) {
           onCatchUp={onCatchUp}
           onHold={setHolding}
           focusKey={focusKey}
-        />
-      </div>
-
-      <div className="barwrap" ref={barRef} style={{ right: 16 + panel.w + 12 }}>
-        <TimeBar
-          nTicks={nTicks}
-          done={done}
-          tick={pos.t}
-          step={pos.s}
-          playing={playing}
-          speed={speed}
-          index={index}
-          peak={isLive ? null : peak}
-          disruptions={disruptions}
-          notRun={run.status === 'stopped' ? 'Not run: stopped' : run.status === 'failed' ? 'Not run: the run failed' : 'Not run yet'}
-          statusRow={
-            liveRow ??
-            (notice ? (
-              <div className="statusrow">
-                <span className={notice.pill === 'Failed' ? 'pill failed' : 'pill'}>{notice.pill}</span>
-                <span className="txt">{notice.text}</span>
-                <a className="lnk" href={href({ name: 'new', from: run.run_id })}>
-                  Reuse these settings
-                </a>
-              </div>
-            ) : (
-              finishedRow
-            ))
-          }
-          onPlay={togglePlay}
-          onBack={onBack}
-          onForward={onForward}
-          onSpeed={setSpeed}
-          onSeek={seek}
-          onJump={jump}
         />
       </div>
 

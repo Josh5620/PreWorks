@@ -243,6 +243,9 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   await test.step('8. Say how upset the town was, and when it was worst', async () => {
     await page.getByRole('button', { name: /Jump to the worst moment/ }).click();
     await expect(page.getByRole('region', { name: 'The town now' })).toContainText('Disruption index');
+    await expect(page.getByRole('region', { name: 'The town now' })).toContainText('How upset the whole town is');
+    await expect(page.getByRole('region', { name: 'Disruptions' }).getByRole('button')).toHaveCount(2);
+    await fits1366(page);
     await shot(page, 'viewer');
   });
 
@@ -252,6 +255,11 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();
     await page.getByRole('link', { name: 'Scenario A', exact: true }).click();
     await expect(page.locator('button.runplate')).toContainText('Scenario A');
+    const peakA = await peakTick(request, 'Scenario A');
+    await expect(page.locator('.readout')).toContainText(`Quarter-day ${peakA + 1} of`);
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('.readout')).toContainText('Quarter-day 1 of');
+    await page.getByRole('button', { name: 'Pause' }).click();
     await goToQuarter(page, 8);
     const first = page.locator('.panel .entry').first();
     await expect(first).toBeVisible({ timeout: 15_000 });
@@ -267,8 +275,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   });
 
   await test.step('A resident can also be picked by clicking them on the map', async () => {
-    await page.getByRole('button', { name: 'Back to what residents decided' }).click();
-    await expect(page.locator('.panel h2')).toHaveText('What residents decided');
+    await page.getByRole('button', { name: 'Back to what residents said' }).click();
+    await expect(page.locator('.panel h2')).toHaveText('What residents said');
     // At night everyone is at home, so a resident's tile is known from the API.
     await goToQuarter(page, 3);
     const runs: { run_id: string; name: string | null }[] = await (await request.get(`${API}/runs`)).json();

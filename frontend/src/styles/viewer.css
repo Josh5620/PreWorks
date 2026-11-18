@@ -1,9 +1,22 @@
-/* The run viewer: the map fills the stage; signs, the residents panel and the time bar float on it. */
+/* The run viewer: the map with its time bar on the left, disruptions and residents in a column on the right.
+   .stage, .mapcanvas and .toprow are shared with New run, whose stage still floats its pieces on the map. */
 .stage {
   position: relative;
   height: calc(100vh - var(--band-h));
   overflow: hidden;
   background: var(--ground);
+}
+.stage.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-w);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.mapcell {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
 }
 .mapcanvas {
   position: absolute;
@@ -95,7 +108,7 @@ button.runplate[aria-expanded='true'] {
   padding-top: 14px;
 }
 
-/* ---------- top row of signs ---------- */
+/* ---------- New run's top row of signs ---------- */
 .toprow {
   position: absolute;
   left: 16px;
@@ -110,95 +123,108 @@ button.runplate[aria-expanded='true'] {
 .toprow > * {
   pointer-events: auto;
 }
-.town {
-  display: flex;
-  align-items: center;
-  padding: 9px 16px;
-  flex: none;
+
+/* ---------- the town now: a column floating at the map's top left ---------- */
+.statcol {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 6;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--paper);
+  border: 1px solid var(--hair);
+  border-radius: 6px;
 }
-.town .row {
+.statcol .lab {
+  display: block;
+  font: 600 13px/1.2 var(--ui);
+  color: var(--ink-2);
+}
+.statcol .big {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 0 13px;
-  border-left: 1px solid rgba(255, 255, 255, 0.35);
+  gap: 4px;
+  margin-top: 4px;
 }
-.town .row:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-.town .lab {
-  font: 500 13px/1.1 var(--ui);
-  color: rgba(255, 255, 255, 0.7);
-  white-space: nowrap;
-}
-.town .val {
-  font: 600 24px/1 var(--ui);
+.statcol .big b {
+  font: 700 28px/1 var(--ui);
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
-.town .val b {
-  font-weight: 600;
-  display: inline-block;
-  min-width: 2ch;
-  text-align: right;
-}
-.town .val small {
+.statcol .big small {
   font: 400 12px/1 var(--ui);
-  color: rgba(255, 255, 255, 0.7);
-  margin-left: 4px;
+  color: var(--ink-3);
 }
-.town .key {
+.statcol .hint {
+  font: 400 12px/1.4 var(--ui);
+  color: var(--ink-3);
+  margin-top: 8px;
+}
+.statcol .counts,
+.statcol .when {
+  border-top: 1px solid var(--divider);
+  padding-top: 12px;
+}
+.statcol .counts {
+  display: grid;
+  gap: 8px;
+}
+.statcol .counts > div {
   display: flex;
-  align-items: center;
-  gap: 7px;
-  padding-left: 13px;
-  border-left: 1px solid rgba(255, 255, 255, 0.35);
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
 }
-.town .key > span:not(.ramp) {
-  font: 400 11px/1 var(--mono);
-  color: rgba(255, 255, 255, 0.7);
+.statcol dt {
+  font: 400 13px/1.3 var(--ui);
+  color: var(--ink-2);
+}
+.statcol dd {
+  font: 400 12px/1.3 var(--ui);
+  color: var(--ink-3);
   white-space: nowrap;
 }
-.town .ramp {
+.statcol dd b {
+  font: 600 15px/1 var(--ui);
+  color: var(--ink);
+}
+.statcol .when {
   display: flex;
-  width: 96px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.statcol .when b {
+  font: 600 17px/1 var(--ui);
+}
+.statcol .when span {
+  font: 400 13px/1 var(--ui);
+  color: var(--ink-2);
+}
+.statcol .key {
+  display: grid;
+  gap: 4px;
+}
+.statcol .ramp {
+  display: flex;
   height: 8px;
   border-radius: 2px;
   overflow: hidden;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(30, 43, 36, 0.18);
 }
-.town .ramp i {
+.statcol .ramp i {
   flex: 1;
 }
-.day {
-  position: relative;
+.statcol .ends {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 9px 12px 9px 14px;
-  flex: none;
-  margin-left: auto;
+  justify-content: space-between;
+  font: 400 11px/1.2 var(--ui);
+  color: var(--ink-3);
 }
-.day .when {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  white-space: nowrap;
-}
-.day .when b {
-  font: 600 26px/1 var(--ui);
-  letter-spacing: -0.01em;
-  display: inline-block;
-  min-width: 5.6ch;
-}
-.day .when span {
-  font: 400 12px/1 var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  display: inline-block;
-  min-width: 7.5ch;
+.statcol .keywrap {
+  position: static;
+  justify-self: start;
 }
 .keywrap {
   position: relative;
@@ -221,10 +247,10 @@ button.runplate[aria-expanded='true'] {
 
 /* ---------- map key ---------- */
 .keypop {
-  top: calc(100% + 14px);
-  right: -16px;
+  top: 0;
+  left: calc(100% + 12px);
   width: 372px;
-  max-height: calc(100vh - var(--band-h) - 112px);
+  max-height: calc(100vh - var(--band-h) - 32px);
   overflow: auto;
   padding: 16px 18px;
   display: grid;
@@ -281,21 +307,92 @@ button.runplate[aria-expanded='true'] {
   justify-self: start;
 }
 
-/* ---------- residents panel ---------- */
-.panelwrap {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  width: var(--side-w);
-  z-index: 4;
+/* ---------- side column: disruptions, then what residents said ---------- */
+.sidecol {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+  border-left: 1px solid var(--hair);
+}
+.disruptions {
+  flex: none;
+  max-height: 30%;
+  overflow: auto;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--hair);
+}
+.disruptions h2 {
+  font: 650 17px/1.25 var(--ui);
+  letter-spacing: -0.005em;
+  margin-bottom: 8px;
+}
+.disruptions ul {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.disruptions button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  margin: 0 -8px;
+  box-sizing: content-box;
+  border-radius: 6px;
+  text-align: left;
+}
+.disruptions button:hover:not(:disabled) {
+  background: var(--ground);
+}
+.disruptions button:disabled {
+  cursor: default;
+}
+.disruptions svg.sign-icon {
+  width: 20px;
+  height: 20px;
+}
+.disruptions .what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.disruptions .what b {
+  font: 600 14px/1.25 var(--ui);
+}
+.disruptions button:hover:not(:disabled) .what b {
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.disruptions .what span {
+  font: 400 12px/1.3 var(--ui);
+  color: var(--ink-3);
+}
+.disruptions .stateword {
+  font: 500 12px/1 var(--ui);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.disruptions .stateword.on {
+  color: var(--ink);
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.disruptions .empty {
+  font-size: 14px;
+  color: var(--ink-2);
 }
 .panel {
   flex: 1;
   min-height: 0;
-  background: #fff;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
+  background: var(--paper);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -609,22 +706,19 @@ details.about[open] summary::before {
   font: 500 14px/1.25 var(--ui);
 }
 
-/* ---------- time bar ---------- */
-.barwrap {
-  position: absolute;
-  left: 16px;
-  bottom: 16px;
-  z-index: 5;
-  min-width: 0;
+/* ---------- time bar, under the map ---------- */
+.stage > .timebar {
+  grid-column: 1;
+  grid-row: 2;
 }
 .timebar {
-  background: #fff;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
+  background: var(--paper);
+  border-top: 1px solid var(--hair);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 18px;
-  padding: 12px 18px 12px 14px;
+  gap: 16px;
+  padding: 12px 16px;
+  min-width: 0;
 }
 .controls {
   display: flex;
