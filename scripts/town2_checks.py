@@ -8,7 +8,11 @@ during the closure (ticks 60-89). The selection rule was fixed before any measur
 the candidates, the one with the smallest round(|before - ref| + |closure - ref|, 4), ties to
 the smaller number. Results go to the "tune" key of docs/town2-checks.json.
 
-Usage: python scripts/town2_checks.py tune
+`scenarios` runs town2 at the default traffic-only number with no model call: scenario-a,
+scenario-b and no disruption (seed 1, mean index over the closure, ticks 8-47), and stage3
+(seeds 1-3, mean index ticks 8-119 and late shares). Results go to the "scenarios" key.
+
+Usage: python scripts/town2_checks.py tune|scenarios
 """
 
 import argparse
@@ -31,6 +35,8 @@ OUT = Path(__file__).resolve().parents[1] / "docs" / "town2-checks.json"
 SEEDS = (1, 2, 3)
 CANDIDATES = (30, 40, 50, 60, 70, 80, 90, 100)
 WINDOWS = {"before": (0, 7), "day": (8, 119), "closure": (60, 89)}
+TICKS = 120  # run length of the scenario checks
+CLOSURE = (8, 47)  # "index during the closure", as docs/town-31x21-runs.md
 LATE = 4  # steps lost on a trip for it to count as late
 
 # stage3 as pinned on the 31 x 21 grid town (2026-11-06 to 2026-11-18).
@@ -119,11 +125,62 @@ def tune() -> int:
     return 0
 
 
+def scenario_checks(db_path: Path) -> dict:
+    def run(label: str, name: str | None, seed: int) -> str:
+        disruptions = scenario(name)[1] if name else ()
+        run_id = f"{label}-{seed}"
+        start_run(
+            db_path, RunConfig(seed=seed, n_ticks=TICKS, disruptions=disruptions), run_id=run_id
+        )
+        return run_id
+
+    result: dict = {}
+    for key, name in (("scenario-a", "scenario-a"), ("scenario-b", "scenario-b"), ("none", None)):
+        run_id = run(key, name, 1)
+        with readers.open_reader(db_path) as conn:
+            result[key] = mean_index(conn, run_id, CLOSURE)
+        print(f"  {key}: {result[key]}", flush=True)
+    result["stage3"] = {}
+    for seed in SEEDS:
+        run_id = run("stage3", "stage3", seed)
+        with readers.open_reader(db_path) as conn:
+            result["stage3"][str(seed)] = {
+                **late_shares(conn, run_id),
+                "index": mean_index(conn, run_id, WINDOWS["day"]),
+            }
+        print(f"  stage3 seed {seed}: {result['stage3'][str(seed)]}", flush=True)
+    return result
+
+
+def scenarios() -> int:
+    workdir = Path(tempfile.mkdtemp())
+    try:
+        result = scenario_checks(workdir / "scenarios.db")
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+    stage3 = result["stage3"].values()
+    mean = {k: _mean([s[k] for s in stage3]) for k in (*WINDOWS, "index")}
+    print("\n| Run | Index |\n|---|---:|")
+    for key in ("scenario-a", "scenario-b", "none"):
+        print(f"| {key} (seed 1, ticks 8-47) | {result[key]:.1f} |")
+    for seed, m in result["stage3"].items():
+        print(f"| stage3 seed {seed} (ticks 8-119) | {m['index']:.1f} |")
+    print(f"| stage3 mean (ticks 8-119) | {mean['index']:.1f} |")
+    shares = (f"{k} {mean[k]:.1%}" for k in WINDOWS)
+    print(f"stage3 late shares (mean of seeds): {', '.join(shares)}")
+    ordered = result["scenario-a"] > result["scenario-b"] > result["none"]
+    print(f"order A > B > none: {'held' if ordered else 'DID NOT HOLD'}")
+    data = json.loads(OUT.read_text()) if OUT.exists() else {}
+    data["scenarios"] = result
+    OUT.write_text(json.dumps(data, indent=2) + "\n")
+    return 0 if ordered else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("tune",))
+    parser.add_argument("command", choices=("tune", "scenarios"))
     args = parser.parse_args(argv)
-    return tune() if args.command == "tune" else 1
+    return tune() if args.command == "tune" else scenarios()
 
 
 if __name__ == "__main__":

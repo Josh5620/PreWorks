@@ -39,3 +39,10 @@ def test_late_shares_count_resident_trips_four_or_more_steps_late(tmp_path):
 def test_the_traffic_defaults_agree():
     assert RunConfig().n_traffic == RunRequest().traffic == E2_TRAFFIC == 30
     assert _parser().parse_args(["run"]).traffic == 30
+
+
+def test_the_scenario_checks_name_every_scenario(monkeypatch, tmp_path):
+    monkeypatch.setattr(tc, "TICKS", 8)  # the run length scenario_checks uses; 120 in real use
+    result = tc.scenario_checks(tmp_path / "s.db")
+    assert set(result) == {"scenario-a", "scenario-b", "none", "stage3"}
+    assert set(result["stage3"]) == {"1", "2", "3"}
