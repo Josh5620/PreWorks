@@ -77,7 +77,7 @@ export function MapKey() {
       <div>
         <h3>Buildings</h3>
         <ul>
-          <KeyRow icon={<span className="sw" style={{ background: 'var(--u3)' }} />}>
+          <KeyRow icon={<span className="sw" style={{ background: 'var(--roof-1)' }} />}>
             {PLACE_KIND_NAMES.home}, shaded in steps by how upset the people living there are
           </KeyRow>
           {(['work', 'shop', 'civic', 'park'] as const).map((k) => (

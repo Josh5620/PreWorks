@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { API, town } from './helpers';
 import { isOldTown, layoutOf, TILE_ROAD, type CityMap } from '../src/api';
 import { roadChains, roundabouts } from '../src/lib/roads';
+import { lotsOf, terraceRuns, variantOf } from '../src/lib/lots';
 import { blankDraft, draftFromRun, problems, stepsDone, toRequest } from '../src/newrun/draft';
 import { homeUpsetOf, peakOf, upsetStep, worstHome } from '../src/lib/upset';
 import { latestQuote } from '../src/lib/words';
@@ -142,6 +143,19 @@ test('roadChains keeps a ring of plain road as one closed chain', () => {
 test('roundabouts finds one- and two-tile islands', () => {
   expect(roundabouts(town(['.....', '.###.', '.#.#.', '.###.', '.....']))).toEqual([{ cx: 2.5, cy: 2.5, r: 1 }]);
   expect(roundabouts(town(['......', '.####.', '.#..#.', '.#..#.', '.####.', '......']))).toEqual([{ cx: 3, cy: 3, r: 1.5 }]);
+});
+test('lotsOf gives every empty tile to the nearest place, the lower id on a tie', () => {
+  const m = town(['#####', '#B..#', '#...#', '#..B#', '#####']);
+  const lots = lotsOf(m);
+  expect([lots[7], lots[17], lots[12], lots[0]]).toEqual([0, 1, 0, -1]);
+});
+test('variantOf is stable and uses every variant', () => {
+  expect(variantOf(7, 3)).toBe(variantOf(7, 3));
+  expect(new Set(Array.from({ length: 50 }, (_, i) => variantOf(i, 3))).size).toBe(3);
+});
+test('terraceRuns finds three homes side by side and ignores pairs', () => {
+  expect(terraceRuns(town(['#####', '#BBB#', '#####']))).toEqual([[0, 1, 2]]);
+  expect(terraceRuns(town(['####', '#BB#', '####']))).toEqual([]);
 });
 test('the grid town is drawn from its road tiles alone', async ({ request }) => {
   const grid: CityMap = await (await request.get(`${API}/map?layout=grid&seed=1&width=31&height=21&block=10`)).json();

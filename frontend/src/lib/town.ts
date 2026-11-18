@@ -3,7 +3,9 @@ import { type CityMap, type ConfigDisruption, type Place } from '../api';
 import { stepColour, token } from './colour';
 import { upsetStep } from './upset';
 import { board, diamond, numberTag, roundel, type SignState } from './draw';
-import { slowTiles, xyOf } from './geometry';
+import { placesById, slowTiles, xyOf } from './geometry';
+import { drawLots, drawPlace, footprint, terraceOf } from './buildings';
+import { lotsOf } from './lots';
 import { roadChains, roadNeighbours, roundabouts, type Chain } from './roads';
 
 export interface Insets {
@@ -125,35 +127,22 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
   }
 }
 
-/** Ground, roads, and buildings by kind, homes tinted by upset. */
+/** Ground, gardens and yards, roads, then buildings, homes tinted by upset. */
 export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w: number, h: number, P: Palette, opts?: TownOpts): void {
-  const { ox, oy, ts } = v;
   ctx.fillStyle = P.ground;
   ctx.fillRect(0, 0, w, h);
+  drawLots(ctx, map, v, lotsOf(map), placesById(map));
   drawRoads(ctx, map, v, P);
-
-  const g = ts * 0.07;
   for (const p of map.places) {
-    const [x0, y0] = xyOf(map, p.building);
-    const x = ox + x0 * ts + g;
-    const y = oy + y0 * ts + g;
-    const s = ts - g * 2;
-    ctx.fillStyle = P.kind[p.kind] ?? P.kind.home;
-    ctx.fillRect(x, y, s, s);
+    drawPlace(ctx, map, v, p, p.kind === 'home' ? terraceOf(map, p.place_id) : null);
     const u = opts?.homeUpset?.get(p.place_id);
     const step = u === undefined ? 0 : upsetStep(u);
     if (step > 0) {
       ctx.save();
       ctx.globalAlpha = 0.3 + 0.12 * step;
       ctx.fillStyle = stepColour(step as 1 | 2 | 3 | 4);
-      ctx.fillRect(x, y, s, s);
+      ctx.fillRect(...footprint(map, v, p.building));
       ctx.restore();
-    }
-    if (p.kind === 'park') {
-      ctx.fillStyle = P.tree;
-      ctx.beginPath();
-      ctx.arc(x + s / 2, y + s / 2, s * 0.22, 0, Math.PI * 2);
-      ctx.fill();
     }
   }
 }
