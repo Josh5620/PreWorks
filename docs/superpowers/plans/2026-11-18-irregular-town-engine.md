@@ -71,14 +71,14 @@
   - `citymap.build_map(layout: str, seed: int, width: int, height: int, block: int | None) -> CityMap`
   - `tests/town2_rules.py`: `stage3_pins(city: CityMap) -> tuple[int, int, tuple[int, int, int]]` (roadblock tile, construction place id, closure tiles), `scenario_a_tiles(city: CityMap) -> tuple[int, int, int, int]`, `scenario_b_tiles(city: CityMap) -> tuple[int, int, int, int]`.
 
-- [ ] **Step 1: Write the placement rules in `tests/town2_rules.py`**
+- [x] **Step 1: Write the placement rules in `tests/town2_rules.py`**
 
 These are the rules the grid pins were made by (docs/stage3-scenario.md, docs/town-31x21-runs.md), written once so Task 4 pins by rule. Centre `c = (width // 2, height // 2)`; "nearest" is Manhattan distance, ties to the lower tile or place id. Each function validates with `validate_placements` and raises `AssertionError("no <name> placement")` when nothing fits.
 - `stage3_pins`: roadblock = road tile nearest `c` (severity 0.8, ticks 8-47); construction = the WORK place whose building is nearest `c` among those at least 6 from the roadblock (0.6, ticks 30-89); closure = for `x` in `c.x + 1 .. width - 1`, the first `(x, c.y - 3), (x, c.y - 2), (x, c.y - 1)` that are all road and pass `validate_placements` with the other two (0.9, ticks 60-89).
 - `scenario_a_tiles`: from the roadblock `(x0, y0)`, the horizontal run `x0 - 2 .. x0 + 1` on `y0` if all road and valid alone, else the vertical run `y0 - 2 .. y0 + 1` on `x0` (road closure, 0.8, ticks 8-47).
 - `scenario_b_tiles`: from the road tile nearest `(0, 0)`, the vertical run of four downwards, else the horizontal run of four rightwards, first that is all road and valid alone (same timing).
 
-- [ ] **Step 2: Write the failing tests in `tests/test_town2.py`**
+- [x] **Step 2: Write the failing tests in `tests/test_town2.py`**
 
 ```python
 from town2_rules import scenario_a_tiles, scenario_b_tiles, stage3_pins
@@ -151,32 +151,32 @@ def test_the_rules_place_on_town2():
 
 `roundabout_centres(city) -> list[int]` and `straight_runs(city, horizontal: bool) -> list[int]` (lengths of maximal straight road runs along rows or columns) are small helpers in the test file.
 
-- [ ] **Step 3: Run to see them fail**
+- [x] **Step 3: Run to see them fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_town2.py -q`
 Expected: collection error, `ImportError: cannot import name 'town2_map'`.
 
-- [ ] **Step 4: Author `src/sandbox/domain/town2.py`**
+- [x] **Step 4: Author `src/sandbox/domain/town2.py`**
 
 Module docstring: the town new runs use (2026-11-18); the character key ('A'-'Z' a road tile of that street, '.' a building lot whose kind comes from the seeded mix, ' ' open ground with no place); names are display data that only the API reads and never enter a prompt; never edit `ROWS` once a run on this town is stored (NFR-01, fingerprint pinned in tests).
 
 Layout rules (the drawing is the builder's call within these): road at the centre (20, 15); at least two 3 x 3 roundabout rings with open ground in the middle, each ring its own street letter; at least one T-junction and one cul-de-sac (a "... Close"); some streets as staircase curves (one step at a time on the grid), main roads with straight stretches of six or more; blocks of different sizes; lots line the street frontages, block interiors stay open ground (the renderer draws gardens there). Invented, generic street names (for example Elm Road, Mill Lane); 6 to 10 named key places (parks, a school or hall, the main shops), whose kinds are read off the first build on map seed 1.
 
-- [ ] **Step 5: Implement `town2_map()` and `build_map(...)` in `citymap.py`**
+- [x] **Step 5: Implement `town2_map()` and `build_map(...)` in `citymap.py`**
 
 `town2_map`: letters become `Tile.ROAD`, '.' `Tile.BUILDING`, ' ' `Tile.EMPTY`; lots in tile order become places with entrances from `_orthogonal` that are road (a lot with none raises `MapError`), kinds drawn from `stream(TOWN2_SEED, "map")` exactly as `generate_map` draws them; then `_check`. `build_map`: `"grid"` calls `generate_map(seed, width=width, height=height, block=block)`; `"town2"` returns `town2_map()` only when `(seed, width, height, block) == (1, 41, 31, None)`, else `MapError("the town2 layout is 41 x 31 on map seed 1 with no block size")`; any other layout is a `MapError`. `generate_map` is not touched.
 
-- [ ] **Step 6: Pin the fingerprint**
+- [x] **Step 6: Pin the fingerprint**
 
 Run: `.venv/Scripts/python.exe -c "from sandbox.domain.citymap import town2_map; print(town2_map().fingerprint())"`
 Paste the printed hash into `TOWN2_FINGERPRINT`. If `test_the_rules_reproduce_the_grid_pins` fails only on the construction place, change that rule's "nearest the centre" to straight-line distance and say so in its docstring; change nothing else to fit.
 
-- [ ] **Step 7: Run the tests**
+- [x] **Step 7: Run the tests**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_town2.py tests/test_citymap.py -q`
 Expected: all pass (`test_citymap.py` unchanged and green shows the grid is untouched).
 
-- [ ] **Step 8: Commit on this session's branch**
+- [x] **Step 8: Commit on this session's branch**
 
 ```bash
 git add src/sandbox/domain/town2.py src/sandbox/domain/citymap.py tests/town2_rules.py tests/test_town2.py
@@ -195,7 +195,7 @@ git commit -m "Add the hand-authored 41 x 31 town2 layout and build_map"
 - Consumes: `build_map`, `LAYOUTS` (Task 1).
 - Produces: `RunConfig.map_layout: str = "grid"` (Task 4 switches the default), `RunConfig.map_block: int | None = TOWN_BLOCK`. Record `map` is `{"seed", "width", "height", "block"}` for grid (as today) and `{"layout": "town2", "seed", "width", "height"}` for town2.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `tests/test_run.py`:
 
@@ -243,21 +243,21 @@ def test_a_rule_run_replays_to_the_same_fingerprint_on_either_town(db_path, sett
     assert json.loads(a["config_json"])["map"] == json.loads(b["config_json"])["map"]
 ```
 
-- [ ] **Step 2: Run to see them fail**
+- [x] **Step 2: Run to see them fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_run.py tests/test_decision_loop.py -q -k "layout or town2 or round_trips or either_town"`
 Expected: FAIL with `TypeError: ... unexpected keyword argument 'map_layout'`.
 
-- [ ] **Step 3: Implement in `run.py`**
+- [x] **Step 3: Implement in `run.py`**
 
 `RunConfig` gains `map_layout: str = "grid"` and `map_block: int | None = TOWN_BLOCK`; `__post_init__` raises `ValueError` for a layout not in `LAYOUTS`, for grid without a block and for town2 with one. `config_dict` writes `"block"` for grid and `"layout"` for any other layout, nothing else changes. `run_config_from_record` reads `layout = record["map"].get("layout", "grid")` and the block as today for grid, `None` otherwise. `_generate` calls `build_map(layout, seed, width, height, block)` with the same block rule.
 
-- [ ] **Step 4: Run the whole suite**
+- [x] **Step 4: Run the whole suite**
 
 Run: `.venv/Scripts/python.exe -m pytest -q`
 Expected: all pass; `COMMITTED_FINGERPRINT` in `test_run.py` unchanged.
 
-- [ ] **Step 5: Commit on this session's branch**
+- [x] **Step 5: Commit on this session's branch**
 
 ```bash
 git add src/sandbox/runner/run.py tests/test_run.py tests/test_decision_loop.py
@@ -286,7 +286,7 @@ git commit -m "Record map.layout in the run config and rebuild either town from 
   - `ModelList.default_traffic: int` on `GET /api/models`, read from `RunRequest`'s `traffic` default (so it follows Task 5's tuned N with no further change). Test: `client.get("/api/models").json()["default_traffic"] == RunRequest().traffic`.
   - A stored run `run-town2-sample` in the configured database.
 
-- [ ] **Step 1: Write the failing tests in `tests/test_api.py`**
+- [x] **Step 1: Write the failing tests in `tests/test_api.py`**
 
 Replace `test_map_matches_the_generated_map` with:
 
@@ -334,28 +334,28 @@ def test_names_never_reach_the_engine():
 
 Add `(schemas.Layout, set(LAYOUTS))` to the parameters of `test_api_literals_match_the_engine_enums`.
 
-- [ ] **Step 2: Run to see them fail**
+- [x] **Step 2: Run to see them fail**
 
 Run: `.venv/Scripts/python.exe -m pytest tests/test_api.py -q -k "map or names or literals"`
 Expected: FAIL (`AttributeError: ... 'Layout'` and the old grid default).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `get_map(seed=1, width: int | None = None, height: int | None = None, block: int | None = None, layout: Layout = TOWN_LAYOUT)` with the existing `Query` bounds. Grid fills missing values with `TOWN_WIDTH`, `TOWN_HEIGHT`, `TOWN_BLOCK` (as today); town2 fills missing width and height with `TOWN2_WIDTH`, `TOWN2_HEIGHT` and passes `block` as given, so `build_map` refuses anything else with `MapError`, returned as 400 `setup: ...` like today. For town2, `streets` lists each `STREETS` letter in dict order with its road tiles ascending (from `ROWS`), and a place whose building is a `PLACE_NAMES` lot gets that name; `block` is `None`. `jobs.city_for` gains `layout` first and calls `build_map`; `run_config` passes `"grid"` and `TOWN_BLOCK`, `check_request` passes `config.map_layout` and `config.map_block`. `MapView.block` description: "Grid towns only: a road runs every `block` tiles."; `streets` and `name`: "Display only, town2; never part of a run or a prompt."
 
-- [ ] **Step 4: Regenerate the types and run the API tests**
+- [x] **Step 4: Regenerate the types and run the API tests**
 
 Run: `.venv/Scripts/python.exe scripts/gen_types.py && .venv/Scripts/python.exe -m pytest tests/test_api.py tests/test_api_product.py tests/test_types.py -q`
 Expected: all pass (`test_api_product.py` still on the grid default for POST until Task 4).
 
-- [ ] **Step 5: Commit on this session's branch**
+- [x] **Step 5: Commit on this session's branch**
 
 ```bash
 git add src/sandbox/api tests/test_api.py tests/test_api_product.py frontend/src/generated/types.ts
 git commit -m "Serve the town2 map with street and place names from GET /api/map?layout="
 ```
 
-- [ ] **Step 6: Make the free sample run on town2 in the configured database**
+- [x] **Step 6: Make the free sample run on town2 in the configured database**
 
 ```bash
 .venv/Scripts/python.exe - <<'EOF'
@@ -382,7 +382,7 @@ EOF
 
 Expected: prints `run-town2-sample`; no network call (decider `rule`). If the owner's `.env` sets `DATABASE_PATH`, use that path instead of the default.
 
-- [ ] **Step 7: Check what the frontend will read**
+- [x] **Step 7: Check what the frontend will read**
 
 ```bash
 .venv/Scripts/python.exe - <<'EOF'
@@ -400,7 +400,7 @@ EOF
 
 Expected: `complete {'height': 31, 'layout': 'town2', 'seed': 1, 'width': 41}` then `41 31 False <number of streets>`.
 
-- [ ] **Step 8: Hand off**
+- [x] **Step 8: Hand off**
 
 Tell the owner (for the frontend session): the commit hash of Step 5, the run id `run-town2-sample`, and the contract as built: `GET /api/map?layout=` (default `town2`; for a stored run pass `config.map.layout ?? "grid"` and, for grid only, its `width`, `height`, `block`); town2 responses have no `block`, add `streets` and `name`; the layout is in `config.map.layout` (absent = grid); after Task 4, `POST /api/runs` refuses `map_seed`, `map_width`, `map_height` other than 1, 41, 31; after Task 5 the traffic-only default changes from 30.
 
