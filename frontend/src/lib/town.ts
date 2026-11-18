@@ -1,9 +1,10 @@
 // Painting the town on a canvas: shared by the run viewer and the New run editor.
-import { TILE_ROAD, type CityMap, type ConfigDisruption, type Place } from '../api';
+import { type CityMap, type ConfigDisruption, type Place } from '../api';
 import { stepColour, token } from './colour';
 import { upsetStep } from './upset';
 import { board, diamond, numberTag, roundel, type SignState } from './draw';
 import { slowTiles, xyOf } from './geometry';
+import { roadChains, roadNeighbours, roundabouts, type Chain } from './roads';
 
 export interface Insets {
   top: number;
@@ -38,6 +39,7 @@ export function palette() {
   return {
     ground: token('--ground'),
     road: token('--road'),
+    hair: token('--hair'),
     action: token('--action'),
     ink: token('--ink'),
     orange: token('--orange'),
@@ -60,15 +62,75 @@ export interface TownOpts {
   homeUpset?: Map<number, number>;
 }
 
+const roadsOf = new WeakMap<CityMap, { chains: Chain[]; rings: ReturnType<typeof roundabouts> }>();
+
+/** Roads as smooth strokes through tile centres: a hairline edge pass then a white fill pass over every chain,
+ *  so junctions merge; roundabouts as rings round a planted island; lane dashes on longer chains. */
+function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Palette): void {
+  const { ox, oy, ts } = v;
+  const W = map.width;
+  let r = roadsOf.get(map);
+  if (!r) roadsOf.set(map, (r = { chains: roadChains(map), rings: roundabouts(map) }));
+  const at = (t: number): [number, number] => [ox + ((t % W) + 0.5) * ts, oy + (Math.floor(t / W) + 0.5) * ts];
+  const mid = (a: [number, number], b: [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const junction = (t: number) => roadNeighbours(map, t).length > 2;
+  // Through tile centres, rounding each corner through the midpoints; trim (chains of 3+ tiles only) drops half a tile at junction ends.
+  const trace = (c: Chain, trim: boolean) => {
+    const p = c.tiles.map(at);
+    const n = p.length;
+    if (c.closed) {
+      ctx.moveTo(...mid(p[0], p[1]));
+      for (let i = 1; i <= n; i++) ctx.quadraticCurveTo(...p[i % n], ...mid(p[i % n], p[(i + 1) % n]));
+      return;
+    }
+    ctx.moveTo(...(trim && junction(c.tiles[0]) ? mid(p[0], p[1]) : p[0]));
+    for (let i = 1; i < n - 1; i++) ctx.quadraticCurveTo(...p[i], ...mid(p[i], p[i + 1]));
+    if (!(trim && junction(c.tiles[n - 1]))) ctx.lineTo(...p[n - 1]);
+  };
+  const strokeAll = (colour: string, width: number) => {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (const c of r.chains) trace(c, false);
+    ctx.stroke();
+  };
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  strokeAll(P.hair, ts * 0.86);
+  strokeAll(P.road, ts * 0.74);
+  for (const { cx, cy, r: rr } of r.rings) {
+    ctx.beginPath();
+    ctx.arc(ox + cx * ts, oy + cy * ts, rr * ts, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = P.ink;
+  ctx.globalAlpha = 0.22;
+  ctx.lineWidth = Math.max(1, ts * 0.05);
+  ctx.lineCap = 'butt';
+  ctx.setLineDash([ts * 0.28, ts * 0.32]);
+  ctx.beginPath();
+  for (const c of r.chains) if (c.tiles.length >= 4) trace(c, true);
+  ctx.stroke();
+  ctx.restore();
+  for (const { cx, cy, r: rr } of r.rings) {
+    ctx.fillStyle = P.kind.park;
+    ctx.beginPath();
+    ctx.arc(ox + cx * ts, oy + cy * ts, (rr - 0.45) * ts, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = P.tree;
+    ctx.beginPath();
+    ctx.arc(ox + cx * ts, oy + cy * ts, (rr - 0.45) * ts * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** Ground, roads, and buildings by kind, homes tinted by upset. */
 export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w: number, h: number, P: Palette, opts?: TownOpts): void {
   const { ox, oy, ts } = v;
-  const W = map.width;
   ctx.fillStyle = P.ground;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = P.road;
-  // shortcut: plain road squares with no lane marks, since the new town has no block; Task 9 draws smooth roads.
-  map.tiles.forEach((t, i) => t === TILE_ROAD && ctx.fillRect(ox + (i % W) * ts, oy + Math.floor(i / W) * ts, ts, ts));
+  drawRoads(ctx, map, v, P);
 
   const g = ts * 0.07;
   for (const p of map.places) {

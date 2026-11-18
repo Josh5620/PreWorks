@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { town } from './helpers';
-import { isOldTown, layoutOf } from '../src/api';
+import { API, town } from './helpers';
+import { isOldTown, layoutOf, TILE_ROAD, type CityMap } from '../src/api';
+import { roadChains, roundabouts } from '../src/lib/roads';
 import { blankDraft, draftFromRun, problems, stepsDone, toRequest } from '../src/newrun/draft';
 import { homeUpsetOf, peakOf, upsetStep, worstHome } from '../src/lib/upset';
 import { latestQuote } from '../src/lib/words';
@@ -122,4 +123,29 @@ test('reusing an old-town run drops its disruptions and says how many', () => {
 test('reusing an old-town run takes the default traffic again; a new-town run keeps its own', () => {
   expect(draftFromRun(runWith({ map: { seed: 1, width: 31, height: 21 }, n_traffic: 60 }), 2).traffic).toBeNull();
   expect(draftFromRun(runWith({ map: { layout: 'town2' }, n_traffic: 60 }), 2).traffic).toBe(60);
+});
+
+test('roadChains splits a crossing into four arms', () => {
+  const chains = roadChains(town(['..#..', '..#..', '#####', '..#..', '..#..']));
+  expect(chains).toHaveLength(4);
+  expect(chains.every((c) => c.tiles.length === 3 && c.tiles.includes(12) && !c.closed)).toBe(true);
+});
+test('roadChains keeps a staircase as one chain in path order', () => {
+  const [c] = roadChains(town(['##...', '.##..', '..##.', '...##']));
+  expect(c.tiles).toHaveLength(8);
+  c.tiles.slice(1).forEach((t, i) => expect(Math.abs(t - c.tiles[i]) === 1 || Math.abs(t - c.tiles[i]) === 5).toBe(true));
+});
+test('roadChains keeps a ring of plain road as one closed chain', () => {
+  const chains = roadChains(town(['.....', '.###.', '.#.#.', '.###.', '.....']));
+  expect(chains).toEqual([{ tiles: [6, 7, 8, 13, 18, 17, 16, 11], closed: true }]);
+});
+test('roundabouts finds one- and two-tile islands', () => {
+  expect(roundabouts(town(['.....', '.###.', '.#.#.', '.###.', '.....']))).toEqual([{ cx: 2.5, cy: 2.5, r: 1 }]);
+  expect(roundabouts(town(['......', '.####.', '.#..#.', '.#..#.', '.####.', '......']))).toEqual([{ cx: 3, cy: 3, r: 1.5 }]);
+});
+test('the grid town is drawn from its road tiles alone', async ({ request }) => {
+  const grid: CityMap = await (await request.get(`${API}/map?layout=grid&seed=1&width=31&height=21&block=10`)).json();
+  const covered = new Set(roadChains(grid).flatMap((c) => c.tiles));
+  expect(grid.tiles.every((t, i) => t !== TILE_ROAD || covered.has(i))).toBe(true);
+  expect(roundabouts(grid)).toEqual([]);
 });
