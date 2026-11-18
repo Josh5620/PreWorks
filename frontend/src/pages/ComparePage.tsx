@@ -90,11 +90,11 @@ function verdict(runs: CompareRun[]): string {
   const hi = order[0];
   const lo = order[order.length - 1];
   const m = (c: CompareRun) => c.summary.all.mean.toFixed(1);
-  if (runs.length === 2) {
-    if (hi.summary.all.mean - lo.summary.all.mean < TIE) return `Overall, the two runs were about the same, both averaging ${m(hi)}.`;
-    return `Overall, ${runLabel(asRun(hi))} was worse by ${(Number(m(hi)) - Number(m(lo))).toFixed(1)} points, averaging ${m(hi)} against ${m(lo)}.`;
-  }
-  return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}, ${(Number(m(hi)) - Number(m(lo))).toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
+  // Judge the gap on the averages as shown, so the sentence never says "worse by 0.0 points".
+  const d = Number(m(hi)) - Number(m(lo));
+  if (d < TIE) return `Overall, ${runs.length === 2 ? 'the two runs were' : 'the runs were all'} about the same, ${runs.length === 2 ? 'both ' : ''}averaging ${m(hi)}.`;
+  if (runs.length === 2) return `Overall, ${runLabel(asRun(hi))} was worse by ${d.toFixed(1)} points, averaging ${m(hi)} against ${m(lo)}.`;
+  return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}, ${d.toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
 }
 
 /** What else differs between the runs, besides their disruptions. */
