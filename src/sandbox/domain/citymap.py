@@ -44,9 +44,9 @@ KIND_WEIGHTS: dict[PlaceKind, float] = {
 }
 
 
-# The town new runs use (decided 2026-11-06): smaller, with a road every 10 tiles, so that
-# 100 residents crowd the roads enough to queue and a closure leaves few ways round it.
-TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK = 31, 21, 10
+# The grid town runs used 2026-11-06 to 2026-11-18: smaller, with a road every 10 tiles, so
+# that 100 residents crowd the roads enough to queue and a closure leaves few ways round it.
+GRID_WIDTH, GRID_HEIGHT, GRID_BLOCK = 31, 21, 10
 # Runs recorded before then store no block size; their town had a road every 5 tiles.
 OLD_BLOCK = 5
 
@@ -158,9 +158,9 @@ def generate_map(
 ) -> CityMap:
     """A grid of two-way roads every `block` tiles, with a building on each tile beside a road.
 
-    The defaults are the earlier town, kept for the recorded experiments and the tests; runs
-    use TOWN_WIDTH, TOWN_HEIGHT and TOWN_BLOCK. Roads run along both edges, so width - 1 and
-    height - 1 must be multiples of `block`.
+    The defaults are the earlier town, kept for the recorded experiments and the tests; the
+    runs of 2026-11-06 to 2026-11-18 used GRID_WIDTH, GRID_HEIGHT and GRID_BLOCK. Roads run
+    along both edges, so width - 1 and height - 1 must be multiples of `block`.
     The same seed and settings always give the same map.
     """
     if block < 3 or width < 2 * block + 1 or height < 2 * block + 1:

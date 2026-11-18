@@ -15,7 +15,7 @@ from dataclasses import replace
 
 import pytest
 
-from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, build_map, generate_map
+from sandbox.domain.citymap import build_map, town2_map
 from sandbox.domain.decision import CallKind
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.providers.errors import ReplayMismatchError, ReplayMissingError, SpendCapError
@@ -29,9 +29,10 @@ from sandbox.runner.run import (
     start_run,
     validate_placements,
 )
+from sandbox.runner.scenarios import ROADBLOCK_TILE
 from sandbox.settings import Settings
 
-CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
+CITY = town2_map()
 GRID31 = dict(map_layout="grid", map_width=31, map_height=21, map_block=10)
 TOWN2 = dict(map_layout="town2", map_width=41, map_height=31, map_block=None)
 N_AGENTS = 12
@@ -41,9 +42,10 @@ TICKS = 28
 def _scenario() -> tuple[Disruption, ...]:
     """A roadblock at the centre from tick 2, then a more severe two-tile road closure from
     tick 10 near it, so leaders change; both checked for a valid placement."""
-    block = Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (CITY.tile(15, 10),))
-    for x in range(9, 22):
-        for y in range(5, 16):
+    block = Disruption(0, DisruptionType.ROADBLOCK, 0.6, 2, 16, (ROADBLOCK_TILE,))
+    cx, cy = CITY.xy(ROADBLOCK_TILE)
+    for x in range(cx - 6, cx + 7):
+        for y in range(cy - 5, cy + 6):
             tiles = (CITY.tile(x, y), CITY.tile(x + 1, y))
             if not all(t in CITY.roads for t in tiles) or block.tiles[0] in tiles:
                 continue

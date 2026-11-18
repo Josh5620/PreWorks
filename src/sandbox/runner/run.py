@@ -54,9 +54,10 @@ from sandbox.core.step import TickOutput, step
 from sandbox.domain.citymap import (
     LAYOUTS,
     OLD_BLOCK,
-    TOWN_BLOCK,
-    TOWN_HEIGHT,
-    TOWN_WIDTH,
+    TOWN2_HEIGHT,
+    TOWN2_SEED,
+    TOWN2_WIDTH,
+    TOWN_LAYOUT,
     CityMap,
     build_map,
 )
@@ -160,11 +161,12 @@ class RunConfig:
     # 60 until 2026-11-11; 30 since, so everyday jams no longer push residents to the ceiling.
     n_traffic: int = 30
     n_ticks: int = 120
-    map_seed: int = 1
-    map_width: int = TOWN_WIDTH
-    map_height: int = TOWN_HEIGHT
-    map_layout: str = "grid"
-    map_block: int | None = TOWN_BLOCK
+    # New runs are on town2 (decided 2026-11-18); a grid run names its layout and block.
+    map_seed: int = TOWN2_SEED
+    map_width: int = TOWN2_WIDTH
+    map_height: int = TOWN2_HEIGHT
+    map_layout: str = TOWN_LAYOUT
+    map_block: int | None = None
     disruptions: tuple[Disruption, ...] = ()
     respondents_path: Path = field(default=SYNTHETIC_PATH, compare=False)
     distance_rule: bool = True

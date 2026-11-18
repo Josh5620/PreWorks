@@ -27,12 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from sandbox.api.schemas import RunRequest
-from sandbox.domain.citymap import (
-    TOWN_BLOCK,
-    CityMap,
-    MapError,
-    build_map,
-)
+from sandbox.domain.citymap import TOWN2_HEIGHT, TOWN2_SEED, TOWN2_WIDTH, CityMap, build_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
 from sandbox.runner import readers
@@ -87,10 +82,12 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
         )
     except PlacementError as e:
         raise RequestError(f"placement: {e}") from e
-    try:
-        city = city_for("grid", body.map_seed, body.map_width, body.map_height, TOWN_BLOCK)
-    except MapError as e:
-        raise RequestError(f"setup: {e}") from e
+    town = {"map_seed": TOWN2_SEED, "map_width": TOWN2_WIDTH, "map_height": TOWN2_HEIGHT}
+    if wrong := [k for k, v in town.items() if getattr(body, k) not in (None, v)]:
+        raise RequestError(
+            "setup: new runs use the fixed 41 x 31 town on map seed 1; leave out "
+            + ", ".join(wrong)
+        )
     live = body.decider == "live"
     if body.model is not None and not live:
         raise RequestError("setup: a model is named only for an AI model (live) run")
@@ -106,9 +103,6 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
             n_agents=body.agents,
             n_traffic=body.traffic,
             n_ticks=body.ticks,
-            map_seed=body.map_seed,
-            map_width=city.width,
-            map_height=city.height,
             disruptions=disruptions,
             respondents_path=REAL_PATH if settings.respondents == "real" else SYNTHETIC_PATH,
             distance_rule=body.distance_rule,

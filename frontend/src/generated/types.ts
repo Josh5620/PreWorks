@@ -47,9 +47,12 @@ export interface RunRequest {
   /** A name for the run list; never part of the run's configuration. */
   name?: string | null;
   seed?: number;
-  map_seed?: number;
-  map_width?: number;
-  map_height?: number;
+  /** Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted) */
+  map_seed?: number | null;
+  /** Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted) */
+  map_width?: number | null;
+  /** Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted) */
+  map_height?: number | null;
   agents?: number;
   /** Traffic-only residents: they fill the roads but have no AI, mood or decisions, and are left out of the disruption index. */
   traffic?: number;

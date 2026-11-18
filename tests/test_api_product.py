@@ -14,21 +14,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sandbox.api.app import create_app
-from sandbox.domain.citymap import TOWN_BLOCK, TOWN_HEIGHT, TOWN_WIDTH, generate_map
 from sandbox.runner import db
+from sandbox.runner.scenarios import CLOSURE_TILES, ROADBLOCK_TILE
 from sandbox.settings import Settings, get_settings
 
-CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
 ROADBLOCK = {
     "kind": "roadblock",
-    "tiles": [CITY.tile(15, 10)],
+    "tiles": [ROADBLOCK_TILE],
     "severity": 0.8,
     "start_tick": 1,
     "duration": 4,
 }
 CLOSURE = {
     "kind": "road_closure",
-    "tiles": [CITY.tile(x, 10) for x in range(16, 19)],
+    "tiles": list(CLOSURE_TILES),
     "severity": 0.8,
     "start_tick": 1,
     "duration": 4,
@@ -384,32 +383,40 @@ def test_a_road_closure_runs_through_the_api(client):
     body = wait_for(client, run_id)
     assert body["status"] == "complete", body["failure_reason"]
     assert body["config"]["disruptions"][0]["tiles"] == CLOSURE["tiles"]
-    bent = {**CLOSURE, "tiles": [CITY.tile(16, 10), CITY.tile(17, 11)]}
+    bent = {**CLOSURE, "tiles": [CLOSURE_TILES[0], ROADBLOCK_TILE]}
     response = client.post("/api/runs", json={**SHORT, "disruptions": [bent]})
     assert response.status_code == 400
 
 
 @pytest.mark.parametrize(("width", "height"), [(21, 21), (41, 31)])
-def test_a_map_size_reaches_the_map_and_the_run(client, width, height):
-    """GET /api/map and a run both take the size; the run records it with a road every 10
-    tiles."""
-    params = {"layout": "grid", "seed": 1, "width": width, "height": height}
+def test_a_grid_map_size_reaches_the_map(client, width, height):
+    """GET /api/map still draws a grid town of any size the grid can make (stored grid runs
+    of other sizes); expected: that size and one tile per square."""
+    params = {"layout": "grid", "width": width, "height": height}
     body = client.get("/api/map", params=params).json()
-    assert (body["width"], body["height"]) == (width, height)
-    assert len(body["tiles"]) == width * height
-    run_id = start(client, disruptions=[], map_width=width, map_height=height, ticks=4)
-    run = wait_for(client, run_id)
-    assert run["status"] == "complete", run["failure_reason"]
-    m = run["config"]["map"]
-    assert (m["width"], m["height"], m["block"]) == (width, height, 10)
+    assert (body["width"], body["height"], len(body["tiles"])) == (width, height, width * height)
 
 
-def test_a_map_size_the_grid_cannot_make_is_refused(client):
-    """Width - 1 must be a multiple of the block size (10): 33 is a 400, with nothing created."""
+def test_new_runs_use_the_fixed_town(client):
+    """A run with no map settings, or with the town's own (1, 41, 31), is on town2; expected:
+    complete, recorded with layout town2 and no block."""
+    for extra in ({}, {"map_seed": 1, "map_width": 41, "map_height": 31}):
+        run = wait_for(client, start(client, disruptions=[], ticks=4, **extra))
+        assert run["status"] == "complete"
+        assert run["config"]["map"] == {"layout": "town2", "seed": 1, "width": 41, "height": 31}
+
+
+@pytest.mark.parametrize("extra", [{"map_width": 31}, {"map_height": 21}, {"map_seed": 2}])
+def test_other_map_settings_are_refused_and_nothing_is_stored(client, extra):
+    """New runs take no other town; expected: a 400 naming the setting, nothing created."""
+    r = client.post("/api/runs", json={**SHORT, **extra})
+    assert r.status_code == 400 and r.json()["detail"].startswith("setup: ")
+    assert next(iter(extra)) in r.json()["detail"] and client.get("/api/runs").json() == []
+
+
+def test_a_grid_size_the_grid_cannot_make_is_refused(client):
+    """Width - 1 must be a multiple of the block size (10): 33 is a 400."""
     assert client.get("/api/map", params={"layout": "grid", "width": 33}).status_code == 400
-    response = client.post("/api/runs", json={**SHORT, "disruptions": [], "map_width": 33})
-    assert response.status_code == 400
-    assert client.get("/api/runs").json() == []
 
 
 def test_the_real_table_is_used_when_the_settings_say_so(tmp_path, monkeypatch):

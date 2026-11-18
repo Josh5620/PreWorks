@@ -47,12 +47,12 @@ from sandbox.api.schemas import (
     ScopeSummary,
 )
 from sandbox.domain.citymap import (
+    GRID_BLOCK,
+    GRID_HEIGHT,
+    GRID_WIDTH,
     TOWN2_HEIGHT,
     TOWN2_WIDTH,
-    TOWN_BLOCK,
-    TOWN_HEIGHT,
     TOWN_LAYOUT,
-    TOWN_WIDTH,
     MapError,
 )
 from sandbox.domain.persona import TRAITS, decode
@@ -218,7 +218,7 @@ def create_app() -> FastAPI:
         if town:
             width, height = width or TOWN2_WIDTH, height or TOWN2_HEIGHT
         else:
-            width, height, block = width or TOWN_WIDTH, height or TOWN_HEIGHT, block or TOWN_BLOCK
+            width, height, block = width or GRID_WIDTH, height or GRID_HEIGHT, block or GRID_BLOCK
         try:
             city = jobs.city_for(layout, seed, width, height, block)
         except MapError as e:

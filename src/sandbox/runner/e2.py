@@ -40,6 +40,7 @@ E2_SCENARIO = "stage3"
 E2_SEEDS = frozenset({1, 2, 3, 4, 5})
 E2_AGENTS = 40
 E2_TRAFFIC = 30
+E2_LAYOUT = "town2"
 
 KINDS = {
     "P1": "model",
@@ -500,6 +501,8 @@ def data_problems(conn: sqlite3.Connection, run_ids: Sequence[str]) -> list[str]
         if record.get("n_traffic", 0) != E2_TRAFFIC:
             n_traffic = record.get("n_traffic", 0)
             problems.append(f"{run_id}: {n_traffic} traffic-only, not {E2_TRAFFIC}")
+        if (layout := record["map"].get("layout", "grid")) != E2_LAYOUT:
+            problems.append(f"{run_id}: on the {layout} town, not {E2_LAYOUT}")
         if record["map"]["seed"] != 1:
             problems.append(f"{run_id}: map seed {record['map']['seed']}, not 1")
         if record["respondents"]["name"] != "respondents.csv":

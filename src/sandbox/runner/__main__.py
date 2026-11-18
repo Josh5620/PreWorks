@@ -1,6 +1,6 @@
 """Command line for runs: `python -m sandbox.runner run | resume | replay`.
 
-    python -m sandbox.runner run --seed 1 --agents 40 --ticks 120 --roadblock 15,10,4,24,0.8
+    python -m sandbox.runner run --seed 1 --agents 40 --ticks 120 --roadblock 20,15,4,24,0.8
     python -m sandbox.runner run --scenario stage3 --decider rule
     python -m sandbox.runner run --scenario stage3-dev --seed 101 --decider live --spend-cap 1
     python -m sandbox.runner resume RUN_ID [--spend-cap 2]
@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from sandbox.domain.citymap import TOWN_HEIGHT, TOWN_WIDTH
+from sandbox.domain.citymap import TOWN2_HEIGHT, TOWN2_WIDTH
 from sandbox.domain.disruptions import Disruption, DisruptionType
 from sandbox.providers.errors import ProviderError
 from sandbox.runner import readers
@@ -67,9 +67,6 @@ def _parser() -> argparse.ArgumentParser:
         "--traffic", type=int, default=30, help="traffic-only residents (no AI, not in the index)"
     )
     run.add_argument("--ticks", type=int, default=120)
-    run.add_argument("--map-seed", type=int, default=1)
-    run.add_argument("--map-width", type=int, default=TOWN_WIDTH)
-    run.add_argument("--map-height", type=int, default=TOWN_HEIGHT)
     run.add_argument("--respondents", type=Path, default=SYNTHETIC_PATH)
     run.add_argument(
         "--no-distance-rule",
@@ -88,7 +85,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--scenario",
         choices=sorted(SCENARIOS),
-        help="a pinned Stage 3 scenario (sets the disruptions and the ticks)",
+        help="a pinned scenario (sets the disruptions and the ticks)",
     )
     run.add_argument(
         "--decider", choices=DECIDERS, default="none", help="who decides (default: none)"
@@ -133,8 +130,6 @@ def _run_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> Ru
     decision = _decision_args(args)
     if args.scenario:
         ticks, pinned = scenario(args.scenario)
-        if args.map_seed != 1 or (args.map_width, args.map_height) != (TOWN_WIDTH, TOWN_HEIGHT):
-            parser.error(f"the pinned scenarios are for map seed 1, {TOWN_WIDTH} x {TOWN_HEIGHT}")
         return RunConfig(
             seed=args.seed,
             n_agents=args.agents,
@@ -147,9 +142,9 @@ def _run_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> Ru
         )
     disruptions = []
     for i, (x, y, start, duration, severity) in enumerate(args.roadblock):
-        if not (0 <= x < args.map_width and 0 <= y < args.map_height):
-            parser.error(f"roadblock ({x}, {y}) is off the {args.map_width}x{args.map_height} map")
-        tile = y * args.map_width + x
+        if not (0 <= x < TOWN2_WIDTH and 0 <= y < TOWN2_HEIGHT):
+            parser.error(f"roadblock ({x}, {y}) is off the {TOWN2_WIDTH}x{TOWN2_HEIGHT} map")
+        tile = y * TOWN2_WIDTH + x
         disruptions.append(
             Disruption(i, DisruptionType.ROADBLOCK, severity, start, duration, (tile,))
         )
@@ -158,9 +153,6 @@ def _run_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> Ru
         n_agents=args.agents,
         n_traffic=args.traffic,
         n_ticks=args.ticks,
-        map_seed=args.map_seed,
-        map_width=args.map_width,
-        map_height=args.map_height,
         disruptions=tuple(disruptions),
         distance_rule=not args.no_distance_rule,
         respondents_path=args.respondents,

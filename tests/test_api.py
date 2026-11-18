@@ -12,10 +12,10 @@ from sandbox.api.app import create_app
 from sandbox.core import traffic
 from sandbox.domain.actions import Action
 from sandbox.domain.citymap import (
+    GRID_BLOCK,
+    GRID_HEIGHT,
+    GRID_WIDTH,
     LAYOUTS,
-    TOWN_BLOCK,
-    TOWN_HEIGHT,
-    TOWN_WIDTH,
     PlaceKind,
     generate_map,
     town2_map,
@@ -27,12 +27,13 @@ from sandbox.domain.town2 import PLACE_NAMES, ROWS, STREETS
 from sandbox.providers.models import CAPABILITIES
 from sandbox.providers.scripted import ScriptedProvider
 from sandbox.runner import db, run
+from sandbox.runner.scenarios import ROADBLOCK_TILE
 from sandbox.settings import Settings, get_settings
 
-CITY = generate_map(1, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BLOCK)
+CITY = town2_map()
 ROADBLOCK = {
     "kind": "roadblock",
-    "tiles": [CITY.tile(15, 10)],
+    "tiles": [ROADBLOCK_TILE],
     "severity": 0.8,
     "start_tick": 2,
     "duration": 6,
@@ -120,7 +121,8 @@ def test_map_defaults_to_town2_with_street_and_place_names():
 @pytest.mark.parametrize(
     ("params", "city"),
     [
-        ({"layout": "grid", "seed": 1, "width": 31, "height": 21, "block": 10}, CITY),
+        ({"layout": "grid", "seed": 1, "width": 31, "height": 21, "block": 10},
+         generate_map(1, GRID_WIDTH, GRID_HEIGHT, GRID_BLOCK)),
         ({"layout": "grid", "seed": 1, "width": 41, "height": 31, "block": 5}, generate_map(1)),
     ],
 )
