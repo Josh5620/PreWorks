@@ -14,7 +14,7 @@ import { HealthProvider } from './lib/health';
 import { ToastProvider } from './ui/toast';
 
 // Render once the faces are ready, so canvas text never draws in a fallback face.
-Promise.all(['600 12px "Public Sans"', '400 13px Literata'].map((f) => document.fonts.load(f)))
+Promise.all(['400 12px "Public Sans"', '500 12px "Public Sans"', '600 12px "Public Sans"', '400 13px Literata'].map((f) => document.fonts.load(f)))
   .catch(() => {})
   .then(() =>
     createRoot(document.getElementById('root')!).render(
