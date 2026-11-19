@@ -171,7 +171,7 @@ test('streetHeat counts residents who stay on the same road tile', () => {
   expect(streetHeat(null, 40).size).toBe(0);
 });
 test('heatStep bins steps lost', () => {
-  expect([0, 1, 2, 3, 5, 6, 11, 12, 40].map(heatStep)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  expect([0, 1, 2, 3, 5, 6, 11, 12, 40].map(heatStep)).toEqual([0, 1, 1, 2, 2, 3, 3, 3, 3]);
 });
 test('heatTick uses the evening before a night', () => {
   expect([heatTick(3), heatTick(5), heatTick(0)]).toEqual([2, 5, 0]);

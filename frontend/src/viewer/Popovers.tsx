@@ -60,14 +60,15 @@ function KeyRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-function UpsetKey({ title, labels, unit, ring }: { title: string; labels: string[]; unit: string; ring?: boolean }) {
+/** One key row: a swatch per label in the upset colours from --u{from} up. */
+function UpsetKey({ title, labels, unit, from, ring }: { title: string; labels: string[]; unit: string; from: number; ring?: boolean }) {
   return (
     <div className="ukey">
       <span className="ukt">{title}</span>
-      <span className="uks">
+      <span className="uks" style={{ gridTemplateColumns: `repeat(${labels.length}, 1fr) auto` }}>
         {labels.map((l, i) => (
           <span key={l}>
-            <i className={ring ? 'ring' : undefined} style={{ ['--c' as string]: `var(--u${i + 1})` }} />
+            <i className={ring ? 'ring' : undefined} style={{ ['--c' as string]: `var(--u${from + i})` }} />
             {l}
           </span>
         ))}
@@ -81,8 +82,8 @@ function UpsetKey({ title, labels, unit, ring }: { title: string; labels: string
 export function UpsetKeys() {
   return (
     <>
-      <UpsetKey title="Home ring: the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" ring />
-      <UpsetKey title="Street colour: time residents lost there this quarter-day" labels={['1–2', '3–5', '6–11', '12+']} unit="steps" />
+      <UpsetKey title="Home ring: the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" from={1} ring />
+      <UpsetKey title="Street colour: time residents lost there this quarter-day" labels={['1–2', '3–5', '6+']} unit="steps" from={2} />
     </>
   );
 }

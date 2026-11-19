@@ -115,11 +115,12 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
     ctx.arc(ox + cx * ts, oy + cy * ts, rr * ts, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // street heat: each tile's half-roads to its neighbours, one path per step so overlaps don't darken
+  // street heat: each tile's half-roads to its neighbours, amber to red (the upper three upset colours, so even
+  // a little lost time shows on white roads), one path per step so overlaps don't darken
   if (heat?.size) {
     ctx.lineWidth = ts * 0.5;
     ctx.globalAlpha = 0.85;
-    for (const step of [1, 2, 3, 4] as const) {
+    for (const step of [1, 2, 3] as const) {
       ctx.beginPath();
       for (const [t, n] of heat) {
         if (heatStep(n) !== step) continue;
@@ -135,7 +136,7 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
             ctx.lineTo(...m);
           }
       }
-      ctx.strokeStyle = stepColour(step);
+      ctx.strokeStyle = stepColour((step + 1) as 2 | 3 | 4);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;

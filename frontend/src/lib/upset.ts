@@ -55,9 +55,9 @@ export function streetHeat(frame: Frame | null, residents: number): Map<number, 
   return out;
 }
 
-/** Steps lost on a tile as none (0) or one of four heat steps: 1-2, 3-5, 6-11, 12+. */
-export function heatStep(count: number): 0 | 1 | 2 | 3 | 4 {
-  return count < 1 ? 0 : count < 3 ? 1 : count < 6 ? 2 : count < 12 ? 3 : 4;
+/** Steps lost on a tile as none (0) or one of three heat steps: 1-2, 3-5, 6+ (drawn amber to red). */
+export function heatStep(count: number): 0 | 1 | 2 | 3 {
+  return count < 1 ? 0 : count < 3 ? 1 : count < 6 ? 2 : 3;
 }
 
 /** The quarter-day whose movement shows as street heat: a night has none, so the evening before it. */
