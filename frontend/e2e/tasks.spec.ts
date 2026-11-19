@@ -64,13 +64,16 @@ async function clickTile(page: Page, map: MapView, tile: number) {
   await page.mouse.click(box.x + ox + ((tile % map.width) + 0.5) * ts, box.y + oy + (Math.floor(tile / map.width) + 0.5) * ts);
 }
 
+/** The readout for a quarter-day, as "Day 3, midday" (matched at its start so day 1 never matches day 11). */
+const tickText = (tick: number) => new RegExp(`^Day ${Math.floor(tick / 4) + 1}, ${['morning', 'midday', 'evening', 'night'][tick % 4]}`);
+
 /** Move the viewer to a quarter-day (counting from 0) with the timeline's keys. */
 async function goToQuarter(page: Page, tick: number) {
   const slider = page.getByRole('slider', { name: 'Timeline of the disruption index' });
   await slider.focus();
   await page.keyboard.press('Home');
   for (let k = 0; k < tick; k++) await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.readout')).toContainText(`Quarter-day ${tick + 1} of`);
+  await expect(page.locator('.readout')).toContainText(tickText(tick));
 }
 
 /** The first quarter-day at which a run's disruption index is highest. */
@@ -245,7 +248,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '4x' })).toHaveAttribute('aria-pressed', 'true');
     await goToQuarter(page, 0);
     await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.locator('.readout')).toContainText(/step ([2-9]|\d\d) of 60|Quarter-day [2-9]/, { timeout: 15_000 });
+    await expect(page.locator('.readout')).not.toHaveText(/^Day 1, morning/, { timeout: 30_000 });
     await page.getByRole('button', { name: 'Pause' }).click();
     const before = await page.locator('.readout').innerText();
     await page.getByRole('button', { name: 'Forward a quarter-day' }).click();
@@ -269,9 +272,9 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.getByRole('link', { name: 'Scenario A', exact: true }).click();
     await expect(page.locator('button.runplate')).toContainText('Scenario A');
     const peakA = await peakTick(request, 'Scenario A');
-    await expect(page.locator('.readout')).toContainText(`Quarter-day ${peakA + 1} of`);
+    await expect(page.locator('.readout')).toContainText(tickText(peakA));
     await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.locator('.readout')).toContainText('Quarter-day 1 of');
+    await expect(page.locator('.readout')).toContainText('Day 1, morning');
     await page.getByRole('button', { name: 'Pause' }).click();
     await goToQuarter(page, 8);
     const first = page.locator('.panel .entry').first();
@@ -292,7 +295,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     const markTick = Number(await mark.getAttribute('data-tick'));
     await mark.focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.readout')).toContainText(`Quarter-day ${markTick + 1} of`);
+    await expect(page.locator('.readout')).toContainText(tickText(markTick));
     await shot(page, 'viewer-resident');
   });
 

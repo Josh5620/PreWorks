@@ -128,6 +128,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
   const [picked, setPicked] = useState<string[]>(initial.slice(0, MAX));
   const [result, setResult] = useState<CompareRun[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState('');
 
   useEffect(() => {
     let gone = false;
@@ -206,7 +207,19 @@ export default function ComparePage({ initial }: { initial: string[] }) {
             ) : runs.length === 0 ? (
               <p className="subtle">No runs yet. Make one in New run, then come back.</p>
             ) : (
-              runs.map((r) => {
+              <>
+              <label className="sr" htmlFor="cmp-search">
+                Find a run by name
+              </label>
+              <input
+                id="cmp-search"
+                className="input search"
+                type="search"
+                placeholder="Find a run by name"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+              {runs.filter((r) => picked.includes(r.run_id) || runLabel(r).toLowerCase().includes(q.trim().toLowerCase())).map((r) => {
                 const why = whyNot(r);
                 const slot = picked.indexOf(r.run_id);
                 return (
@@ -232,14 +245,15 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                         </span>
                       ) : (
                         <span className="m" id={`why-${r.run_id}`}>
-                          {facts([r.decider === 'none' || r.decider === 'live' ? deciderWord(r) : 'Test decider', `residents seed ${r.config.seed ?? '?'}`, `${r.n_ticks / 4} days`])}
+                          {facts([deciderWord(r), `residents seed ${r.config.seed ?? '?'}`, `${r.n_ticks / 4} days`])}
                         </span>
                       )}
                     </span>
                     {slot >= 0 ? <LineKey slot={slot} /> : <span />}
                   </div>
                 );
-              })
+              })}
+              </>
             )}
           </div>
         </section>

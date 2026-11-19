@@ -6,6 +6,7 @@ import RunPreview, { RunFacts } from '../runs/RunPreview';
 import { Icon } from '../ui/Icons';
 import { Progress, StatusBadge, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
+import { madeText } from '../lib/words';
 import '../styles/runs.css';
 
 type SortKey = 'made' | 'name' | 'worst';
@@ -265,6 +266,7 @@ export default function RunsPage() {
                     </th>
                     <th scope="col">Run</th>
                     <th scope="col">Status</th>
+                    <th scope="col">Date</th>
                     <th scope="col" className="n">
                       Worst
                     </th>
@@ -283,6 +285,9 @@ export default function RunsPage() {
                       </td>
                       <td>
                         <span className="sk" style={{ width: 90, height: 22, borderRadius: 999 }} />
+                      </td>
+                      <td>
+                        <span className="sk" style={{ width: 80, height: 12 }} />
                       </td>
                       <td>
                         <span className="sk" style={{ width: 28, height: 12, marginLeft: 'auto' }} />
@@ -328,6 +333,7 @@ export default function RunsPage() {
                     </th>
                     {sortHead('name', 'Run')}
                     <th scope="col">Status</th>
+                    {sortHead('made', 'Date')}
                     {sortHead('worst', 'Worst', 'n')}
                     <th scope="col">
                       <span className="sr">Actions</span>
@@ -398,6 +404,7 @@ export default function RunsPage() {
                         <td>
                           <StatusCell r={r} />
                         </td>
+                        <td className="date">{madeText(r.created_at)}</td>
                         <td className="n">
                           {worst[r.run_id] !== undefined ? (
                             <>

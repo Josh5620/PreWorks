@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { runLabel, tickLabel, type CompareRun, type ConfigDisruption, type RunStatusResponse } from '../api';
+import { describeRun, runLabel, tickLabel, type CompareRun, type ConfigDisruption, type RunStatusResponse } from '../api';
 import { RUN_SLOTS, token } from '../lib/colour';
 
 const H = 300;
@@ -58,7 +58,14 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
 
   const shadeColour = (d: ConfigDisruption) => token(d.kind === 'construction' ? '--orange' : d.kind === 'road_closure' ? '--yellow' : '--red');
   const avg = (c: CompareRun) => c.summary.all.mean;
-  const name = (r: RunStatusResponse) => runLabel(r);
+  // An unnamed run is called after its setup, so the legend keeps only the parts that differ between runs.
+  const parts = runs.map((c) => (c.run.name ? null : describeRun(c.run as RunStatusResponse).split(', ')));
+  const differs = (k: number) => new Set(parts.map((p) => p?.[k])).size > 1;
+  const name = (r: RunStatusResponse) => {
+    const p = parts[runs.findIndex((c) => c.run.run_id === r.run_id)];
+    const keep = p?.filter((_, k) => differs(k));
+    return keep?.length ? keep.join(', ') : runLabel(r);
+  };
 
   return (
     <div
