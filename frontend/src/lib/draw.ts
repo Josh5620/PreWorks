@@ -150,18 +150,22 @@ export function numberTag(ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.textAlign = 'start';
 }
 
-/** A dark sign label with a white keyline, e.g. "Most upset: …". Returns its box. */
+/** A dark sign label with a white keyline, e.g. "Most upset: …". Drawn at `y`, or at `below` if that would
+ *  cover one of the `avoid` boxes ([x0, y0, x1, y1], e.g. disruption signs). Returns its box. */
 export function signLabel(
   ctx: CanvasRenderingContext2D,
   text: string,
   x: number,
   y: number,
   maxX: number,
+  avoid: [number, number, number, number][] = [],
+  below = y,
 ): { x: number; y: number; w: number; h: number } {
   ctx.font = `600 12px ${token('--ui')}`;
   const w = ctx.measureText(text).width + 16;
   const h = 22;
   const px = Math.max(4, Math.min(maxX - w - 4, x));
+  if (avoid.some((b) => px < b[2] && b[0] < px + w && y < b[3] && b[1] < y + h)) y = below;
   plateShadow(ctx, true);
   rr(ctx, px, y, w, h, 6);
   ctx.fillStyle = token('--bar');

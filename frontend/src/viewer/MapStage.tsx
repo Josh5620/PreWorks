@@ -90,7 +90,8 @@ export default function MapStage(props: Props) {
     drawTown(ctx, map, v, size.w, size.h, C, { homeUpset: homeUpsetOf(agents ?? [], homes ?? new Map()), heat });
     // disruption areas under the residents
     drawAreas(ctx, map, v, C, disruptions.filter((d) => isActive(d, tick)), places);
-    drawNames(ctx, map, v, signBoxes(map, v, disruptions, places));
+    const signs = signBoxes(map, v, disruptions, places, !!numbered);
+    drawNames(ctx, map, v, signs);
     if (isNight(tick)) {
       ctx.save();
       ctx.globalAlpha = 0.12;
@@ -240,7 +241,9 @@ export default function MapStage(props: Props) {
       pin = home !== undefined ? centre(home) : here ? [here.x, here.y] : null;
     }
     // a pinned quote takes the worst home's label (the ring stays) so the two never collide
-    if (worstAt && worst && !pin) signLabel(ctx, worst.label, worstAt[0] - ts * 0.9, Math.max(4, worstAt[1] - ts * 0.9 - 28), size.w);
+    // above the ring, or under it when that would cover a sign
+    if (worstAt && worst && !pin)
+      signLabel(ctx, worst.label, worstAt[0] - ts * 0.9, Math.max(4, worstAt[1] - ts * 0.9 - 28), size.w, signs, worstAt[1] + ts * 0.9 + 6);
     if (callout && pin) {
       ctx.save();
       ctx.beginPath();
