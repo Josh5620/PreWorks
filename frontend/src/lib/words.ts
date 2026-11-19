@@ -31,11 +31,12 @@ export function quoteOf(d: DecisionEntry): string | null {
   return d.utterance || (d.call_kind === 'reflect' ? d.rationale || null : null);
 }
 
-/** The newest thing a resident said at or before a quarter-day, and when, or null if nothing yet. */
+/** The newest thing a resident said at or before a quarter-day, and when, or null if nothing yet.
+ *  A choice made without an utterance still counts by its reason, as the residents panel shows it. */
 export function latestQuote(detail: ResidentDetail, now: number): { text: string; tick: number } | null {
   for (let k = detail.decisions.length - 1; k >= 0; k--) {
     const r = detail.decisions[k];
-    const q = r.tick <= now ? quoteOf(r.decision) : null;
+    const q = r.tick <= now ? quoteOf(r.decision) || r.decision.rationale || null : null;
     if (q) return { text: q, tick: r.tick };
   }
   return null;

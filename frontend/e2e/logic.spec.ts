@@ -92,6 +92,9 @@ test('latestQuote is the newest words at or before now', () => {
   // decisions at ticks 2 (utterance "a"), 5 (reflection "b"), 9 (utterance "c")
   expect(latestQuote(detail, 6)).toEqual({ text: 'b', tick: 5 });
   expect(latestQuote(detail, 1)).toBeNull();
+  // a choice with no utterance still has the resident's own reason, which the panel shows too
+  const why = { ...detail, decisions: [{ tick: 3, decision: decision({ utterance: null, rationale: 'I will avoid the shop' }) }] };
+  expect(latestQuote(why, 4)).toEqual({ text: 'I will avoid the shop', tick: 3 });
 });
 
 /** A finished distance-rule run with this config. */
