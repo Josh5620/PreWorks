@@ -121,6 +121,26 @@ export function terraceOf(map: CityMap, placeId: number): 'start' | 'mid' | 'end
   return !r ? null : r[0] === placeId ? 'start' : r[r.length - 1] === placeId ? 'end' : 'mid';
 }
 
+/** A home's upset ring (stroke centre line, for a ring lw wide): its roof outset 0.06 tile; a terraced home's
+ *  roof reaches its party walls, so there the ring keeps inside its own tile and neighbours read as separate homes. */
+export function ringOf(map: CityMap, v: View, place: Place, terrace: 'start' | 'mid' | 'end' | null, lw: number): Rect {
+  const [x, y, w, h] = footprint(map, v, place.building);
+  const o = v.ts * 0.06;
+  let [x0, y0, x1, y1] = [x - o, y - o, x + w + o, y + h + o];
+  const run = terrace ? runOf(map, place.place_id) : undefined;
+  if (run) {
+    const inner = v.ts * 0.1 - lw / 2 - 0.5; // from the footprint to just inside the tile edge
+    if (run.byRow) {
+      if (terrace !== 'start') x0 = x - inner;
+      if (terrace !== 'end') x1 = x + w + inner;
+    } else {
+      if (terrace !== 'start') y0 = y - inner;
+      if (terrace !== 'end') y1 = y + h + inner;
+    }
+  }
+  return [x0, y0, x1 - x0, y1 - y0];
+}
+
 /** The place's own ground next to its building, sides along the frontage first, then (unless sides only) behind. */
 function lotBeside(map: CityMap, p: Place, [fx, fy]: [number, number], sidesOnly = false): number | null {
   const lots = lotsOf(map);

@@ -204,23 +204,41 @@ button.runplate[aria-expanded='true'] {
 }
 .statcol .key {
   display: grid;
+  gap: 12px;
+}
+/* how upset shows on the map: home rings and street colour, four steps each */
+.ukey {
+  display: grid;
+  gap: 6px;
+}
+.ukt {
+  font: 400 12px/1.35 var(--ui);
+  color: var(--ink-2);
+}
+.uks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) auto;
   gap: 4px;
-}
-.statcol .ramp {
-  display: flex;
-  height: 8px;
-  border-radius: 2px;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px rgba(30, 43, 36, 0.18);
-}
-.statcol .ramp i {
-  flex: 1;
-}
-.statcol .ends {
-  display: flex;
-  justify-content: space-between;
+  align-items: end;
   font: 400 11px/1.2 var(--ui);
   color: var(--ink-3);
+}
+.uks > span {
+  display: grid;
+  gap: 4px;
+}
+.uks i {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgba(30, 43, 36, 0.18);
+}
+.uks i.ring {
+  height: 12px;
+  background: var(--paper);
+  box-shadow:
+    inset 0 0 0 2.5px var(--c),
+    0 0 0 1px rgba(30, 43, 36, 0.18);
 }
 .statcol .keywrap {
   position: static;
@@ -913,4 +931,11 @@ button.runplate[aria-expanded='true'] {
 .statusrow .pill.done {
   color: var(--action);
   box-shadow: inset 0 0 0 1.5px var(--action);
+}
+.keypop .ukeys {
+  display: grid;
+  gap: 12px;
+}
+.keypop .ukeys h3 {
+  margin-bottom: 0;
 }

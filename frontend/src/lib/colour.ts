@@ -26,11 +26,6 @@ export function upsetColour(v: number): string {
   return `rgb(${a.map((c, k) => Math.round(c + (b[k] - c) * f)).join(',')})`;
 }
 
-/** The four upset colours, calm to very upset. */
-export function upsetRamp(): string[] {
-  return U.map(token);
-}
-
 /** One of the four upset steps (see upsetStep) as its colour. */
 export function stepColour(step: 1 | 2 | 3 | 4): string {
   return token('--u' + step);

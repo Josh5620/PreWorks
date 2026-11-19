@@ -3,13 +3,13 @@ import type { ConfigDisruption } from '../api';
 import { isActive, placesById } from '../lib/geometry';
 import type { WorstMoment } from '../lib/peek';
 import { drawSigns, drawTown, fitView, palette } from '../lib/town';
-import { homeUpsetOf } from '../lib/upset';
+import { homeUpsetOf, streetHeat } from '../lib/upset';
 
 const INSETS = { top: 8, right: 8, bottom: 8, left: 8 };
 
-/** A small still of the town at one moment: homes tinted by upset and the signs up at that tick. */
+/** A small still of the town at one moment: homes ringed by upset, streets heated by time lost, and the signs up at that tick. */
 export default function MiniTown({ moment, disruptions, label }: { moment: WorstMoment; disruptions: ConfigDisruption[]; label: string }) {
-  const { map, tick, agents, homes } = moment;
+  const { map, tick, agents, homes, frame } = moment;
   const box = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [w, setW] = useState(0);
@@ -34,12 +34,15 @@ export default function MiniTown({ moment, disruptions, label }: { moment: Worst
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const v = fitView(map, w, h, INSETS);
     const P = palette();
-    drawTown(ctx, map, v, w, h, P, { homeUpset: agents && homes ? homeUpsetOf(agents, homes) : undefined });
+    drawTown(ctx, map, v, w, h, P, {
+      homeUpset: agents && homes ? homeUpsetOf(agents, homes) : undefined,
+      heat: agents ? streetHeat(frame, agents.length) : undefined,
+    });
     if (tick !== null) {
       const up = disruptions.filter((d) => isActive(d, tick));
       drawSigns(ctx, map, v, P, up, places, () => 'on', false);
     }
-  }, [map, tick, agents, homes, disruptions, places, w, h]);
+  }, [map, tick, agents, homes, frame, disruptions, places, w, h]);
 
   return (
     <div className="minitown" ref={box} style={{ aspectRatio: `${map.width} / ${map.height}` }}>

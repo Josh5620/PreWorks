@@ -1,6 +1,7 @@
 // A run at its worst moment, for the small towns on Runs and Compare.
 import { useEffect, useState } from 'react';
-import { fetchAgents, fetchDecisions, fetchMapFor, type AgentState, type CityMap, type RunConfig } from '../api';
+import { fetchAgents, fetchDecisions, fetchFrame, fetchMapFor, type AgentState, type CityMap, type Frame, type RunConfig } from '../api';
+import { heatTick } from './upset';
 import { quoteOf } from './words';
 
 /** A resident's home is where they are on the first night, as in the Viewer. */
@@ -11,10 +12,13 @@ export interface WorstMoment {
   tick: number | null;
   agents: AgentState[] | null;
   homes: Map<number, number> | null;
+  /** The movement at heatTick(tick), for street heat; null at none. */
+  frame: Frame | null;
 }
 
-/** The run's town, and with a peak its residents at that tick and their homes. Null while loading; 'failed' when
- *  the town itself can't be had. If only the residents fail, the town comes back plain (no tick, no residents). */
+/** The run's town, and with a peak its residents at that tick, their homes and the movement behind street heat.
+ *  Null while loading; 'failed' when the town itself can't be had. If only the residents fail, the town comes back
+ *  plain (no tick, no residents). */
 export function useWorstMoment(runId: string | null, config: RunConfig | null, peak: number | null): WorstMoment | 'failed' | null {
   const [moment, setMoment] = useState<WorstMoment | 'failed' | null>(null);
   useEffect(() => {
@@ -24,10 +28,18 @@ export function useWorstMoment(runId: string | null, config: RunConfig | null, p
     const withHomes = (config.n_ticks ?? 0) > FIRST_NIGHT;
     fetchMapFor(config)
       .then((map): WorstMoment | Promise<WorstMoment> => {
-        const plain = { map, tick: null, agents: null, homes: null };
+        const plain = { map, tick: null, agents: null, homes: null, frame: null };
         if (peak === null) return plain;
-        return Promise.all([fetchAgents(runId, peak), withHomes ? fetchAgents(runId, FIRST_NIGHT) : null])
-          .then(([agents, night]) => ({ map, tick: peak, agents, homes: night ? new Map(night.map((a) => [a.agent_id, a.place_id])) : null }))
+        // a missing frame only loses the street heat
+        const frame = fetchFrame(runId, heatTick(peak)).catch(() => null);
+        return Promise.all([fetchAgents(runId, peak), withHomes ? fetchAgents(runId, FIRST_NIGHT) : null, frame])
+          .then(([agents, night, frame]) => ({
+            map,
+            tick: peak,
+            agents,
+            homes: night ? new Map(night.map((a) => [a.agent_id, a.place_id])) : null,
+            frame,
+          }))
           .catch(() => plain);
       })
       .then((m) => !gone && setMoment(m))

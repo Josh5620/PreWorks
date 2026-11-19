@@ -3,7 +3,7 @@ import { isNight, type AgentState, type CityMap, type ConfigDisruption, type Fra
 import { token } from '../lib/colour';
 import { callout as drawCallout, roundRect, signLabel, type SignState } from '../lib/draw';
 import { isActive, placeAtTile, placesById, xyOf } from '../lib/geometry';
-import { homeUpsetOf } from '../lib/upset';
+import { homeUpsetOf, streetHeat } from '../lib/upset';
 import { drawAreas, drawSigns, drawTown, fitView, palette, tileAtPoint, type Insets } from '../lib/town';
 
 export type { Insets };
@@ -44,7 +44,7 @@ function stateOf(d: ConfigDisruption, tick: number): SignState {
   return isActive(d, tick) ? 'on' : tick < d.start_tick ? 'soon' : 'ended';
 }
 
-/** The town map on a canvas: roads, buildings, homes shaded by upset, signs and moving residents. */
+/** The town map on a canvas: roads heated by time lost, buildings, homes ringed by upset, signs and moving residents. */
 export default function MapStage(props: Props) {
   const { map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, onPick, label } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -54,6 +54,8 @@ export default function MapStage(props: Props) {
   const [tip, setTip] = useState<{ x: number; y: number; text: string; sub: string } | null>(null);
   const places = useMemo(() => placesById(map), [map]);
   const atTile = useMemo(() => placeAtTile(map), [map]);
+  // the watched quarter-day's time lost per road tile; nothing at night
+  const heat = useMemo(() => (isNight(tick) ? undefined : streetHeat(frame, agents?.length ?? 0)), [tick, frame, agents?.length]);
 
   useEffect(() => {
     const el = canvasRef.current?.parentElement;
@@ -84,8 +86,8 @@ export default function MapStage(props: Props) {
       return p ? [X(p.building % map.width), Y(Math.floor(p.building / map.width))] : null;
     };
 
-    // buildings; homes shaded in clear steps by the most upset person living there
-    drawTown(ctx, map, v, size.w, size.h, C, { homeUpset: homeUpsetOf(agents ?? [], homes ?? new Map()) });
+    // streets heated by time residents lost there; homes ringed in clear steps by the most upset person living there
+    drawTown(ctx, map, v, size.w, size.h, C, { homeUpset: homeUpsetOf(agents ?? [], homes ?? new Map()), heat });
     // disruption areas under the residents
     drawAreas(ctx, map, v, C, disruptions.filter((d) => isActive(d, tick)), places);
     if (isNight(tick)) {
@@ -252,7 +254,7 @@ export default function MapStage(props: Props) {
       drawCallout(ctx, pin, `Resident ${callout.agentId}`, callout.quote, { left: insets.left, w: size.w, h: size.h });
       canvas.dataset.callout = String(callout.agentId);
     } else delete canvas.dataset.callout;
-  }, [map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, size, places]);
+  }, [map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, size, places, heat]);
 
   // What a click or hover picks: the nearest dot on a road, else the building under the pointer:
   // a home gives its most upset resident, another building the most upset person inside it now.

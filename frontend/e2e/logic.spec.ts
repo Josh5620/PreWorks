@@ -4,7 +4,7 @@ import { isOldTown, layoutOf, TILE_ROAD, type CityMap } from '../src/api';
 import { roadChains, roundabouts } from '../src/lib/roads';
 import { lotsOf, terraceRuns, variantOf } from '../src/lib/lots';
 import { blankDraft, draftFromRun, problems, stepsDone, toRequest } from '../src/newrun/draft';
-import { homeUpsetOf, peakOf, upsetStep, worstHome } from '../src/lib/upset';
+import { heatStep, heatTick, homeUpsetOf, peakOf, streetHeat, upsetStep, worstHome } from '../src/lib/upset';
 import { latestQuote } from '../src/lib/words';
 import type { AgentState, ConfigDisruption, DecisionEntry, ResidentDetail, RunConfig, RunStatusResponse } from '../src/api';
 
@@ -162,4 +162,17 @@ test('the grid town is drawn from its road tiles alone', async ({ request }) => 
   const covered = new Set(roadChains(grid).flatMap((c) => c.tiles));
   expect(grid.tiles.every((t, i) => t !== TILE_ROAD || covered.has(i))).toBe(true);
   expect(roundabouts(grid)).toEqual([]);
+});
+
+test('streetHeat counts residents who stay on the same road tile', () => {
+  const frame = { tick: 1, steps: [[5, 7, -3], [5, 8, -3], [6, 8, -3]] };
+  expect([...streetHeat(frame, 1)]).toEqual([[5, 1]]);
+  expect([...streetHeat(frame, 2)].sort()).toEqual([[5, 1], [8, 1]]);
+  expect(streetHeat(null, 40).size).toBe(0);
+});
+test('heatStep bins steps lost', () => {
+  expect([0, 1, 2, 3, 5, 6, 11, 12, 40].map(heatStep)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
+});
+test('heatTick uses the evening before a night', () => {
+  expect([heatTick(3), heatTick(5), heatTick(0)]).toEqual([2, 5, 0]);
 });

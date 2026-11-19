@@ -1,10 +1,10 @@
 // Painting the town on a canvas: shared by the run viewer and the New run editor.
 import { type CityMap, type ConfigDisruption, type Place } from '../api';
 import { stepColour, token } from './colour';
-import { upsetStep } from './upset';
+import { heatStep, upsetStep } from './upset';
 import { board, diamond, numberTag, roundel, type SignState } from './draw';
 import { placesById, slowTiles, xyOf } from './geometry';
-import { drawLots, drawPlace, footprint, terraceOf } from './buildings';
+import { drawLots, drawPlace, ringOf, terraceOf } from './buildings';
 import { lotsOf } from './lots';
 import { roadChains, roadNeighbours, roundabouts, type Chain } from './roads';
 
@@ -44,7 +44,6 @@ export function palette() {
     hair: token('--hair'),
     action: token('--action'),
     ink: token('--ink'),
-    orange: token('--orange'),
     yellow: token('--yellow'),
     red: token('--red'),
     tree: token('--tree'),
@@ -60,15 +59,25 @@ export function palette() {
 export type Palette = ReturnType<typeof palette>;
 
 export interface TownOpts {
-  /** Each home's upset (place id to 0-1), tinting it in steps. */
+  /** Each home's upset (place id to 0-1), ringed in steps. */
   homeUpset?: Map<number, number>;
+  /** Steps residents lost on each road tile this quarter-day (see streetHeat). */
+  heat?: Map<number, number>;
+}
+
+const byId = new WeakMap<CityMap, Map<number, Place>>();
+/** placesById, once per map: the town is redrawn every frame while playing. */
+function placesOf(map: CityMap): Map<number, Place> {
+  let m = byId.get(map);
+  if (!m) byId.set(map, (m = placesById(map)));
+  return m;
 }
 
 const roadsOf = new WeakMap<CityMap, { chains: Chain[]; rings: ReturnType<typeof roundabouts> }>();
 
 /** Roads as smooth strokes through tile centres: a hairline edge pass then a white fill pass over every chain,
  *  so junctions merge; roundabouts as rings round a planted island; lane dashes on longer chains. */
-function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Palette): void {
+function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Palette, heat?: Map<number, number>): void {
   const { ox, oy, ts } = v;
   const W = map.width;
   let r = roadsOf.get(map);
@@ -106,6 +115,31 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
     ctx.arc(ox + cx * ts, oy + cy * ts, rr * ts, 0, Math.PI * 2);
     ctx.stroke();
   }
+  // street heat: each tile's half-roads to its neighbours, one path per step so overlaps don't darken
+  if (heat?.size) {
+    ctx.lineWidth = ts * 0.5;
+    ctx.globalAlpha = 0.85;
+    for (const step of [1, 2, 3, 4] as const) {
+      ctx.beginPath();
+      for (const [t, n] of heat) {
+        if (heatStep(n) !== step) continue;
+        const c = at(t);
+        const ms = roadNeighbours(map, t).map((nb) => mid(c, at(nb)));
+        if (ms.length === 2) {
+          // a bend follows the road's own curve through the tile
+          ctx.moveTo(...ms[0]);
+          ctx.quadraticCurveTo(...c, ...ms[1]);
+        } else
+          for (const m of ms.length ? ms : [c]) {
+            ctx.moveTo(...c);
+            ctx.lineTo(...m);
+          }
+      }
+      ctx.strokeStyle = stepColour(step);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
   ctx.strokeStyle = P.ink;
   ctx.globalAlpha = 0.22;
   ctx.lineWidth = Math.max(1, ts * 0.05);
@@ -127,27 +161,33 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
   }
 }
 
-/** Ground, gardens and yards, roads, then buildings, homes tinted by upset. */
+/** Ground, gardens and yards, roads with street heat, then buildings, homes ringed by upset. */
 export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w: number, h: number, P: Palette, opts?: TownOpts): void {
   ctx.fillStyle = P.ground;
   ctx.fillRect(0, 0, w, h);
-  drawLots(ctx, map, v, lotsOf(map), placesById(map));
-  drawRoads(ctx, map, v, P);
+  drawLots(ctx, map, v, lotsOf(map), placesOf(map));
+  drawRoads(ctx, map, v, P, opts?.heat);
+  const rings: [Place, ReturnType<typeof terraceOf>, 1 | 2 | 3 | 4][] = [];
   for (const p of map.places) {
-    drawPlace(ctx, map, v, p, p.kind === 'home' ? terraceOf(map, p.place_id) : null);
+    const terrace = p.kind === 'home' ? terraceOf(map, p.place_id) : null;
+    drawPlace(ctx, map, v, p, terrace);
     const u = opts?.homeUpset?.get(p.place_id);
     const step = u === undefined ? 0 : upsetStep(u);
-    if (step > 0) {
-      ctx.save();
-      ctx.globalAlpha = 0.3 + 0.12 * step;
-      ctx.fillStyle = stepColour(step as 1 | 2 | 3 | 4);
-      ctx.fillRect(...footprint(map, v, p.building));
-      ctx.restore();
-    }
+    if (step > 0) rings.push([p, terrace, step as 1 | 2 | 3 | 4]);
   }
+  // after every building, so a neighbour's roof never covers a ring's glow
+  ctx.save();
+  ctx.lineWidth = Math.max(2, v.ts * 0.12);
+  ctx.shadowBlur = v.ts * 0.35;
+  for (const [p, terrace, step] of rings) {
+    ctx.strokeStyle = ctx.shadowColor = stepColour(step);
+    ctx.strokeRect(...ringOf(map, v, p, terrace, ctx.lineWidth));
+  }
+  ctx.restore();
 }
 
-/** The ground a disruption covers: construction's slowed roads and site in orange, a closure's road in yellow. */
+/** The ground a disruption covers, hatched in ink (warm colours on the ground mean upset only): construction's
+ *  slowed roads and site, a closure's road. */
 export function drawAreas(
   ctx: CanvasRenderingContext2D,
   map: CityMap,
@@ -156,33 +196,38 @@ export function drawAreas(
   list: ConfigDisruption[],
   places: Map<number, Place>,
 ): void {
+  if (!list.length) return;
   const { ox, oy, ts } = v;
   const g = ts * 0.07;
+  const tile = (t: number, inset = 0) => {
+    const [x, y] = xyOf(map, t);
+    ctx.rect(ox + x * ts + inset, oy + y * ts + inset, ts - 2 * inset, ts - 2 * inset);
+  };
+  ctx.beginPath();
   for (const d of list) {
-    ctx.save();
     if (d.kind === 'construction') {
       const p = d.place_id != null ? places.get(d.place_id) : undefined;
-      if (p) {
-        ctx.globalAlpha = 0.18;
-        ctx.fillStyle = P.orange;
-        for (const t of slowTiles(map, p.building, d.severity)) {
-          const [x, y] = xyOf(map, t);
-          ctx.fillRect(ox + x * ts, oy + y * ts, ts, ts);
-        }
-        const [bx, by] = xyOf(map, p.building);
-        ctx.globalAlpha = 0.4;
-        ctx.fillRect(ox + bx * ts + g, oy + by * ts + g, ts - 2 * g, ts - 2 * g);
-      }
-    } else if (d.kind === 'road_closure') {
-      ctx.globalAlpha = 0.38;
-      ctx.fillStyle = P.yellow;
-      for (const t of d.tiles ?? []) {
-        const [x, y] = xyOf(map, t);
-        ctx.fillRect(ox + x * ts, oy + y * ts, ts, ts);
-      }
-    }
-    ctx.restore();
+      if (!p) continue;
+      for (const t of slowTiles(map, p.building, d.severity)) tile(t);
+      tile(p.building, g);
+    } else if (d.kind === 'road_closure') for (const t of d.tiles ?? []) tile(t);
   }
+  ctx.save();
+  ctx.clip();
+  // 45° lines 4 px apart, laid from the canvas corner so neighbouring tiles' hatching meets
+  const { width, height } = ctx.canvas;
+  const span = width + height;
+  const gap = 4 * Math.SQRT2;
+  ctx.strokeStyle = P.ink;
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let c = 0; c < span; c += gap) {
+    ctx.moveTo(c, 0);
+    ctx.lineTo(c - span, span);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** The tiles a disruption takes up: its road tiles, or construction's building. */

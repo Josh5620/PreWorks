@@ -23,7 +23,6 @@ import {
   type RunStatusResponse,
 } from '../api';
 import { href, rememberRun } from '../router';
-import { upsetRamp } from '../lib/colour';
 import { disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
 import { worstHome } from '../lib/upset';
 import { blocksText, durationText, latestQuote } from '../lib/words';
@@ -35,7 +34,7 @@ import MapStage, { type Insets } from '../viewer/MapStage';
 import TimeBar, { SPEEDS } from '../viewer/TimeBar';
 import ResidentsPanel from '../viewer/ResidentsPanel';
 import DisruptionList from '../viewer/DisruptionList';
-import { MapKey, RunDetails, usePopover } from '../viewer/Popovers';
+import { MapKey, RunDetails, UpsetKeys, usePopover } from '../viewer/Popovers';
 import { useTickData } from '../viewer/useTickData';
 import { useResident } from '../viewer/useResident';
 import '../styles/viewer.css';
@@ -653,16 +652,8 @@ export default function ViewerPage({ runId }: { runId: string }) {
             <b className="num">Day {dayOf(pos.t)}</b>
             <span>{phaseOf(pos.t)}</span>
           </div>
-          <div className="key" aria-hidden="true">
-            <span className="ramp">
-              {upsetRamp().map((c) => (
-                <i key={c} style={{ background: c }} />
-              ))}
-            </span>
-            <span className="ends">
-              <span>Calm</span>
-              <span>Very upset</span>
-            </span>
+          <div className="key">
+            <UpsetKeys />
           </div>
           <div className="keywrap">
             <button

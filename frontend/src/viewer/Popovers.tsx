@@ -60,6 +60,33 @@ function KeyRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
+function UpsetKey({ title, labels, unit, ring }: { title: string; labels: string[]; unit: string; ring?: boolean }) {
+  return (
+    <div className="ukey">
+      <span className="ukt">{title}</span>
+      <span className="uks">
+        {labels.map((l, i) => (
+          <span key={l}>
+            <i className={ring ? 'ring' : undefined} style={{ ['--c' as string]: `var(--u${i + 1})` }} />
+            {l}
+          </span>
+        ))}
+        <span>{unit}</span>
+      </span>
+    </div>
+  );
+}
+
+/** How upset shows on the map: rings round homes and colour along streets, each in the four upset colours. */
+export function UpsetKeys() {
+  return (
+    <>
+      <UpsetKey title="Home ring: the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" ring />
+      <UpsetKey title="Street colour: time residents lost there this quarter-day" labels={['1–2', '3–5', '6–11', '12+']} unit="steps" />
+    </>
+  );
+}
+
 /** What the map's signs, colours and dots mean, and the keyboard keys. */
 export function MapKey() {
   return (
@@ -77,15 +104,17 @@ export function MapKey() {
       <div>
         <h3>Buildings</h3>
         <ul>
-          <KeyRow icon={<span className="sw" style={{ background: 'var(--roof-1)' }} />}>
-            {PLACE_KIND_NAMES.home}, shaded in steps by how upset the people living there are
-          </KeyRow>
+          <KeyRow icon={<span className="sw" style={{ background: 'var(--roof-1)' }} />}>{PLACE_KIND_NAMES.home}</KeyRow>
           {(['work', 'shop', 'civic', 'park'] as const).map((k) => (
             <KeyRow key={k} icon={<span className="sw" style={{ background: KIND_TOKEN[k] }} />}>
               {PLACE_KIND_NAMES[k]}
             </KeyRow>
           ))}
         </ul>
+      </div>
+      <div className="ukeys">
+        <h3>Upset on the map</h3>
+        <UpsetKeys />
       </div>
       <div>
         <h3>Residents and numbers</h3>

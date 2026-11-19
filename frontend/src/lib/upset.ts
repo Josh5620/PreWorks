@@ -1,4 +1,4 @@
-import type { AgentState } from '../api';
+import { isNight, type AgentState, type Frame } from '../api';
 
 /** A resident's or home's upset (0-1) as none (0) or one of four steps, calm to very upset. */
 export function upsetStep(v: number): 0 | 1 | 2 | 3 | 4 {
@@ -39,4 +39,28 @@ export function worstHome(agents: AgentState[], homes: Map<number, number>): num
   let best: [number, number] | null = null;
   for (const [home, s] of pool) if (!best || s.sum / s.n > best[1]) best = [home, s.sum / s.n];
   return best && best[1] >= 0.05 ? best[0] : null;
+}
+
+/** Steps residents lost on each road tile this quarter-day: one per pair of consecutive steps a resident spends on
+ *  the same road tile. Only columns 0..residents-1: traffic-only columns have no upset to explain. */
+export function streetHeat(frame: Frame | null, residents: number): Map<number, number> {
+  const out = new Map<number, number>();
+  if (!frame) return out;
+  for (let k = 1; k < frame.steps.length; k++) {
+    const prev = frame.steps[k - 1];
+    const now = frame.steps[k];
+    for (let i = 0; i < Math.min(residents, now.length); i++)
+      if (now[i] >= 0 && now[i] === prev[i]) out.set(now[i], (out.get(now[i]) ?? 0) + 1);
+  }
+  return out;
+}
+
+/** Steps lost on a tile as none (0) or one of four heat steps: 1-2, 3-5, 6-11, 12+. */
+export function heatStep(count: number): 0 | 1 | 2 | 3 | 4 {
+  return count < 1 ? 0 : count < 3 ? 1 : count < 6 ? 2 : count < 12 ? 3 : 4;
+}
+
+/** The quarter-day whose movement shows as street heat: a night has none, so the evening before it. */
+export function heatTick(tick: number): number {
+  return isNight(tick) ? tick - 1 : tick;
 }
