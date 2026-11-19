@@ -85,7 +85,7 @@ function town(rows: string[], kinds: Place['kind'][] = []): CityMap
 **Interfaces:**
 - Produces: tokens `--bar --ink --ink-2 --ink-3 --paper --ground --hair --action --action-on-bar --road --park --tree --roof-1 --roof-2 --roof-3 --flat-1 --flat-2 --garden --yard --car --u1 --u2 --u3 --u4 --run-1..--run-4 --ui --voice --mono --dur --ease --band-h --side-w`; `upsetStep(v: number): 0 | 1 | 2 | 3 | 4` in `lib/upset.ts`; `upsetColour(v: number): string`, `upsetRamp(): string[]`, `stepColour(step: 1 | 2 | 3 | 4): string` in `lib/colour.ts`; e2e helpers `noItalics(page: Page): Promise<void>` and `fits1366(page: Page): Promise<void>`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `e2e/logic.spec.ts` (new; also holds the `town()` helper from the file map):
 
@@ -129,32 +129,32 @@ test('the look holds offline, upright and quiet', async ({ page }) => {
 });
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npx playwright test logic look`
 Expected: FAIL (`upsetStep` not found; Literata loads 0 faces).
 
-- [ ] **Step 3: Swap the fonts**
+- [x] **Step 3: Swap the fonts**
 
 `npm uninstall @fontsource-variable/familjen-grotesk @fontsource/brygada-1918 @fontsource/fragment-mono` then `npm install --save-exact @fontsource/public-sans@5.3.0 @fontsource/literata@5.3.0`. In `main.tsx` import `@fontsource/public-sans/{400,500,600,700}.css` and `@fontsource/literata/{400,500}.css` (normal style only), and render only after `Promise.all(['600 12px "Public Sans"', '400 13px Literata'].map((f) => document.fonts.load(f))).catch(() => {})` settles, so canvas text never draws in a fallback face.
 
-- [ ] **Step 4: Rewrite the tokens and base**
+- [x] **Step 4: Rewrite the tokens and base**
 
 `tokens.css`: the exact values in Global Constraints; `--ui: 'Public Sans', 'Segoe UI', system-ui, sans-serif`; `--voice: 'Literata', Georgia, serif`; `--mono: var(--ui)` (numbers use `font-variant-numeric: tabular-nums` via `.num`/`.mono`); `--dur: 140ms; --ease: cubic-bezier(0.2, 0, 0, 1)`; `--band-h: 56px`; `--side-w: clamp(360px, 28vw, 420px)`; `--run-1: #1E2B24; --run-2: #2E6B4F; --run-3: #9B7B5C; --run-4: #6B7461`. Delete `--navy*`, `--m1..--m7`, `--b-*`, `--lane`, `--wash*`. `base.css`: body `400 14px/1.45 var(--ui)` on `--paper`; `i, em, cite, dfn, var, address { font-style: normal }`; `font-synthesis: none` on `html`; focus ring `2px solid var(--action)`. `ui.css`: restyle every kit component with the tokens (6 px corners, 1 px `--hair` borders, `.btn.primary` filled `--action` with white text, other buttons outlined); transitions use `var(--dur) var(--ease)` on colour, background, border-color and opacity only; keep the existing reduced-motion block and widen it to `*, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }`. `viewer.css .voice`: `400 16px/1.45 var(--voice)`, upright. Replace every `var(--navy)` / `token('--navy')` with `--ink` (lines and text) or `--action` (selection, now-line, focus).
 
-- [ ] **Step 5: Top bar**
+- [x] **Step 5: Top bar**
 
 `Band.tsx` markup unchanged; `.band` is `--bar` at `--band-h`, brand white 600 16px, nav links `#FFFFFF` at 70 % opacity fading in `var(--dur) var(--ease)` on hover, the active link full white with a 3 px `--action-on-bar` underline. `.onnavy` (Export) becomes the bar's one filled button: background `--action-on-bar`, text `--ink`.
 
-- [ ] **Step 6: Upset colours**
+- [x] **Step 6: Upset colours**
 
 `lib/upset.ts`: `upsetStep` bins `<0.2 → 0`, `<0.4 → 1`, `<0.6 → 2`, `<0.8 → 3`, else `4`. `lib/colour.ts`: delete `magenta`, `magentaStep`, `dotColour`, `magentaRamp`; add `upsetColour(v)` (linear blend across `--u1..--u4` for v in 0 to 1), `upsetRamp()` (the four tokens), `stepColour(step)` (`token('--u' + step)`); `RUN_SLOTS` names become `'ink, solid line'`, `'green, dashed line'`, `'brown, dotted line'`, `'grey, dash-dot line'`. Callers: `town.ts` home shading uses `upsetStep`/`stepColour` (fill alpha `0.3 + 0.12 × step`), `ResidentsPanel` entry dots use `upsetColour`, its burden line uses `--u4`, `TimeBar` index line `--ink` with area fill `--u2` at 0.18, the stats ramp and `MapKey` use `upsetRamp()`. `palette()` kinds: home `--roof-1`, work `--flat-1`, shop `--flat-2`, civic `--roof-2`, park `--park`, tree `--tree`; ground `--ground`, road `--road`.
 
-- [ ] **Step 7: Run the checks**
+- [x] **Step 7: Run the checks**
 
 Run: `npx tsc -b --noEmit` → no output. `npm run build` → "built in". `grep -rnE "\-\-navy|--m[1-7]\b|magenta|italic|Brygada|Familjen|Fragment" frontend/src` → nothing. `npm run e2e` → 3 passed.
 
-- [ ] **Step 8: Commit on this session's branch**
+- [x] **Step 8: Commit on this session's branch**
 
 ```bash
 git add frontend/package.json frontend/package-lock.json frontend/src frontend/e2e
@@ -181,7 +181,7 @@ git commit -m "Set the Planning green system, local Public Sans and Literata, an
   - `ui/MiniTown.tsx`: `MiniTown({ moment, disruptions, label }: { moment: WorstMoment; disruptions: ConfigDisruption[]; label: string })`, rendering `div.minitown > canvas[role=img][data-tick]`.
   - `runs/RunPreview.tsx`: `RunPreview({ run, series }: { run: RunListItem; series: [number, number][] | null })`, a `section` labelled "Run preview".
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `e2e/logic.spec.ts`:
 
@@ -214,35 +214,35 @@ await fits1366(page);
 
 In step 12, after returning to Runs: click the own run's `.statuscell` and `expect(preview).toContainText('used the distance rule, so residents said nothing')`. In steps 6 and 13, after `row` is found: click its `.statuscell`, then `expect(preview).toContainText('Still running')` and `expect(preview.getByRole('link', { name: 'Watch' })).toBeVisible()`.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npx playwright test logic` → FAIL (`layoutOf` not exported). `npm run e2e` → FAIL at "Run preview".
 
-- [ ] **Step 3: Layout helpers in `api.ts`**
+- [x] **Step 3: Layout helpers in `api.ts`**
 
 `fetchMapFor`: grid → `fetchMap(mapSeedOf(c), c.map?.width ?? DEFAULT_MAP_WIDTH, c.map?.height ?? DEFAULT_MAP_HEIGHT, c.map?.block ?? OLD_MAP_BLOCK)`; any other layout → `/api/map?layout=<layout>`. Keep one promise per URL in a module `Map<string, Promise<CityMap>>`, deleting the entry when it rejects. `ViewerPage` switches to `fetchMapFor(run.config)`.
 
-- [ ] **Step 4: Pure helpers and the `drawTown` options**
+- [x] **Step 4: Pure helpers and the `drawTown` options**
 
 `homeUpsetOf`, `peakOf` in `lib/upset.ts`; `quoteOf` in `lib/words.ts`. Move the home-upset loop out of `MapStage` into `homeUpsetOf` and pass `{ homeUpset }` to `drawTown`; `EditorMap` passes no options.
 
-- [ ] **Step 5: `useWorstMoment`, `mostUpsetQuote` and `MiniTown`**
+- [x] **Step 5: `useWorstMoment`, `mostUpsetQuote` and `MiniTown`**
 
 `useWorstMoment` loads the map with `fetchMapFor`, and when `peak` is not null the agents at `peak` and the agents at tick 3 for homes (a resident's home is where they are on the first night, as the Viewer does; skip when the run has fewer than 4 ticks). `mostUpsetQuote` reads decisions from `peak` back to `max(0, peak − 8)` and stops at the first tick with any `quoteOf` text, returning that tick's entry with the highest `upset_raw`. `MiniTown` sizes its canvas to its box at the map's aspect ratio, uses `fitView` with 8 px insets, draws `drawTown` with `homeUpsetOf(agents, homes)` and the signs of disruptions active at `tick`, and sets `data-tick` to `tick ?? ''`.
 
-- [ ] **Step 6: Runs layout**
+- [x] **Step 6: Runs layout**
 
 `RunsPage`: grid `minmax(0, 1fr) clamp(380px, 34vw, 480px)`, list card left, `RunPreview` right (sticky top 16 px). The list stays `table.data` with columns: pick, Run (name link, then a facts line: decider, disruption sign icons, residents, days, residents seed, map), Status (`.statuscell`), Worst, actions (Open/Watch, rename, reuse). Keep the whole index series per finished run (`Record<string, [number, number][]>`) instead of the max; Worst and sorting read `Math.round(max)`. `preview` state: the clicked row (`onClick` on `tr`, ignoring clicks on links, buttons and inputs) or a focused row (`onFocusCapture`), defaulting to the newest complete run, else the first row; the previewed row gets `aria-current="true"`. Rows whose `isOldTown(r.config)` are hidden unless a `Switch` labelled "Show older runs" (off by default, shown only when such runs exist) is on, and carry a `span.tag` "old town" after the name. "New run" in the page head is an outlined button; the preview's Open is the page's filled one.
 
-- [ ] **Step 7: `RunPreview`**
+- [x] **Step 7: `RunPreview`**
 
 Title (`h2`, the run label, not a link), facts, `MiniTown` captioned "Worst moment: {tickLabel(peak)} · index {n} of 100", an index sparkline (SVG 100 % × 56 px, `--ink` line 1.5 px, `--u2` area at 0.18, `--u4` dot on the peak), then the quote: `.voice` Literata quote with "Resident {id}, {tickLabel}" under it; for a distance-rule run "This run used the distance rule, so residents said nothing."; when no quote is found "No resident spoke around the worst moment."; for a running or pending run "Still running: the worst moment shows once it finishes." with a plain town. Then the filled Open link (`Watch` while live).
 
-- [ ] **Step 8: Run the checks**
+- [x] **Step 8: Run the checks**
 
 Run: `npx tsc -b --noEmit` → no output. `npm run build` → "built in". `npm run e2e` → all passed. Browser: Runs at 1366 and 1440 wide, preview swaps on click and on Tab.
 
-- [ ] **Step 9: Commit on this session's branch**
+- [x] **Step 9: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -261,7 +261,7 @@ git commit -m "Rebuild Runs as a list with a preview of each run's worst moment 
 **Interfaces:**
 - Produces: `DisruptionList({ map, disruptions, tick, done, onJump }: { map: CityMap; disruptions: ConfigDisruption[]; tick: number; done: number; onJump: (tick: number) => void })`, a `section` labelled "Disruptions"; each item a button with the aria-label the TimeBar chips used (`Jump to when the {kind} starts, {tick label}`), disabled while `start_tick >= done`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `e2e/tasks.spec.ts`: replace "What residents decided" with "What residents said" and "Back to what residents decided" with "Back to what residents said". In step 8 add:
 
@@ -281,31 +281,31 @@ await expect(page.locator('.readout')).toContainText('Quarter-day 1 of');
 await page.getByRole('button', { name: 'Pause' }).click();
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `npm run e2e` → FAIL at "How upset the whole town is".
 
-- [ ] **Step 3: Layout**
+- [x] **Step 3: Layout**
 
 `.stage` becomes a grid: columns `minmax(0, 1fr) var(--side-w)`, rows `minmax(0, 1fr) auto`, height `calc(100vh - var(--band-h))`. Left top: `.mapcell` (position relative) holding `MapStage` and the stats column; left bottom: `TimeBar` in flow; right, spanning both rows: `DisruptionList` (max height 30 %, scrolls) then `ResidentsPanel` (fills the rest, scrolls). The stats column is `section.statcol[aria-label="The town now"]`, 200 px wide, floating top-left in `.mapcell`: Disruption index (700 28px tabular) with the line "How upset the whole town is, 0 to 100. Higher is worse." in 12 px `--ink-3`, upset residents, on the move, traffic only (when any), the day and phase, the upset ramp, and the Map key button. `MapStage` insets: `{ top: 16, right: 16, bottom: 16, left: statcol width + 32 }`; drop the measured top/bar/panel insets.
 
-- [ ] **Step 4: Disruptions in the side column**
+- [x] **Step 4: Disruptions in the side column**
 
 `DisruptionList` rows: sign icon, `KIND_LABELS[kind]`, "Day a to b" (`dayOf(start)` to `dayOf(start + duration − 1)`), and a state word: "Not started", "On now" or "Ended" at `tick`. `TimeBar` drops its disruption chips and keeps the worst-moment chip, the readout and the disruption strips in the chart.
 
-- [ ] **Step 5: Open paused on the worst moment**
+- [x] **Step 5: Open paused on the worst moment**
 
 In `ViewerPage`: `opened` and `fromStart` refs. When a finished, stopped or failed run's index first gives a `peak`, and the run did not open live, `jump(peak)` once and set `fromStart.current = true`. `togglePlay` starting play while `fromStart.current` resets the position to `{ t: 0, s: 0 }`; `seek` and `jump` from the reader clear `fromStart`. A live run still opens on its newest quarter-day and plays.
 
-- [ ] **Step 6: Panel heading**
+- [x] **Step 6: Panel heading**
 
 `ResidentsPanel` list heading "What residents said"; close button label "Back to what residents said"; empty texts unchanged.
 
-- [ ] **Step 7: Run the checks**
+- [x] **Step 7: Run the checks**
 
 Run: `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass. Browser at 1366 and 1440: map, timeline and side column all visible without page scroll.
 
-- [ ] **Step 8: Commit on this session's branch**
+- [x] **Step 8: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -325,7 +325,7 @@ git commit -m "Lay out the Viewer as map and side column and open finished runs 
 - Consumes: `homeUpsetOf`, `quoteOf` (Task 2).
 - Produces: `worstHome(agents: AgentState[], homes: Map<number, number>): number | null` (place id) in `lib/upset.ts`; `latestQuote(detail: ResidentDetail, now: number): string | null` in `lib/words.ts`; `useResident(runId: string, agentId: number | null, done: number): { detail: ResidentDetail | null; error: string | null }`; `callout(ctx: CanvasRenderingContext2D, anchor: [number, number], title: string, quote: string | null, bounds: { w: number; h: number }): void` in `lib/draw.ts`; `MapStage` props `worst: { placeId: number; label: string } | null` (replaces `WorstBlock`) and `callout: { agentId: number; quote: string | null } | null`; `ResidentsPanel` props `detail`, `detailError` (it no longer fetches).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `e2e/logic.spec.ts`:
 
@@ -351,31 +351,31 @@ const picked = (await page.locator('.panel h2').innerText()).replace('Resident '
 await expect(page.locator('canvas.mapcanvas')).toHaveAttribute('data-callout', picked);
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npx playwright test logic` → FAIL (`worstHome` not exported). `npm run e2e` → FAIL at `data-callout`.
 
-- [ ] **Step 3: People**
+- [x] **Step 3: People**
 
 In `MapStage`: residents on a road are white dots (radius 0.3 ts, `--ink` stroke max(1.3, 0.07 ts)) with a filled `--ink` arrow (0.22 ts long) ahead of the dot in their heading: next position minus current, else current minus previous, else no arrow. No trails. Residents indoors are not drawn. Traffic-only residents are `--car` rounded rectangles 0.46 × 0.26 ts along their heading, no stroke, under the residents. Keep the keep-left offset and the selected resident's dashed route (now `--action`) and ring (`--action` with a white under-stroke). Night dim: `--ink` at 0.12 over the map rectangle. Hit testing: the nearest road dot within max(10, 0.7 ts); otherwise the tile under the pointer: a home → its most upset resident (from `homes` and `agents`), another building → the most upset resident inside it now, else nothing.
 
-- [ ] **Step 4: Callouts only on click**
+- [x] **Step 4: Callouts only on click**
 
 Move the resident fetch from `ResidentsPanel` into `useResident`; `ViewerPage` calls it with `selected` and passes `detail`/`error` to the panel and `{ agentId: selected, quote: latestQuote(detail, pos.t) }` to `MapStage`. `callout` draws a white box (1 px `--action` border, 6 px corners, max 260 px wide, 8 px padding): "Resident {id}" in `600 12px Public Sans`, then the quote in `400 13px Literata`, upright, at most two lines ending in "…", or "No words yet at this moment." in `--ink-3`; a 1.5 px `--action` leader line from the box to the home's centre, with a 0.5 ts circle round the home. The box sits on the side of the home nearer the map centre, clamped inside `bounds`. `MapStage` sets `canvas.dataset.callout` to the agent id while a callout is drawn and deletes it otherwise. The old "Resident N" sign label goes.
 
-- [ ] **Step 5: Worst home instead of the worst block**
+- [x] **Step 5: Worst home instead of the worst block**
 
 `worstHome`: group residents by home, prefer homes with two or more, highest mean burden, null below 0.05. At the peak tick `ViewerPage` passes `{ placeId, label }` with the label "Most upset: homes near the {kind}" (`nearestKind` measured from that home's building) or "Most upset: these homes"; `MapStage` draws a dashed `--ink` ring (radius 0.9 ts) round that building and `signLabel` above it (`signLabel` recoloured: `--bar` fill, white text). No `map.block` remains in `ViewerPage` or `MapStage`.
 
-- [ ] **Step 6: Map key**
+- [x] **Step 6: Map key**
 
 `MapKey` "Residents" rows: white dot with arrow "On the move, pointing where they are going"; grey car "Traffic only: no AI, no mood"; "Click a home or a resident to read what they said".
 
-- [ ] **Step 7: Run the checks**
+- [x] **Step 7: Run the checks**
 
 Run: `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass; `grep -n "block" frontend/src/viewer/MapStage.tsx frontend/src/pages/ViewerPage.tsx` → only the `fetchMapFor` grid fallback, if any. Browser: play a run; dots carry arrows, no trails, cars are grey, the map dims slightly at night.
 
-- [ ] **Step 8: Commit on this session's branch**
+- [x] **Step 8: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -390,7 +390,7 @@ git commit -m "Draw residents as dots with arrows and traffic as grey cars, pin 
 - Modify: `src/viewer/ResidentsPanel.tsx`, `src/styles/viewer.css`
 - Test: `e2e/tasks.spec.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In step "9 and 10", replace `await page.getByText('About this resident').click();` with:
 
@@ -400,19 +400,19 @@ await expect(page.locator('.traits')).toBeVisible();
 await expect(page.locator('.uchart .mark').first()).toBeVisible();
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `npm run e2e` → FAIL (`.traits` hidden inside the closed `details`).
 
-- [ ] **Step 3: Story first**
+- [x] **Step 3: Story first**
 
 Order: "How upset they were" chart over the 30 days (taller: 120 px), with a `circle.mark` (r 3.5, white stroke; `--ink` fill when the decision has `quoteOf` text, `--ink-3` otherwise) on the burden line at every decision; a mark is a button-like SVG element (`role="button"`, `tabIndex=0`, `aria-label` "{tick label}: “{first 60 chars of the quote}”" or "{tick label}: {decisionText}") that seeks to its tick; then "Reactions so far" (quotes in Literata), then "What they remember up to now", then "About this resident" as a visible `h3` with `dl.traits` (age, household, job, traits as stored). Remove the `details` wrapper.
 
-- [ ] **Step 4: Run the checks**
+- [x] **Step 4: Run the checks**
 
 Run: `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass.
 
-- [ ] **Step 5: Commit on this session's branch**
+- [x] **Step 5: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -430,7 +430,7 @@ git commit -m "Lead the resident panel with their upset over the run and put the
 **Interfaces:**
 - Consumes: `useWorstMoment`, `MiniTown` (Task 2), `isOldTown` (Task 2), `RUN_SLOTS` (Task 1).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In step 11 add:
 
@@ -440,23 +440,23 @@ await expect(page.locator('.towns .minitown canvas')).toHaveCount(2);
 await fits1366(page);
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `npm run e2e` → FAIL at "by … points".
 
-- [ ] **Step 3: Verdict wording**
+- [x] **Step 3: Verdict wording**
 
 Two runs: "Overall, {worse} was worse by {d} points, averaging {hi} against {lo}." (d to one decimal), or the existing "about the same" sentence under the `TIE`. Three or four: "Overall, {worst} was the worst, averaging {hi}, {d} points above {calmest} at {lo}."
 
-- [ ] **Step 4: Order and towns**
+- [x] **Step 4: Order and towns**
 
 Order inside `.main`: Verdict (`section.verdict`, ink on `--paper` with a 4 px `--action` left rule), the differ warning and the repeat note, the chart card, then `section.towns` "The towns at their worst moments": one card per picked run with its `LineKey`, label, a `MiniTown` at `summary.all.peak_tick` and "Worst: {tick label} · {peak} of 100", then the existing Side by side table. The picker on the left lists old-town runs with the "old town" tag. `CompareChart` colours read `RUN_SLOTS` tokens and `--ink`.
 
-- [ ] **Step 5: Run the checks**
+- [x] **Step 5: Run the checks**
 
 Run: `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass. Browser at 1366: four picked runs fit two towns per row.
 
-- [ ] **Step 6: Commit on this session's branch**
+- [x] **Step 6: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -474,7 +474,7 @@ git commit -m "Lead Compare with the verdict and chart and show each run's town 
 **Interfaces:**
 - Produces: `stepsDone(d: Draft, bad: Record<string, Problem>, noKey: boolean): [boolean, boolean, boolean]` in `draft.ts` (steps 1 to 3; step 4 is ticked by the page while the run starts).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `e2e/logic.spec.ts`:
 
@@ -493,27 +493,27 @@ test('stepsDone ticks disruptions, who decides and town', () => {
 
 `e2e/tasks.spec.ts`: in step 2 add `await expect(page.locator('ol.steps > li')).toHaveCount(4);` and `await expect(page.getByText('Map size')).toHaveCount(0);`; in step 3 after placing the roadblock add `await expect(page.locator('ol.steps > li').first()).toHaveAttribute('data-done', 'true');`; in step 4 add `await fits1366(page);` before `shot(page, 'new-run')`.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npx playwright test logic` → FAIL. `npm run e2e` → FAIL at `ol.steps`.
 
-- [ ] **Step 3: `stepsDone`**
+- [x] **Step 3: `stepsDone`**
 
 Step 1: at least one disruption and no `dis-*` problem. Step 2: no `limit` problem, and not the AI with `noKey`. Step 3: no `agents`, `days` or `seed` problem.
 
-- [ ] **Step 4: Layout**
+- [x] **Step 4: Layout**
 
 `.stage.newrun` grid: `aside.side` (the checklist, `var(--side-w)` wide) on the left, the map cell on the right with the tool row and `.hintsign` floating at its top. `EditorMap` insets: `{ top: tool row height + 28, right: 16, bottom: 16, left: 16 }`. `ol.steps` with four `li.step[data-done]`, each with a 22 px number badge (ink outline; done: filled `--action` with a white check) and its `h2`: 1 "Disruptions" (`h-dis`: refusal note, list, empty text), 2 "Who decides" (`h-who`: choice cards, model, limit), 3 "Town" (`h-town`: Residents, Length in days, Residents seed, then one line from the loaded map: "The same town for every run: {w} × {h} tiles, {homes} homes, {work} workplaces, {shops} shops, {parks} parks."), 4 "Run" (Name, Developer options, the general refusal note, summary, the filled Run button; ticked while `busy`). Field labels and ids stay as they are.
 
-- [ ] **Step 5: Remove the town size picker**
+- [x] **Step 5: Remove the town size picker**
 
 Delete the Map size field, the `town` confirm, `seedText` and its effect, `changeTown` and `applyTown`. Keep `mapSeed` and `size` in the draft for now so a reused grid run keeps its own town until Task 8.
 
-- [ ] **Step 6: Run the checks**
+- [x] **Step 6: Run the checks**
 
 Run: `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass. Browser at 1366: the checklist scrolls inside its column; Run stays visible.
 
-- [ ] **Step 7: Commit on this session's branch**
+- [x] **Step 7: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -536,11 +536,11 @@ Start only once the engine session's first commit exists: layout data, `GET /api
 - Consumes: `layoutOf`, `isOldTown`, `fetchMapFor` (Task 2).
 - Produces: `CURRENT_LAYOUT = 'town2'`; `RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions' | 'map_seed' | 'map_width' | 'map_height'>> & { disruptions: DisruptionRequest[] }`; `Draft` loses `mapSeed` and `size`, gains `dropped: number`; `MAP_SIZES` and `MapSize` are deleted.
 
-- [ ] **Step 1: Bring the engine commit onto this branch**
+- [x] **Step 1: Bring the engine commit onto this branch**
 
 `git fetch` then merge the engine session's branch into this one (`git merge --no-ff <engine branch>`; the branch name is in this session's brief or `git branch -a`; ask the owner if it is unclear). If `frontend/src/generated/types.ts` conflicts, take either side and re-run `python scripts/gen_types.py`. Check: `python scripts/gen_types.py --check` exits 0 and `grep -n "streets" frontend/src/generated/types.ts` shows the field.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 `e2e/logic.spec.ts` (and flip the Task 2 assertion to `expect(isOldTown({})).toBe(true)`):
 
@@ -562,19 +562,19 @@ test('reusing an old-town run drops its disruptions and says how many', () => {
 
 `e2e/tasks.spec.ts`: `mapFor(request)` (no seed; update both callers) reads `${API}/map` (the current town), and `stretch(map, avoid)` replaces the row-10 shortcut: the first horizontal run of 4 road tiles (rows top to bottom, then x) that holds no tile of `avoid` or a 4-neighbour of one, and whose tiles plus `avoid` do not split the roads (`splitsNetwork` imported from `../src/lib/geometry`). Step 4 calls `stretch(map, [centreRoad(map), cornerRoad(map)])`.
 
-- [ ] **Step 3: Run them to see them fail**
+- [x] **Step 3: Run them to see them fail**
 
 Run: `npx playwright test logic` → FAIL. `npm run e2e` → FAIL until Step 4 lands.
 
-- [ ] **Step 4: Switch to the new town**
+- [x] **Step 4: Switch to the new town**
 
 `CURRENT_LAYOUT = 'town2'`. `toRequest` stops sending `map_seed`, `map_width`, `map_height`. The traffic-only default is no longer hard-coded: a fresh draft takes `models.default_traffic` from `GET /api/models` (engine Task 3), and reusing an old-town run also resets `traffic` to it, since the old number was tuned for the old town. `draftFromRun` keeps every setting and, when `isOldTown(run.config)`, sets `disruptions: []` and `dropped` to how many there were. `NewRunPage` loads its map with `fetchMapFor({ map: { layout: CURRENT_LAYOUT } })`, and when `draft.dropped > 0` shows a `Note` in step 1: "This run was on the old town, so its {n} disruption(s) were left out. Place them again on this town." Runs and `RunDetails` facts drop "map N" for current-town runs; old-town runs read "old town, map N". `differences` compares `${layoutOf(c)}:${mapSeedOf(c)}:${w}x${h}` and says "different towns".
 
-- [ ] **Step 5: Run the checks**
+- [x] **Step 5: Run the checks**
 
 Run: `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass (the walk-through now runs on the new town).
 
-- [ ] **Step 6: Commit on this session's branch**
+- [x] **Step 6: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -593,7 +593,7 @@ git commit -m "Put every new run on the new town and drop an old-town run's disr
 **Interfaces:**
 - Produces: `interface Chain { tiles: number[]; closed: boolean }`; `roadChains(map: CityMap): Chain[]` (the road graph split at tiles whose road degree is not 2; each chain lists tiles in path order including both end tiles, so a junction tile ends several chains; a loop of degree-2 tiles is one closed chain); `roundabouts(map: CityMap): { cx: number; cy: number; r: number }[]` in tile units (a 1 × 1 non-road island whose 8 neighbours are road → centre `x + 0.5, y + 0.5`, `r: 1`; a 2 × 2 island whose 12 neighbours are road → centre `x + 1, y + 1`, `r: 1.5`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test('roadChains splits a crossing into four arms', () => {
@@ -618,23 +618,23 @@ test('the grid town is drawn from its road tiles alone', async ({ request }) => 
 });
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npx playwright test logic` → FAIL (`roadChains` not found).
 
-- [ ] **Step 3: Implement `roads.ts`**
+- [x] **Step 3: Implement `roads.ts`**
 
 Walk from every node of degree ≠ 2 along each unused edge until the next such node; then collect left-over degree-2 cycles as closed chains. Visit nodes and neighbours in a fixed order (tile index; neighbours E, S, W, N) so chains come out the same every time.
 
-- [ ] **Step 4: Paint the roads**
+- [x] **Step 4: Paint the roads**
 
 In `drawTown`, replace the `block` loops with: for every chain, a path through the tile centres smoothed through midpoints (`moveTo(first)`, then for each inner vertex `quadraticCurveTo(vertex, midpoint(vertex, next))`, `lineTo(last)`; closed chains start and end at a midpoint), `lineCap` and `lineJoin` `round`. Two passes over all chains so junctions merge: edge `--hair` at 0.86 ts, then fill `--road` at 0.74 ts. Roundabouts: an extra `--road` ring stroke (radius `r`, width 0.74 ts) over the fill pass, then an island disc (radius `r − 0.45` tiles) in `--park` with one `--tree` canopy. Lane dashes on chains of 4 tiles or more: `--ink` at 0.22 alpha, width max(1, 0.05 ts), dash `[0.28 ts, 0.32 ts]`, along the same smoothed path, trimmed by 0.5 tile at ends that are junctions. No `map.block` anywhere in `town.ts`.
 
-- [ ] **Step 5: Run the checks**
+- [x] **Step 5: Run the checks**
 
 Run: `npx playwright test logic` → PASS. `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass; `grep -n "block" frontend/src/lib/town.ts` → nothing. Browser: open the new-town sample run and an old grid run; roads are continuous, staircases read as diagonals, roundabouts are rings.
 
-- [ ] **Step 6: Commit on this session's branch**
+- [x] **Step 6: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -653,7 +653,7 @@ git commit -m "Draw roads as smooth strokes along road tiles with merged junctio
 **Interfaces:**
 - Produces: `hash32(n: number): number` (any 32-bit integer mix, e.g. murmur3 `fmix32`); `variantOf(placeId: number, n: number): number` (`hash32(placeId) % n`); `lotsOf(map: CityMap): Int32Array` (per tile: the place id owning that building or empty tile, by a breadth-first spread over non-road tiles started from every building tile in place-id order, so ties go to the lower id; −1 for roads and unreached tiles); `terraceRuns(map: CityMap): number[][]` (maximal horizontal, then vertical, runs of three or more side-by-side home buildings, as place ids; a place is in at most one run); `drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, place: Place, terrace: 'start' | 'mid' | 'end' | null): void` and `drawLots(ctx, map, v, lots: Int32Array, places: Map<number, Place>): void` in `buildings.ts`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test('lotsOf gives every empty tile to the nearest place, the lower id on a tie', () => {
@@ -671,15 +671,15 @@ test('terraceRuns finds three homes side by side and ignores pairs', () => {
 });
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npx playwright test logic` → FAIL.
 
-- [ ] **Step 3: Implement `lots.ts`**
+- [x] **Step 3: Implement `lots.ts`**
 
 As in the Interfaces block.
 
-- [ ] **Step 4: Paint lots and buildings**
+- [x] **Step 4: Paint lots and buildings**
 
 `drawLots`: each owned non-building tile filled by its owner's kind (home `--garden`, work, shop and civic `--yard`, park `--park`), a `--hair` line where neighbouring tiles have different owners, and a `--tree` canopy (radius 0.28 ts, 0.85 alpha) on garden and park tiles where `hash32(tile) % 7 === 0`. `drawPlace` per kind, the front facing `entrances[0]`, footprint inset 0.1 ts:
 - home: roof colour `[--roof-1, --roof-2, --roof-3][hash32(id) % 3]`; variant `variantOf(id, 2)`: 0 detached (hipped roof, four faces shaded 0.92 / 1 / 1.08 / 0.96 of the roof colour), 1 semi-detached (gable along the front with a party line across the middle); a terrace piece draws one continuous gable strip across the run with party lines at tile edges. Touches by `hash32(id)` bits: chimney (bit 2, `--ink` 0.12 ts square), solar panels (bit 3, `--ink` at 0.55 with hairline grid, on the back face), a car in the drive (bit 4, `--car` on a neighbouring lot tile of the same place), and always a garden path (`--yard`, 0.12 ts) from the door to the entrance road.
@@ -690,11 +690,11 @@ As in the Interfaces block.
 
 Touches, chimneys and paths are skipped when `ts < 12`. `drawTown` order: ground, lots, roads, buildings. `MapKey` "Buildings" shows one swatch per kind from these colours.
 
-- [ ] **Step 5: Run the checks**
+- [x] **Step 5: Run the checks**
 
 Run: `npx playwright test logic` → PASS; `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass. Browser: no bare ground inside blocks on the new town; the grid town also gets gardens and yards.
 
-- [ ] **Step 6: Commit on this session's branch**
+- [x] **Step 6: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -713,7 +713,7 @@ git commit -m "Draw buildings with roofs in several variants and fill block inte
 - Consumes: `upsetStep`, `stepColour` (Task 1), `homeUpsetOf`, `WorstMoment` (Task 2), `roadChains` neighbours (Task 9).
 - Produces: `streetHeat(frame: Frame | null, residents: number): Map<number, number>` (road tile → steps lost there this quarter-day, counting columns `0..residents − 1` only, one per pair of consecutive steps on the same road tile); `heatStep(count: number): 0 | 1 | 2 | 3 | 4` (`0 → 0`, `1–2 → 1`, `3–5 → 2`, `6–11 → 3`, `12+ → 4`); `heatTick(tick: number): number` (the evening before a night tick, else the tick itself); `TownOpts` gains `heat?: Map<number, number>`; `WorstMoment` gains `frame: Frame | null` (the frame at `heatTick(tick)`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test('streetHeat counts residents who stay on the same road tile', () => {
@@ -730,23 +730,23 @@ test('heatTick uses the evening before a night', () => {
 });
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npx playwright test logic` → FAIL.
 
-- [ ] **Step 3: Implement the counts**
+- [x] **Step 3: Implement the counts**
 
 As in the Interfaces block. Traffic-only columns (index ≥ `residents`) are left out: heat shows time lost by the residents whose upset the run measures.
 
-- [ ] **Step 4: Paint them**
+- [x] **Step 4: Paint them**
 
 Home glow replaces the home fill: for `upsetStep(u) ≥ 1`, a ring round the building footprint (outset 0.06 ts, width max(2, 0.12 ts), `stepColour(step)`, `shadowBlur` 0.35 ts in the same colour). Street heat: for each tile with `heatStep ≥ 1`, strokes from its centre to the midpoint towards each road neighbour, width 0.5 ts, `stepColour(step)` at 0.85 alpha, round caps, drawn after the road fill and before lane dashes. `MapStage` passes `heat: streetHeat(frame, agents.length)` for the watched quarter-day (nothing at night). `useWorstMoment` also loads the frame at `heatTick(peak)`; `MiniTown` passes `homeUpset` and `heat`. Disruption areas (`drawAreas`) change from yellow and orange fills to `--ink` hatching (45°, 1 px lines 4 px apart, 0.25 alpha) so warm colours on the ground mean upset only. `MapKey` and the stats ramp: "Home ring: the most upset person living there" with swatches "2–3, 4–5, 6–7, 8–10 of 10"; "Street colour: time residents lost there this quarter-day" with "1–2, 3–5, 6–11, 12+ steps".
 
-- [ ] **Step 5: Run the checks**
+- [x] **Step 5: Run the checks**
 
 Run: `npx playwright test logic` → PASS; `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass. Browser: during a closure, streets near it heat up and homes ring; Runs and Compare mini towns show the same at the worst moment.
 
-- [ ] **Step 6: Commit on this session's branch**
+- [x] **Step 6: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -766,7 +766,7 @@ git commit -m "Ring homes by their most upset resident and heat streets by the t
 - Consumes: `CityMap.streets?: { name: string; tiles: number[] }[]`, `MapPlace.name?: string | null` (engine types).
 - Produces: `streetAt(map: CityMap, tile: number): string | null` (the first street listing the tile); `placeName(map: CityMap, placeId: number): string | null`; `disruptionTitle(map: CityMap, d: ConfigDisruption): string` (closure on a named street: "{street} closed"; roadblock: "Roadblock on {street}"; construction at a named place: "Construction at {name}"; otherwise `KIND_LABELS[kind]`; a closure or roadblock is named by its middle tile); `drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View): void` in `town.ts`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test('disruptionTitle names the street or place, and falls back to the kind', () => {
@@ -778,19 +778,19 @@ test('disruptionTitle names the street or place, and falls back to the kind', ()
 });
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `npx playwright test logic` → FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `names.ts` as in the Interfaces block. `placeLabel` returns `placeName` when there is one, so `plainRefs` reads "goes to Riverside Park". `drawNames`: each street once, on its longest straight horizontal (preferred) or vertical stretch of 4 tiles or more, centred, text `600 {clamp(10, 0.6 ts, 13)}px Public Sans` in `--ink` at 0.75 with a 3 px `--road` halo, vertical names rotated −90°; skipped when `ts < 13` or the text is longer than the stretch. Named places: `500 11px` under the building with a `--ground` halo. Called by `MapStage` (before residents) and `EditorMap`; `MiniTown` gets none (its tiles are below 13 px). `DisruptionList`, `DisruptionItem` titles and the `RunDetails` list use `disruptionTitle`. The grid town has no names, so it reads as before.
 
-- [ ] **Step 4: Run the checks**
+- [x] **Step 4: Run the checks**
 
 Run: `npx playwright test logic` → PASS; `npx tsc -b --noEmit`, `npm run build`, `npm run e2e` → all pass. Browser: names sit on roads without overlapping signs; disruptions read "Elm Road closed".
 
-- [ ] **Step 5: Commit on this session's branch**
+- [x] **Step 5: Commit on this session's branch**
 
 ```bash
 git add frontend/src frontend/e2e
@@ -804,19 +804,19 @@ git commit -m "Name streets and places on the map and describe disruptions by th
 **Files:**
 - Modify: whatever the checks below turn up; `docs/screens/*.png` (rewritten by the walk-through)
 
-- [ ] **Step 1: Full automated pass**
+- [x] **Step 1: Full automated pass**
 
 Run: `npx tsc -b --noEmit` → no output. `npm run build` → "built in". `npm run e2e` → every test passed, `docs/screens` rewritten.
 
-- [ ] **Step 2: Old runs on the real database (no runs started)**
+- [x] **Step 2: Old runs on the real database (no runs started)**
 
 Start the backend on `data/sandbox.db` and `npm run dev`. On Runs, turn on "Show older runs": every old run shows "old town". Open a 31 × 21 grid run, a 41 × 31 "Large" grid run and a run recorded before 6 Nov (no `block`): each draws with smooth roads, gardens and buildings, replays, opens paused on its worst moment, and compares with another old run.
 
-- [ ] **Step 3: Browser check at 1366 × 768 and 1440 × 900**
+- [x] **Step 3: Browser check at 1366 × 768 and 1440 × 900**
 
 All four screens: no horizontal scroll, one filled button per view, Public Sans and upright Literata only, nothing slanted, short quiet transitions, none with the OS reduced-motion setting on, the network panel shows no request outside localhost.
 
-- [ ] **Step 4: Commit on this session's branch**
+- [x] **Step 4: Commit on this session's branch**
 
 ```bash
 git add frontend docs/screens
