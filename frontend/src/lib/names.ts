@@ -22,6 +22,12 @@ export function disruptionTitle(map: CityMap | null, d: Pick<ConfigDisruption, '
   return KIND_LABELS[d.kind];
 }
 
+/** The same title as somewhere to be near: "the Elm Road closure", "the roadblock on Elm Road", "the road closure". */
+export function nearName(map: CityMap | null, d: Pick<ConfigDisruption, 'kind' | 'tiles' | 'place_id'>): string {
+  const t = disruptionTitle(map, d);
+  return t.endsWith(' closed') ? `the ${t.slice(0, -7)} closure` : `the ${t[0].toLowerCase()}${t.slice(1)}`;
+}
+
 export interface Stretch {
   /** Tile index of the first tile, tiles along it, and whether it runs across (horizontal). */
   x: number;

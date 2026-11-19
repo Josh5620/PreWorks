@@ -48,6 +48,7 @@ export default function RunsPage() {
   const [runs, setRuns] = useState<RunListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [series, setSeries] = useState<Record<string, [number, number][]>>({});
+  const [noIndex, setNoIndex] = useState<Record<string, true>>({});
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'made', dir: -1 });
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
@@ -83,9 +84,14 @@ export default function RunsPage() {
     for (const r of runs ?? []) {
       if (r.status !== 'complete' || asked.current.has(r.run_id)) continue;
       asked.current.add(r.run_id);
-      fetchIndex(r.run_id)
-        .then((s) => setSeries((w) => ({ ...w, [r.run_id]: s.all })))
-        .catch(() => asked.current.delete(r.run_id));
+      const get = () => fetchIndex(r.run_id).then((s) => setSeries((w) => ({ ...w, [r.run_id]: s.all })));
+      // one retry, then say so in the preview (the next change to the list asks again)
+      get()
+        .catch(get)
+        .catch(() => {
+          asked.current.delete(r.run_id);
+          setNoIndex((n) => ({ ...n, [r.run_id]: true }));
+        });
     }
   }, [runs]);
 
@@ -431,7 +437,7 @@ export default function RunsPage() {
             </div>
           )}
         </section>
-        {preview && <RunPreview key={preview.run_id} run={preview} series={series[preview.run_id] ?? null} />}
+        {preview && <RunPreview key={preview.run_id} run={preview} series={series[preview.run_id] ?? null} noIndex={!!noIndex[preview.run_id]} />}
       </div>
     </div>
   );

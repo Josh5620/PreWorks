@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { API, town } from './helpers';
 import { isOldTown, layoutOf, TILE_ROAD, type CityMap } from '../src/api';
-import { disruptionTitle, stretchesOf } from '../src/lib/names';
+import { disruptionTitle, nearName, stretchesOf } from '../src/lib/names';
 import { roadChains, roundabouts } from '../src/lib/roads';
 import { lotsOf, terraceRuns, variantOf } from '../src/lib/lots';
 import { blankDraft, draftFromRun, problems, stepsDone, toRequest } from '../src/newrun/draft';
@@ -90,7 +90,7 @@ test('worstHome prefers homes where two or more live, by their average upset', (
 });
 test('latestQuote is the newest words at or before now', () => {
   // decisions at ticks 2 (utterance "a"), 5 (reflection "b"), 9 (utterance "c")
-  expect(latestQuote(detail, 6)).toBe('b');
+  expect(latestQuote(detail, 6)).toEqual({ text: 'b', tick: 5 });
   expect(latestQuote(detail, 1)).toBeNull();
 });
 
@@ -145,6 +145,10 @@ test('roundabouts finds one- and two-tile islands', () => {
   expect(roundabouts(town(['.....', '.###.', '.#.#.', '.###.', '.....']))).toEqual([{ cx: 2.5, cy: 2.5, r: 1 }]);
   expect(roundabouts(town(['......', '.####.', '.#..#.', '.#..#.', '.####.', '......']))).toEqual([{ cx: 3, cy: 3, r: 1.5 }]);
 });
+test('roundabouts skips an island that holds a building', () => {
+  expect(roundabouts(town(['.....', '.###.', '.#B#.', '.###.', '.....']))).toEqual([]);
+  expect(roundabouts(town(['......', '.####.', '.#.B#.', '.#..#.', '.####.', '......']))).toEqual([]);
+});
 test('lotsOf gives every empty tile to the nearest place, the lower id on a tie', () => {
   const m = town(['#####', '#B..#', '#...#', '#..B#', '#####']);
   const lots = lotsOf(m);
@@ -191,4 +195,14 @@ test('a roadblock is named by its middle tile, and an unnamed place falls back t
   const m = { ...town(['#####', '.B...']), streets: [{ name: 'Elm Road', tiles: [2, 3, 4] }] };
   expect(disruptionTitle(m, { kind: 'roadblock', severity: 1, start_tick: 0, duration: 4, tiles: [0, 3, 4] })).toBe('Roadblock on Elm Road');
   expect(disruptionTitle(m, { kind: 'construction', severity: 1, start_tick: 0, duration: 4, place_id: 0 })).toBe('Construction');
+});
+
+test('nearName words a disruption as somewhere to be near', () => {
+  const m = { ...town(['#####', '.B...']), streets: [{ name: 'Elm Road', tiles: [0, 1, 2, 3, 4] }] };
+  m.places[0].name = 'Mill Lane School';
+  const d = { severity: 1, start_tick: 0, duration: 4, tiles: [1, 2, 3] };
+  expect(nearName(m, { ...d, kind: 'road_closure' })).toBe('the Elm Road closure');
+  expect(nearName(m, { ...d, kind: 'roadblock' })).toBe('the roadblock on Elm Road');
+  expect(nearName(m, { ...d, kind: 'construction', place_id: 0 })).toBe('the construction at Mill Lane School');
+  expect(nearName(town(['###']), { ...d, kind: 'road_closure' })).toBe('the road closure');
 });

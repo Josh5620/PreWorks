@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { isNight, type AgentState, type CityMap, type ConfigDisruption, type Frame } from '../api';
+import { isNight, tickLabel, type AgentState, type CityMap, type ConfigDisruption, type Frame } from '../api';
 import { token } from '../lib/colour';
 import { callout as drawCallout, roundRect, signLabel, type SignState } from '../lib/draw';
 import { isActive, placeAtTile, placesById, xyOf } from '../lib/geometry';
@@ -22,8 +22,8 @@ interface Props {
   selected: number | null;
   /** The most upset home at the run's worst moment, ringed with a sign naming it. */
   worst: { placeId: number; label: string } | null;
-  /** The picked resident's latest words, pinned to their home. */
-  callout: { agentId: number; quote: string | null } | null;
+  /** The picked resident's latest words and the quarter-day they said them, pinned to their home. */
+  callout: { agentId: number; tick: number | null; quote: string | null } | null;
   insets: Insets;
   /** Number tags next to disruptions (the editor uses them). */
   numbered?: boolean;
@@ -255,7 +255,7 @@ export default function MapStage(props: Props) {
       ctx.strokeStyle = C.action;
       ctx.stroke();
       ctx.restore();
-      drawCallout(ctx, pin, `Resident ${callout.agentId}`, callout.quote, { left: insets.left, w: size.w, h: size.h });
+      drawCallout(ctx, pin, callout.tick === null ? `Resident ${callout.agentId}` : `Resident ${callout.agentId} · ${tickLabel(callout.tick)}`, callout.quote, { left: insets.left, w: size.w, h: size.h });
       canvas.dataset.callout = String(callout.agentId);
     } else delete canvas.dataset.callout;
   }, [map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, size, places, heat]);

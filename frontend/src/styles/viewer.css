@@ -161,6 +161,10 @@ button.runplate[aria-expanded='true'] {
   color: var(--ink-3);
   margin-top: 8px;
 }
+.statcol .err {
+  font-size: 12px;
+  margin-top: 8px;
+}
 .statcol .counts,
 .statcol .when {
   border-top: 1px solid var(--divider);
@@ -579,7 +583,7 @@ button.runplate[aria-expanded='true'] {
 .meta > .badge::before {
   content: none;
 }
-.badge {
+.meta .badge {
   font: 400 11px/1 var(--mono);
   border: 1px solid var(--ink-3);
   border-radius: 4px;
@@ -596,11 +600,11 @@ button.runplate[aria-expanded='true'] {
   padding: 10px 0 2px;
 }
 
-.sub {
+.panel .sub {
   font: 650 14px/1.2 var(--ui);
   margin: 16px 0 8px;
 }
-.sub span {
+.panel .sub span {
   font: 400 12px var(--mono);
   color: var(--ink-3);
   margin-left: 6px;

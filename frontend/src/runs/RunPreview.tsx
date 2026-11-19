@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
-import { DECIDER_LABELS, KIND_LABELS, dayOf, plainRefs, runLabel, tickLabel, townFacts, type DisruptionKind, type RunListItem } from '../api';
+import { DECIDER_LABELS, KIND_LABELS, dayOf, plainRefs, runLabel, tickLabel, townFacts, type RunListItem } from '../api';
 import { mostUpsetQuote, useWorstMoment } from '../lib/peek';
 import { peakOf } from '../lib/upset';
 import { facts, madeText } from '../lib/words';
 import { href } from '../router';
-import { Icon, SignIcon, type SignName } from '../ui/Icons';
+import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, StatusBadge } from '../ui/kit';
 import MiniTown from '../ui/MiniTown';
-
-const SIGN: Record<DisruptionKind, SignName> = { roadblock: 'rb', road_closure: 'cl', construction: 'cn' };
 
 /** A run's setup on one line: who decided, its disruption signs, then the numbers. */
 export function RunFacts({ run, more = [] }: { run: RunListItem; more?: string[] }) {
@@ -61,7 +59,7 @@ function Spark({ series, peak }: { series: [number, number][]; peak: number }) {
 type Quote = { agentId: number; text: string; tick: number } | null | 'loading';
 
 /** The picked run at its worst moment: the town then, the index over the run and what the most upset resident said. */
-export default function RunPreview({ run, series }: { run: RunListItem; series: [number, number][] | null }) {
+export default function RunPreview({ run, series, noIndex = false }: { run: RunListItem; series: [number, number][] | null; noIndex?: boolean }) {
   const live = run.status === 'running' || run.status === 'pending';
   const peak = series ? peakOf(series) : null;
   const moment = useWorstMoment(run.run_id, run.config, peak);
@@ -129,6 +127,13 @@ export default function RunPreview({ run, series }: { run: RunListItem; series: 
             </>
           ) : live ? (
             'Still running: the worst moment shows once it finishes.'
+          ) : noIndex && !ended ? (
+            <span className="err" role="alert">
+              <Icon name="alert" small />
+              <span>
+                <ErrText what="Couldn’t load this run’s index, so its worst moment is unknown." fix="Check the simulator is running, then reload this page." />
+              </span>
+            </span>
           ) : (
             (ended ?? 'Finding the worst moment…')
           )}

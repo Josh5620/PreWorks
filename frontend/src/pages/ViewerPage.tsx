@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  KIND_LABELS,
   dayOf,
   describeRun,
   exportUrl,
@@ -24,11 +23,13 @@ import {
 } from '../api';
 import { href, rememberRun } from '../router';
 import { disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
+import { nearName } from '../lib/names';
+import { FIRST_NIGHT } from '../lib/peek';
 import { worstHome } from '../lib/upset';
 import { blocksText, durationText, latestQuote } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
 import { Icon } from '../ui/Icons';
-import { InlineConfirm, Progress } from '../ui/kit';
+import { ErrText, InlineConfirm, Progress } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import MapStage, { type Insets } from '../viewer/MapStage';
 import TimeBar, { SPEEDS } from '../viewer/TimeBar';
@@ -42,19 +43,18 @@ import '../styles/viewer.css';
 const STEPS = 60;
 const LAST_STEP = STEPS - 0.001;
 const UPSET = 0.5;
-const FIRST_NIGHT = 3;
 const STATCOL_W = 200;
 // The map fills its cell, clear of the stats column floating at its top left.
 const INSETS: Insets = { top: 16, right: 16, bottom: 16, left: STATCOL_W + 32 };
 
-/** The nearest disruption to a spot, as "road closure". */
+/** The nearest disruption to a spot, as "the Elm Road closure". */
 function nearestKind(map: CityMap, at: [number, number], list: NonNullable<RunStatusResponse['config']['disruptions']>) {
   let near: { d: number; kind: string } | null = null;
   for (const d of list) {
     const xy = disruptionAt(map, d);
     if (!xy) continue;
     const dist = manhattan(at, xy);
-    if (!near || dist < near.d) near = { d: dist, kind: KIND_LABELS[d.kind].toLowerCase() };
+    if (!near || dist < near.d) near = { d: dist, kind: nearName(map, d) };
   }
   return near;
 }
@@ -66,6 +66,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [map, setMap] = useState<CityMap | null>(null);
   const [index, setIndex] = useState<number[]>([]);
+  const [noIndex, setNoIndex] = useState(false);
   const [stats, setStats] = useState<RunStats | null>(null);
   const [homes, setHomes] = useState<Map<number, number> | null>(null);
   const [ids, setIds] = useState<number[]>([]);
@@ -179,8 +180,9 @@ export default function ViewerPage({ runId }: { runId: string }) {
         const out: number[] = [];
         for (const [t, v] of ix.all) out[t] = v;
         setIndex(out);
+        setNoIndex(false);
       })
-      .catch(() => {});
+      .catch(() => !gone && setNoIndex(true));
     if (!homes) {
       const t = Math.min(FIRST_NIGHT, done - 1);
       fetchAgents(runIdLoaded, t)
@@ -421,7 +423,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
       if (place) xy = xyOf(map, place.building);
     }
     const near = xy ? nearestKind(map, xy, disruptions.filter((d) => isActive(d, pos.t))) : null;
-    return near ? `${base}, ${blocksText(near.d)} from the ${near.kind}` : base;
+    return near ? `${base}, ${blocksText(near.d)} from ${near.kind}` : base;
   }, [selected, map, cur, places, step, homes, disruptions, pos.t]);
 
   // Where upset was worst: at the peak, the home whose residents are most upset on average.
@@ -431,14 +433,14 @@ export default function ViewerPage({ runId }: { runId: string }) {
     const place = placeId === null ? undefined : places.get(placeId);
     if (!place) return null;
     const near = nearestKind(map, xyOf(map, place.building), disruptions);
-    return { placeId: place.place_id, label: near ? `Most upset: homes near the ${near.kind}` : 'Most upset: these homes' };
+    return { placeId: place.place_id, label: near ? `Most upset: homes near ${near.kind}` : 'Most upset: these homes' };
   }, [peak, pos.t, map, homes, places, cur, disruptions]);
 
   // The picked resident's story, for the panel and for their words pinned on the map.
   const resident = useResident(runId, selected, done);
   const quote = resident.detail ? latestQuote(resident.detail, pos.t) : null;
   const callout = useMemo(
-    () => (selected !== null && resident.detail ? { agentId: selected, quote: quote && plainRefs(quote, map) } : null),
+    () => (selected !== null && resident.detail ? { agentId: selected, tick: quote?.tick ?? null, quote: quote && plainRefs(quote.text, map) } : null),
     [selected, resident.detail, quote, map],
   );
 
@@ -624,7 +626,16 @@ export default function ViewerPage({ runId }: { runId: string }) {
               <b>{value === undefined ? '–' : Math.round(value)}</b>
               <small>of 100</small>
             </span>
-            <p className="hint">How upset the whole town is, 0 to 100. Higher is worse.</p>
+            {noIndex ? (
+              <p className="err" role="alert">
+                <Icon name="alert" small />
+                <span>
+                  <ErrText what="Couldn’t load the index, so the worst moment is unknown." fix="Check the simulator is running, then reload." />
+                </span>
+              </p>
+            ) : (
+              <p className="hint">How upset the whole town is, 0 to 100. Higher is worse.</p>
+            )}
           </div>
           <dl className="counts">
             <div>
@@ -685,6 +696,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
         index={index}
         peak={isLive ? null : peak}
         disruptions={disruptions}
+        map={map}
         notRun={run.status === 'stopped' ? 'Not run: stopped' : run.status === 'failed' ? 'Not run: the run failed' : 'Not run yet'}
         statusRow={
           liveRow ??

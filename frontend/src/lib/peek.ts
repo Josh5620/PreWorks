@@ -5,7 +5,7 @@ import { heatTick } from './upset';
 import { quoteOf } from './words';
 
 /** A resident's home is where they are on the first night, as in the Viewer. */
-const FIRST_NIGHT = 3;
+export const FIRST_NIGHT = 3;
 
 export interface WorstMoment {
   map: CityMap;

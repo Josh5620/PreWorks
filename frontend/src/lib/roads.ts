@@ -48,16 +48,17 @@ export function roadChains(map: CityMap): Chain[] {
   return chains;
 }
 
-/** Islands ringed by road, in tile units: 1 × 1 (8 road neighbours) and 2 × 2 (12 road neighbours). */
+/** Islands ringed by road with no building on them, in tile units: 1 × 1 (8 road neighbours) and 2 × 2 (12 road neighbours). */
 export function roundabouts(map: CityMap): { cx: number; cy: number; r: number }[] {
   const { width: W, height: H } = map;
   const road = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && map.tiles[y * W + x] === TILE_ROAD;
-  // Every tile of the n × n square at (x, y) is off-road and every tile of the ring around it is road.
+  const built = new Set(map.places.map((p) => p.building));
+  // Every tile of the n × n square at (x, y) is off-road and unbuilt, and every tile of the ring around it is road.
   const island = (x: number, y: number, n: number) => {
     for (let dy = -1; dy <= n; dy++)
       for (let dx = -1; dx <= n; dx++) {
         const inside = dx >= 0 && dy >= 0 && dx < n && dy < n;
-        if (road(x + dx, y + dy) === inside) return false;
+        if (road(x + dx, y + dy) === inside || (inside && built.has((y + dy) * W + x + dx))) return false;
       }
     return true;
   };

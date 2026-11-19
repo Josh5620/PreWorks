@@ -17,11 +17,11 @@ import {
 import { go } from '../router';
 import { useHealth } from '../lib/health';
 import { placeAtTile, placesById, straightRun, xyOf } from '../lib/geometry';
-import { Icon, SignIcon } from '../ui/Icons';
+import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ChoiceCards, ErrText, Field, Note, Segmented, Stepper, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import EditorMap from '../newrun/EditorMap';
-import DisruptionItem, { SIGN } from '../newrun/DisruptionItem';
+import DisruptionItem from '../newrun/DisruptionItem';
 import {
   NEW_DISRUPTION,
   autoName,

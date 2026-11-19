@@ -1,3 +1,5 @@
+import type { DisruptionKind } from '../api';
+
 /** One SVG sprite for the whole app: line icons in one stroke weight, plus the disruption signs. */
 export function IconSprite() {
   return (
@@ -50,6 +52,9 @@ export function Icon({ name, small, label }: { name: IconName; small?: boolean; 
 }
 
 export type SignName = 'cn' | 'cl' | 'rb' | 'worst';
+
+/** Each disruption kind's sign. */
+export const SIGN: Record<DisruptionKind, SignName> = { construction: 'cn', road_closure: 'cl', roadblock: 'rb' };
 
 /** A small disruption sign (construction, closure, roadblock) or the worst-moment mark. */
 export function SignIcon({ name }: { name: SignName }) {

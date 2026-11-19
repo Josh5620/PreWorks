@@ -1,9 +1,7 @@
 import { dayOf, tickLabel, type CityMap, type ConfigDisruption } from '../api';
 import { isActive } from '../lib/geometry';
 import { disruptionTitle } from '../lib/names';
-import { SignIcon, type SignName } from '../ui/Icons';
-
-const SIGN: Record<ConfigDisruption['kind'], SignName> = { roadblock: 'rb', road_closure: 'cl', construction: 'cn' };
+import { SIGN, SignIcon } from '../ui/Icons';
 
 interface Props {
   map: CityMap;

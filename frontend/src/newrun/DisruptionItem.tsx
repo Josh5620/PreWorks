@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { PHASES, TICKS_PER_DAY, dayOf, tickLabel, type CityMap, type DisruptionKind } from '../api';
+import { PHASES, TICKS_PER_DAY, dayOf, tickLabel, type CityMap } from '../api';
 import { disruptionTitle } from '../lib/names';
 import { lengthText, strengthWord } from '../lib/words';
-import { Icon, SignIcon, type SignName } from '../ui/Icons';
+import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Field, Range, Stepper } from '../ui/kit';
 import { num, type DraftDisruption, type Problem } from './draft';
-
-export const SIGN: Record<DisruptionKind, SignName> = { construction: 'cn', road_closure: 'cl', roadblock: 'rb' };
 
 /** Text for a stepper that keeps what the person is typing until it is a valid number. */
 function useNumberText(value: number, show: (v: number) => string) {

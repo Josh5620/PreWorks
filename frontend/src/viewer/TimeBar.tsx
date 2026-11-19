@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { KIND_LABELS, isNight, tickLabel, type ConfigDisruption } from '../api';
+import { isNight, tickLabel, type CityMap, type ConfigDisruption } from '../api';
 import { token } from '../lib/colour';
+import { disruptionTitle } from '../lib/names';
 import { Icon, SignIcon } from '../ui/Icons';
 
 export const SPEEDS = [
@@ -22,6 +23,8 @@ interface Props {
   index: number[];
   peak: number | null;
   disruptions: ConfigDisruption[];
+  /** For naming the disruptions by their street or place. */
+  map: CityMap | null;
   /** The label on the part that was never run: "Not run yet", or why it never will be. */
   notRun: string;
   statusRow?: ReactNode;
@@ -130,12 +133,14 @@ function TimeBar(p: Props) {
           const yy = TOP + LINE_H + 7 + k * 11;
           const x1 = cx(d.start_tick);
           const x2 = cx(Math.min(p.nTicks, d.start_tick + d.duration));
+          const title = disruptionTitle(p.map, d);
           return (
             <g key={k}>
               <rect x={x1} y={yy} width={Math.max(2, x2 - x1)} height={8} rx={2} fill={fill[d.kind]} stroke={ink} strokeWidth={1} />
-              {x2 + 90 < w && (
+              {/* about 5.5 px a letter at 9.5 px */}
+              {x2 + 12 + title.length * 5.5 < w && (
                 <text x={x2 + 6} y={yy + 7.5} className="strip-label">
-                  {KIND_LABELS[d.kind]}
+                  {title}
                 </text>
               )}
             </g>
@@ -144,7 +149,7 @@ function TimeBar(p: Props) {
       </>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.index, p.nTicks, p.done, p.notRun, p.peak, p.disruptions, w, max]);
+  }, [p.index, p.nTicks, p.done, p.notRun, p.peak, p.disruptions, p.map, w, max]);
 
   const frac = Math.min(p.step, 59.999) / 60;
   const playX = cx(p.tick + (isNight(p.tick) ? 0 : frac));
