@@ -173,8 +173,30 @@ function ResidentsPanel(p: Props) {
   let body: ReactNode;
 
   if (p.selected === null) {
-    const list = p.decisions ?? [];
+    // Most upset first; residents who only kept to their routine fold into one line at the end.
+    const upset = (d: DecisionEntry) => p.burdenNow.get(d.agent_id) ?? d.upset_raw ?? 0;
+    const all = [...(p.decisions ?? [])].sort((a, b) => upset(b) - upset(a));
+    const quiet = all.filter((d) => d.action === 'do_nothing' && !d.utterance);
+    const list = all.filter((d) => !quiet.includes(d));
     const shown = showAll ? list : list.slice(0, SHOWN);
+    const entry = (d: DecisionEntry) => (
+      <button
+        key={`${d.agent_id}-${d.call_kind}`}
+        type="button"
+        className="entry"
+        data-agent={d.agent_id}
+        aria-label={`Resident ${d.agent_id} ${decisionText(d, p.map)}`}
+        onClick={(e) => p.onSelect(d.agent_id, e.currentTarget)}
+      >
+        <span className="who" aria-hidden="true">
+          <span className="dot" style={{ background: upsetColour(p.burdenNow.get(d.agent_id) ?? 0) }} />
+          Resident {d.agent_id} {decisionText(d, p.map)}
+        </span>
+        {d.utterance && <span className="voice">“{plainRefs(d.utterance, p.map)}”</span>}
+        {d.rationale && <span className={d.call_kind === 'reflect' ? 'voice' : 'why'}>{d.call_kind === 'reflect' ? `“${plainRefs(d.rationale, p.map)}”` : plainRefs(d.rationale, p.map)}</span>}
+        <Meta d={d} />
+      </button>
+    );
     header = (
       <header>
         <div>
@@ -194,32 +216,23 @@ function ResidentsPanel(p: Props) {
       <p className="empty">Night. Everyone is at home, and nobody decides anything until morning.</p>
     ) : p.decisions === null ? (
       <p className="empty">Loading what residents decided…</p>
-    ) : list.length === 0 ? (
+    ) : all.length === 0 ? (
       <p className="empty">No one reacted at this moment. Residents only decide when something gives them a reason, so try the next morning or jump to a disruption.</p>
     ) : (
       <>
-        {shown.map((d) => (
-          <button
-            key={`${d.agent_id}-${d.call_kind}`}
-            type="button"
-            className="entry"
-            data-agent={d.agent_id}
-            aria-label={`Resident ${d.agent_id} ${decisionText(d, p.map)}`}
-            onClick={(e) => p.onSelect(d.agent_id, e.currentTarget)}
-          >
-            <span className="who" aria-hidden="true">
-              <span className="dot" style={{ background: upsetColour(p.burdenNow.get(d.agent_id) ?? 0) }} />
-              Resident {d.agent_id} {decisionText(d, p.map)}
-            </span>
-            {d.utterance && <span className="voice">“{plainRefs(d.utterance, p.map)}”</span>}
-            {d.rationale && <span className={d.call_kind === 'reflect' ? 'voice' : 'why'}>{d.call_kind === 'reflect' ? `“${plainRefs(d.rationale, p.map)}”` : plainRefs(d.rationale, p.map)}</span>}
-            <Meta d={d} />
-          </button>
-        ))}
+        {shown.map(entry)}
         {list.length > shown.length && (
           <button type="button" className="linkbtn" onClick={() => setShowAll(true)}>
             Show {list.length - shown.length} more
           </button>
+        )}
+        {quiet.length > 0 && (
+          <details className="quiet">
+            <summary>
+              {quiet.length} {quiet.length === 1 ? 'resident' : 'residents'} kept to their routine
+            </summary>
+            {quiet.map(entry)}
+          </details>
         )}
       </>
     );

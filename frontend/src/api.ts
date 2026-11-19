@@ -263,8 +263,8 @@ export function exportUrl(runId: string): string {
 /** How each decider is named in the UI. */
 export const DECIDER_LABELS: Record<Decider, string> = {
   none: 'Distance rule',
-  rule: 'Rule decider (test)',
-  scripted: 'Scripted replies (test)',
+  rule: 'Fixed rule',
+  scripted: 'Scripted replies',
   live: 'AI model',
   replay: 'Replay',
 };
@@ -288,7 +288,7 @@ export const STATUS_LABELS: Record<RunStatus, string> = {
 export function describeRun(run: { decider: Decider; config: RunConfig }): string {
   const kinds = (run.config.disruptions ?? []).map((d) => KIND_LABELS[d.kind]);
   const what = kinds.length === 0 ? 'No disruptions' : kinds.length === 1 ? kinds[0] : `${kinds.length} disruptions`;
-  const who = run.decider === 'none' ? 'distance rule' : run.decider === 'live' ? 'AI model' : 'test decider';
+  const who = run.decider === 'none' ? 'distance rule' : run.decider === 'live' ? 'AI model' : 'fixed rule';
   return `${what}, ${who}, seed ${run.config.seed ?? '?'}`;
 }
 

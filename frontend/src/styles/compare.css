@@ -35,7 +35,7 @@
   overflow-wrap: anywhere;
 }
 .pick .item .m {
-  font: 400 11px/1.4 var(--mono);
+  font: 400 12px/1.4 var(--mono);
   color: var(--ink-3);
   display: block;
   margin-top: 2px;
@@ -64,7 +64,6 @@
   padding: 16px 24px;
   background: var(--paper);
   color: var(--ink);
-  border-left: 4px solid var(--action);
   box-shadow: var(--edge);
   border-radius: 6px;
 }
@@ -128,14 +127,14 @@
   display: block;
 }
 .cchart .axis {
-  font: 400 10px var(--mono);
+  font: 400 12px var(--mono);
   fill: var(--ink-3);
 }
 .cchart .endname {
   font: 600 12.5px var(--ui);
 }
 .cchart .endavg {
-  font: 400 10.5px var(--mono);
+  font: 400 12px var(--mono);
 }
 .compare .tip .swatch {
   display: inline-block;

@@ -72,7 +72,7 @@ function TimeBar(p: Props) {
   }, [p.index]);
   const y = (v: number) => TOP + LINE_H - (v / max) * LINE_H;
   const rows = p.disruptions.length;
-  const h = TOP + LINE_H + 8 + rows * 11 + 4;
+  const h = TOP + LINE_H + 8 + rows * 14 + 4;
 
   // The static parts of the chart only change with the data and the width.
   const chart = useMemo(() => {
@@ -130,16 +130,16 @@ function TimeBar(p: Props) {
           <circle cx={cx(p.peak + 0.5)} cy={y(p.index[p.peak] ?? 0)} r={4.5} fill="#fff" stroke={ink} strokeWidth={2} />
         )}
         {p.disruptions.map((d, k) => {
-          const yy = TOP + LINE_H + 7 + k * 11;
+          const yy = TOP + LINE_H + 7 + k * 14;
           const x1 = cx(d.start_tick);
           const x2 = cx(Math.min(p.nTicks, d.start_tick + d.duration));
           const title = disruptionTitle(p.map, d);
           return (
             <g key={k}>
               <rect x={x1} y={yy} width={Math.max(2, x2 - x1)} height={8} rx={2} fill={fill[d.kind]} stroke={ink} strokeWidth={1} />
-              {/* about 5.5 px a letter at 9.5 px */}
-              {x2 + 12 + title.length * 5.5 < w && (
-                <text x={x2 + 6} y={yy + 7.5} className="strip-label">
+              {/* about 6.8 px a letter at 12 px */}
+              {x2 + 12 + title.length * 6.8 < w && (
+                <text x={x2 + 6} y={yy + 8.5} className="strip-label">
                   {title}
                 </text>
               )}
@@ -213,8 +213,8 @@ function TimeBar(p: Props) {
             </button>
           )}
           <span className="readout mono">
-            Quarter-day {p.tick + 1} of {p.nTicks}
-            {isNight(p.tick) ? ' · night, everyone is home' : ` · step ${Math.floor(p.step) + 1} of 60`}
+            {tickLabel(p.tick)}
+            {isNight(p.tick) ? ' · everyone is home' : ''}
           </span>
         </div>
         <div
@@ -253,9 +253,10 @@ function TimeBar(p: Props) {
           <div className="days mono" aria-hidden="true">
             {dayMarks(Math.ceil(p.nTicks / 4), (span * 4) / p.nTicks)
               // "Day 1" is left-aligned and the rest are centred, so the label after it needs more room.
-              .filter((d, i, all) => i === 0 || (cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > (all[i - 1] === 1 ? 66 : 44) && cx((d - 1) * 4) <= w - 28))
+              .filter((d, i, all) => i === 0 || (cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > (all[i - 1] === 1 ? 66 : 44)))
               .map((d) => (
-                <span key={d} style={{ left: cx((d - 1) * 4) }} className={d === 1 ? 'first' : undefined}>
+                // near the right edge a label ends at its mark instead of centring on it, so the last day stays
+                <span key={d} style={{ left: cx((d - 1) * 4) }} className={d === 1 ? 'first' : cx((d - 1) * 4) > w - 28 ? 'last' : undefined}>
                   Day {d}
                 </span>
               ))}

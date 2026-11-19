@@ -20,6 +20,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     timer.current = window.setTimeout(() => setOn(false), action ? 5000 : 3000);
   }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // A message belongs to the page it was said on: moving to another page hides it.
+  useEffect(() => {
+    const hide = () => setOn(false);
+    window.addEventListener('hashchange', hide);
+    return () => window.removeEventListener('hashchange', hide);
+  }, []);
   return (
     <ToastContext.Provider value={say}>
       {children}

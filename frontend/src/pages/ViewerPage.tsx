@@ -35,7 +35,7 @@ import MapStage, { type Insets } from '../viewer/MapStage';
 import TimeBar, { SPEEDS } from '../viewer/TimeBar';
 import ResidentsPanel from '../viewer/ResidentsPanel';
 import DisruptionList from '../viewer/DisruptionList';
-import { MapKey, RunDetails, UpsetKeys, usePopover } from '../viewer/Popovers';
+import { RunDetails, UpsetKeys, usePopover } from '../viewer/Popovers';
 import { useTickData } from '../viewer/useTickData';
 import { useResident } from '../viewer/useResident';
 import '../styles/viewer.css';
@@ -43,9 +43,8 @@ import '../styles/viewer.css';
 const STEPS = 60;
 const LAST_STEP = STEPS - 0.001;
 const UPSET = 0.5;
-const STATCOL_W = 200;
-// The map fills its cell, clear of the stats column floating at its top left.
-const INSETS: Insets = { top: 16, right: 16, bottom: 16, left: STATCOL_W + 32 };
+// The map fills its whole cell; the town stats sit in a strip above it.
+const INSETS: Insets = { top: 16, right: 16, bottom: 16, left: 16 };
 
 /** The nearest disruption to a spot, as "the Elm Road closure". */
 function nearestKind(map: CityMap, at: [number, number], list: NonNullable<RunStatusResponse['config']['disruptions']>) {
@@ -432,7 +431,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
     const placeId = worstHome(cur.agents, homes);
     const place = placeId === null ? undefined : places.get(placeId);
     if (!place) return null;
-    const near = nearestKind(map, xyOf(map, place.building), disruptions);
+    const near = nearestKind(map, xyOf(map, place.building), disruptions.filter((d) => isActive(d, pos.t)));
     return { placeId: place.place_id, label: near ? `Most upset: homes near ${near.kind}` : 'Most upset: these homes' };
   }, [peak, pos.t, map, homes, places, cur, disruptions]);
 
@@ -479,7 +478,6 @@ export default function ViewerPage({ runId }: { runId: string }) {
     [run, stats, details.open],
   );
 
-  const keyPop = usePopover();
   const onBack = useCallback(() => jump(posRef.current.t - 1), [jump]);
   const onForward = useCallback(() => jump(posRef.current.t + 1), [jump]);
   const onCatchUp = useCallback(() => setHeldTick(posRef.current.t), []);
@@ -601,6 +599,54 @@ export default function ViewerPage({ runId }: { runId: string }) {
 
   return (
     <div className="stage viewer">
+      <section className="statcol" aria-label="The town now">
+        <div className="ix">
+          <span className="lab">Disruption index</span>
+          <span className="big num">
+            <b>{value === undefined ? '–' : Math.round(value)}</b>
+            <small>of 100</small>
+          </span>
+          {noIndex ? (
+            <p className="err" role="alert">
+              <Icon name="alert" small />
+              <span>
+                <ErrText what="Couldn’t load the index, so the worst moment is unknown." fix="Check the simulator is running, then reload." />
+              </span>
+            </p>
+          ) : (
+            <p className="hint">How upset the whole town is, 0 to 100. Higher is worse.</p>
+          )}
+        </div>
+        <dl className="counts">
+          <div>
+            <dt>Upset residents</dt>
+            <dd className="num">
+              <b>{cur ? counts.upset : '–'}</b> of {counts.total}
+            </dd>
+          </div>
+          <div>
+            <dt>On the move</dt>
+            <dd className="num">
+              <b>{cur ? counts.moving : '–'}</b>
+            </dd>
+          </div>
+          {(run.config.n_traffic ?? 0) > 0 && (
+            <div>
+              <dt>Traffic only (grey, no AI)</dt>
+              <dd className="num">
+                <b>{run.config.n_traffic}</b>
+              </dd>
+            </div>
+          )}
+        </dl>
+        <div className="when">
+          <b className="num">Day {dayOf(pos.t)}</b>
+          <span>{phaseOf(pos.t)}</span>
+        </div>
+        <div className="key">
+          <UpsetKeys />
+        </div>
+      </section>
       <div className="mapcell">
         <MapStage
           map={map}
@@ -619,71 +665,6 @@ export default function ViewerPage({ runId }: { runId: string }) {
           label={`Map of the town, ${tickLabel(pos.t).toLowerCase()}: ${counts.moving} residents on the move, ${counts.upset} upset.`}
         />
 
-        <section className="statcol" aria-label="The town now" style={{ width: STATCOL_W }}>
-          <div className="ix">
-            <span className="lab">Disruption index</span>
-            <span className="big num">
-              <b>{value === undefined ? '–' : Math.round(value)}</b>
-              <small>of 100</small>
-            </span>
-            {noIndex ? (
-              <p className="err" role="alert">
-                <Icon name="alert" small />
-                <span>
-                  <ErrText what="Couldn’t load the index, so the worst moment is unknown." fix="Check the simulator is running, then reload." />
-                </span>
-              </p>
-            ) : (
-              <p className="hint">How upset the whole town is, 0 to 100. Higher is worse.</p>
-            )}
-          </div>
-          <dl className="counts">
-            <div>
-              <dt>Upset residents</dt>
-              <dd className="num">
-                <b>{cur ? counts.upset : '–'}</b> of {counts.total}
-              </dd>
-            </div>
-            <div>
-              <dt>On the move</dt>
-              <dd className="num">
-                <b>{cur ? counts.moving : '–'}</b>
-              </dd>
-            </div>
-            {(run.config.n_traffic ?? 0) > 0 && (
-              <div>
-                <dt>Traffic only (grey, no AI)</dt>
-                <dd className="num">
-                  <b>{run.config.n_traffic}</b>
-                </dd>
-              </div>
-            )}
-          </dl>
-          <div className="when">
-            <b className="num">Day {dayOf(pos.t)}</b>
-            <span>{phaseOf(pos.t)}</span>
-          </div>
-          <div className="key">
-            <UpsetKeys />
-          </div>
-          <div className="keywrap">
-            <button
-              ref={keyPop.button}
-              type="button"
-              className="tbtn"
-              aria-expanded={keyPop.open}
-              aria-haspopup="dialog"
-              onClick={() => keyPop.setOpen(!keyPop.open)}
-            >
-              Map key
-            </button>
-            {keyPop.open && (
-              <div ref={keyPop.box} className="popover keypop" role="dialog" aria-label="Map key">
-                <MapKey />
-              </div>
-            )}
-          </div>
-        </section>
       </div>
 
       <TimeBar

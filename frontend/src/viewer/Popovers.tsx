@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   DECIDER_LABELS,
-  PLACE_KIND_NAMES,
   plainError,
   renameRun,
   residentsLabel,
@@ -15,10 +14,8 @@ import {
 import { href } from '../router';
 import { disruptionTitle } from '../lib/names';
 import { lengthText, strengthWord } from '../lib/words';
-import { Icon, SignIcon } from '../ui/Icons';
+import { Icon } from '../ui/Icons';
 import { useToast } from '../ui/toast';
-
-const KIND_TOKEN = { work: 'var(--flat-1)', shop: 'var(--flat-2)', civic: 'var(--roof-2)', park: 'var(--park)' } as const;
 
 /** Closes on Escape or a click outside, and gives focus back to the button that opened it. */
 export function usePopover(): {
@@ -52,14 +49,6 @@ export function usePopover(): {
   return { open, setOpen, button, box };
 }
 
-function KeyRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <li>
-      <span className="ki">{icon}</span>
-      <span>{children}</span>
-    </li>
-  );
-}
 
 /** One key row: a swatch per label in the upset colours from --u{from} up. */
 function UpsetKey({ title, labels, unit, from, ring }: { title: string; labels: string[]; unit: string; from: number; ring?: boolean }) {
@@ -79,89 +68,19 @@ function UpsetKey({ title, labels, unit, from, ring }: { title: string; labels: 
   );
 }
 
-/** How upset shows on the map: rings round homes and colour along streets, each in the four upset colours. */
+/** How upset shows on the map: warmer, thicker rings round homes, and a thin blue line where time was lost. */
 export function UpsetKeys() {
   return (
     <>
       <UpsetKey title="Home ring: the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" from={1} ring />
-      <UpsetKey title="Street colour: time residents lost there this quarter-day" labels={['1–2', '3–5', '6+']} unit="steps" from={2} />
+      <span className="ukt heatkey">
+        <i aria-hidden="true" />
+        Blue street line: residents lost 6+ steps there this quarter-day
+      </span>
     </>
   );
 }
 
-/** What the map's signs, colours and dots mean, and the keyboard keys. */
-export function MapKey() {
-  return (
-    <>
-      <h2>Map key</h2>
-      <div>
-        <h3>Disruptions</h3>
-        <ul>
-          <KeyRow icon={<SignIcon name="cn" />}>Construction: closes a building and slows the roads around it</KeyRow>
-          <KeyRow icon={<SignIcon name="cl" />}>Road closure: barriers at both ends</KeyRow>
-          <KeyRow icon={<SignIcon name="rb" />}>Roadblock: one blocked spot</KeyRow>
-          <KeyRow icon={null}>Faded means it has not started yet. A black slash means it has ended.</KeyRow>
-        </ul>
-      </div>
-      <div>
-        <h3>Buildings</h3>
-        <ul>
-          <KeyRow icon={<span className="sw" style={{ background: 'var(--roof-1)' }} />}>{PLACE_KIND_NAMES.home}</KeyRow>
-          {(['work', 'shop', 'civic', 'park'] as const).map((k) => (
-            <KeyRow key={k} icon={<span className="sw" style={{ background: KIND_TOKEN[k] }} />}>
-              {PLACE_KIND_NAMES[k]}
-            </KeyRow>
-          ))}
-        </ul>
-      </div>
-      <div className="ukeys">
-        <h3>Upset on the map</h3>
-        <UpsetKeys />
-      </div>
-      <div>
-        <h3>Residents and numbers</h3>
-        <ul>
-          <KeyRow
-            icon={
-              <svg viewBox="-1 -1 2 2" width="22" height="22" aria-hidden="true">
-                <circle cx="-.2" r=".46" fill="#fff" stroke="var(--ink)" strokeWidth=".11" />
-                <path d="M.32 -.22 L.72 0 L.32 .22 Z" fill="var(--ink)" />
-              </svg>
-            }
-          >
-            On the move, pointing where they are going
-          </KeyRow>
-          <KeyRow
-            icon={
-              <svg viewBox="-1 -1 2 2" width="22" height="22" aria-hidden="true">
-                <rect x="-.7" y="-.4" width="1.4" height=".8" rx=".18" fill="var(--car)" />
-              </svg>
-            }
-          >
-            Traffic only: no AI, no mood
-          </KeyRow>
-          <KeyRow icon={null}>Click a home or a resident to read what they said</KeyRow>
-          <KeyRow icon={null}>Disruption index: how upset the whole town is, 0 to 100. Upset residents: those at 5 of 10 or more.</KeyRow>
-        </ul>
-      </div>
-      <div>
-        <h3>Keyboard</h3>
-        <div className="keys">
-          <kbd>Space</kbd>
-          <span>Play or pause</span>
-          <kbd>← →</kbd>
-          <span>A quarter-day back or forward (Shift: a whole day)</span>
-          <kbd>Home End</kbd>
-          <span>Start or end of the run</span>
-          <kbd>1 2 3 4</kbd>
-          <span>Speed</span>
-          <kbd>Esc</kbd>
-          <span>Close</span>
-        </div>
-      </div>
-    </>
-  );
-}
 
 /** The run's settings and AI accounting, with rename, reuse and compare. */
 export function RunDetails({

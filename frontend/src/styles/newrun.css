@@ -94,7 +94,7 @@
   border-bottom: 1px solid var(--hair);
 }
 .side h1 {
-  font: 650 17px/1.25 var(--ui);
+  font: 700 22px/1.2 var(--ui);
 }
 .side header .sub {
   font: 400 13px/1.4 var(--ui);
@@ -119,7 +119,7 @@ ol.steps {
   gap: 12px;
 }
 .step > h2 {
-  font: 650 14px/1.2 var(--ui);
+  font: 650 16px/1.25 var(--ui);
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -233,7 +233,7 @@ ol.steps {
   margin-top: 2px;
 }
 .dis .head .sev {
-  font: 400 11px/1 var(--mono);
+  font: 400 12px/1 var(--mono);
   color: var(--ink-3);
   white-space: nowrap;
 }

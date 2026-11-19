@@ -86,6 +86,8 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Steps 2 and 3 have working defaults, so they tick only once the user has acted on them (or copied a run).
+  const [touched, setTouched] = useState({ who: !!from, town: !!from });
   const [server, setServer] = useState<ServerError | null>(null);
   const nextKey = useRef(1);
 
@@ -328,6 +330,8 @@ export default function NewRunPage({ from }: { from: string | null }) {
     );
 
   const done = [...stepsDone(draft, bad, noKey)];
+  done[1] &&= touched.who;
+  done[2] &&= touched.town;
   const count = (k: Place['kind']) => map?.places.filter((p) => p.kind === k).length ?? 0;
   const townLine = map
     ? `The same town for every run: ${map.width} × ${map.height} tiles, ${count('home')} homes, ${count('work')} workplaces, ${count('shop')} shops, ${count('park')} parks.`
@@ -434,7 +438,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
             )}
           </li>
 
-          <li className="step" data-done={String(done[1])}>
+          <li className="step" data-done={String(done[1])} onChangeCapture={() => setTouched((t) => ({ ...t, who: true }))} onClickCapture={(e) => (e.target as HTMLElement).closest('input, button, select') && setTouched((t) => ({ ...t, who: true }))}>
             <h2 id="h-who">
               <Badge n={2} done={done[1]} />Who decides
             </h2>
@@ -501,7 +505,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
             )}
           </li>
 
-          <li className="step" data-done={String(done[2])}>
+          <li className="step" data-done={String(done[2])} onChangeCapture={() => setTouched((t) => ({ ...t, town: true }))}>
             <h2 id="h-town">
               <Badge n={3} done={done[2]} />Town
             </h2>
@@ -582,7 +586,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   options={[
                     { value: 'none', title: 'None', text: 'Use the choice above.' },
                     { value: 'scripted', title: 'Scripted replies', text: 'Fixed test replies, no AI, no cost. Marked “test reply” in the viewer.' },
-                    { value: 'rule', title: 'Rule decider', text: 'A fixed rule picks each reaction. No AI, no cost.' },
+                    { value: 'rule', title: 'Fixed rule', text: 'A fixed rule picks each reaction. No AI, no cost.' },
                   ]}
                 />
               </fieldset>

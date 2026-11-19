@@ -143,7 +143,7 @@ export function numberTag(ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.fill();
   plateShadow(ctx, false);
   ctx.fillStyle = '#fff';
-  ctx.font = `500 10px ${token('--mono')}`;
+  ctx.font = `500 11px ${token('--mono')}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(n), cx, cy + 0.5);

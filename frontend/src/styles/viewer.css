@@ -9,12 +9,12 @@
 .stage.viewer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--side-w);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .stage.viewer > .mapcell {
   position: relative;
   grid-column: 1;
-  grid-row: 1;
+  grid-row: 2;
   min-width: 0;
   min-height: 0;
 }
@@ -124,21 +124,24 @@ button.runplate[aria-expanded='true'] {
   pointer-events: auto;
 }
 
-/* ---------- the town now: a column floating at the map's top left ---------- */
+/* ---------- the town now: one strip above the map ---------- */
 .statcol {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  z-index: 6;
-  display: grid;
-  gap: 12px;
-  padding: 16px;
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  padding: 10px 16px;
   background: var(--paper);
-  border: 1px solid var(--hair);
-  border-radius: 6px;
+  border-bottom: 1px solid var(--hair);
+}
+.statcol .ix {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 .statcol .lab {
-  display: block;
   font: 600 13px/1.2 var(--ui);
   color: var(--ink-2);
 }
@@ -146,42 +149,32 @@ button.runplate[aria-expanded='true'] {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  margin-top: 4px;
 }
 .statcol .big b {
-  font: 700 28px/1 var(--ui);
+  font: 700 26px/1 var(--ui);
   letter-spacing: -0.01em;
 }
-.statcol .big small {
-  font: 400 12px/1 var(--ui);
+.statcol .big small,
+.statcol .hint {
+  font: 400 12px/1.3 var(--ui);
   color: var(--ink-3);
 }
 .statcol .hint {
-  font: 400 12px/1.4 var(--ui);
-  color: var(--ink-3);
-  margin-top: 8px;
+  max-width: 17em;
 }
 .statcol .err {
   font-size: 12px;
-  margin-top: 8px;
-}
-.statcol .counts,
-.statcol .when {
-  border-top: 1px solid var(--divider);
-  padding-top: 12px;
 }
 .statcol .counts {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  gap: 20px;
 }
 .statcol .counts > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
+  display: grid;
+  gap: 2px;
 }
 .statcol dt {
-  font: 400 13px/1.3 var(--ui);
+  font: 400 12px/1.3 var(--ui);
   color: var(--ink-2);
 }
 .statcol dd {
@@ -194,21 +187,31 @@ button.runplate[aria-expanded='true'] {
   color: var(--ink);
 }
 .statcol .when {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  gap: 2px;
 }
 .statcol .when b {
-  font: 600 17px/1 var(--ui);
+  font: 600 15px/1 var(--ui);
 }
 .statcol .when span {
-  font: 400 13px/1 var(--ui);
+  font: 400 12px/1 var(--ui);
   color: var(--ink-2);
 }
 .statcol .key {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  gap: 20px;
+  align-items: end;
+}
+.heatkey {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.heatkey i {
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--heat);
 }
 /* how upset shows on the map: home rings and street colour, four steps each */
 .ukey {
@@ -223,7 +226,7 @@ button.runplate[aria-expanded='true'] {
   display: grid;
   gap: 4px;
   align-items: end;
-  font: 400 11px/1.2 var(--ui);
+  font: 400 12px/1.2 var(--ui);
   color: var(--ink-3);
 }
 .uks > span {
@@ -243,95 +246,10 @@ button.runplate[aria-expanded='true'] {
     inset 0 0 0 2.5px var(--c),
     0 0 0 1px rgba(30, 43, 36, 0.18);
 }
-.statcol .keywrap {
-  position: static;
-  justify-self: start;
-}
-.keywrap {
-  position: relative;
-}
-.tbtn {
-  font: 600 13px/1 var(--ui);
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  padding: 8px 10px;
-  white-space: nowrap;
-  min-height: 32px;
-}
-.tbtn:hover {
-  background: var(--ground);
-}
-.tbtn[aria-expanded='true'] {
-  background: var(--ink);
-  color: #fff;
-}
-
-/* ---------- map key ---------- */
-.keypop {
-  top: 0;
-  left: calc(100% + 12px);
-  width: 372px;
-  max-height: calc(100vh - var(--band-h) - 32px);
-  overflow: auto;
-  padding: 16px 18px;
-  display: grid;
-  gap: 14px;
-  cursor: default;
-}
-.keypop h2 {
-  font: 650 15px/1.2 var(--ui);
-}
-.keypop h3 {
-  font: 600 12px/1.2 var(--ui);
-  color: var(--ink-2);
-  margin-bottom: 7px;
-}
-.keypop ul {
-  list-style: none;
-  display: grid;
-  gap: 7px;
-}
-.keypop li {
-  display: grid;
-  grid-template-columns: 30px 1fr;
-  gap: 8px;
-  align-items: center;
-  font: 400 13px/1.35 var(--ui);
-}
-.keypop .ki {
-  display: grid;
-  place-items: center;
-}
-.keypop .ki svg.sign-icon {
-  width: 26px;
-  height: 22px;
-}
-.keypop .sw {
-  width: 22px;
-  height: 16px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba(30, 43, 36, 0.18);
-}
-.keypop .keys {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 12px;
-  align-items: center;
-  font: 400 13px/1.3 var(--ui);
-}
-.keypop kbd {
-  font: 400 12px/1 var(--mono);
-  border: 1px solid var(--ink-3);
-  border-radius: 4px;
-  padding: 3px 6px;
-  white-space: nowrap;
-  justify-self: start;
-}
-
 /* ---------- side column: disruptions, then what residents said ---------- */
 .stage.viewer > .sidecol {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1 / span 3;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -584,7 +502,7 @@ button.runplate[aria-expanded='true'] {
   content: none;
 }
 .meta .badge {
-  font: 400 11px/1 var(--mono);
+  font: 400 12px/1 var(--mono);
   border: 1px solid var(--ink-3);
   border-radius: 4px;
   padding: 3px 5px;
@@ -626,7 +544,7 @@ button.runplate[aria-expanded='true'] {
 .uaxis {
   display: flex;
   justify-content: space-between;
-  font: 400 11px/1 var(--mono);
+  font: 400 12px/1 var(--mono);
   color: var(--ink-3);
   margin-top: 5px;
 }
@@ -660,7 +578,7 @@ button.runplate[aria-expanded='true'] {
   text-decoration-color: currentColor;
 }
 .react .later {
-  font: 400 11px/1 var(--mono);
+  font: 400 12px/1 var(--mono);
   color: var(--action);
   border: 1px solid var(--action);
   border-radius: 4px;
@@ -677,7 +595,7 @@ button.runplate[aria-expanded='true'] {
   line-height: 1.4;
 }
 .mem b {
-  font: 400 11px/1.4 var(--mono);
+  font: 400 12px/1.4 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--action);
@@ -699,7 +617,7 @@ button.runplate[aria-expanded='true'] {
   min-width: 0;
 }
 .traits dt {
-  font: 400 11px/1.2 var(--mono);
+  font: 400 12px/1.2 var(--mono);
   color: var(--ink-3);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -711,7 +629,7 @@ button.runplate[aria-expanded='true'] {
 /* ---------- time bar, under the map ---------- */
 .stage.viewer > .timebar {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 3;
 }
 .timebar {
   background: var(--paper);
@@ -820,21 +738,21 @@ button.runplate[aria-expanded='true'] {
   display: block;
 }
 .timebar .axis {
-  font: 400 10px var(--mono);
+  font: 400 12px var(--mono);
   fill: var(--ink-3);
 }
 .timebar .strip-label {
-  font: 500 9.5px var(--ui);
+  font: 500 12px var(--ui);
   fill: var(--ink-2);
 }
 .timebar .tab {
-  font: 600 11px var(--mono);
+  font: 600 12px var(--mono);
   fill: #fff;
 }
 .days {
   position: relative;
   height: 12px;
-  font: 400 11px/1 var(--mono);
+  font: 400 12px/1 var(--mono);
   color: var(--ink-3);
 }
 .days span {
@@ -845,6 +763,9 @@ button.runplate[aria-expanded='true'] {
 }
 .days span.first {
   transform: none;
+}
+.days span.last {
+  transform: translateX(-100%);
 }
 
 /* the row above the jumps: stopped, failed or invalid now; the live run's progress later */
@@ -935,10 +856,9 @@ button.runplate[aria-expanded='true'] {
   color: var(--action);
   box-shadow: inset 0 0 0 1.5px var(--action);
 }
-.keypop .ukeys {
-  display: grid;
-  gap: 12px;
-}
-.keypop .ukeys h3 {
-  margin-bottom: 0;
+.panel .quiet summary {
+  padding: 10px 18px;
+  font: 400 13px/1.4 var(--ui);
+  color: var(--ink-2);
+  cursor: pointer;
 }

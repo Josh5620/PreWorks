@@ -7,7 +7,7 @@
   --bar: #1e2b24;
   --ink: #1e2b24;
   --ink-2: #4f5e55;
-  --ink-3: #66736b;
+  --ink-3: #56635b;
   --paper: #ffffff;
   --ground: #eef1ec;
   --hair: #d7ded8;
@@ -24,14 +24,16 @@
   --road: #ffffff;
   --park: #c7ddbf;
   --tree: #4e7f57;
-  --roof-1: #b5643f;
+  --roof-1: #8f978d;
   --roof-2: #6b7461;
-  --roof-3: #9b7b5c;
+  --roof-3: #a3a99f;
   --flat-1: #c9cfcb;
   --flat-2: #d9d2c5;
   --garden: #d9e6d2;
   --yard: #e3e7e2;
   --car: #a3ABA5;
+  /* street heat: cool, so it never reads as upset */
+  --heat: #2f6f9f;
 
   /* upset, calm to very upset */
   --u1: #f6e7b8;

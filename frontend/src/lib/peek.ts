@@ -55,11 +55,15 @@ export function useWorstMoment(runId: string | null, config: RunConfig | null, p
 
 /** The most upset thing a resident said at the worst moment, looking back up to 8 quarter-days for the nearest words. */
 export async function mostUpsetQuote(runId: string, peak: number): Promise<{ agentId: number; text: string; tick: number } | null> {
+  // The most upset words near the peak (spoken words beat a reflection at equal upset); a clearly upset one ends the search.
+  const score = (d: { upset_raw: number | null; utterance: string | null }) => (d.upset_raw ?? -1) + (d.utterance ? 0.01 : 0);
+  let best: { agentId: number; text: string; tick: number; score: number } | null = null;
   for (let t = peak; t >= Math.max(0, peak - 8); t--) {
-    const said = (await fetchDecisions(runId, t)).filter((d) => quoteOf(d) !== null);
-    if (!said.length) continue;
-    const top = said.reduce((a, b) => ((b.upset_raw ?? -1) > (a.upset_raw ?? -1) ? b : a));
-    return { agentId: top.agent_id, text: quoteOf(top)!, tick: t };
+    for (const d of await fetchDecisions(runId, t)) {
+      const text = quoteOf(d);
+      if (text !== null && (!best || score(d) > best.score)) best = { agentId: d.agent_id, text, tick: t, score: score(d) };
+    }
+    if (best && best.score >= 0.5) break;
   }
-  return null;
+  return best && { agentId: best.agentId, text: best.text, tick: best.tick };
 }

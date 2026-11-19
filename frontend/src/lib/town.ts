@@ -116,30 +116,27 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
     ctx.arc(ox + cx * ts, oy + cy * ts, rr * ts, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // street heat: each tile's half-roads to its neighbours, amber to red (the upper three upset colours, so even
-  // a little lost time shows on white roads), one path per step so overlaps don't darken
+  // street heat: a thin cool line, only where a lot of time was lost (warm colours mean upset only)
   if (heat?.size) {
-    ctx.lineWidth = ts * 0.5;
-    ctx.globalAlpha = 0.85;
-    for (const step of [1, 2, 3] as const) {
-      ctx.beginPath();
-      for (const [t, n] of heat) {
-        if (heatStep(n) !== step) continue;
-        const c = at(t);
-        const ms = roadNeighbours(map, t).map((nb) => mid(c, at(nb)));
-        if (ms.length === 2) {
-          // a bend follows the road's own curve through the tile
-          ctx.moveTo(...ms[0]);
-          ctx.quadraticCurveTo(...c, ...ms[1]);
-        } else
-          for (const m of ms.length ? ms : [c]) {
-            ctx.moveTo(...c);
-            ctx.lineTo(...m);
-          }
-      }
-      ctx.strokeStyle = stepColour((step + 1) as 2 | 3 | 4);
-      ctx.stroke();
+    ctx.lineWidth = Math.max(1.5, ts * 0.14);
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    for (const [t, n] of heat) {
+      if (heatStep(n) < 3) continue;
+      const c = at(t);
+      const ms = roadNeighbours(map, t).map((nb) => mid(c, at(nb)));
+      if (ms.length === 2) {
+        // a bend follows the road's own curve through the tile
+        ctx.moveTo(...ms[0]);
+        ctx.quadraticCurveTo(...c, ...ms[1]);
+      } else
+        for (const m of ms.length ? ms : [c]) {
+          ctx.moveTo(...c);
+          ctx.lineTo(...m);
+        }
     }
+    ctx.strokeStyle = token('--heat');
+    ctx.stroke();
     ctx.globalAlpha = 1;
   }
   ctx.strokeStyle = P.ink;
@@ -179,9 +176,10 @@ export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w
   }
   // after every building, so a neighbour's roof never covers a ring's glow
   ctx.save();
-  ctx.lineWidth = Math.max(2, v.ts * 0.12);
   ctx.shadowBlur = v.ts * 0.35;
   for (const [p, terrace, step] of rings) {
+    // thicker as well as warmer, so upset never rests on colour alone
+    ctx.lineWidth = Math.max(1.5 + step, v.ts * 0.06 * (step + 1));
     ctx.strokeStyle = ctx.shadowColor = stepColour(step);
     ctx.strokeRect(...ringOf(map, v, p, terrace, ctx.lineWidth));
   }
@@ -258,6 +256,8 @@ export function drawSigns(
   const Y = (y: number) => oy + (y + 0.5) * ts;
   return list.map((d, idx) => {
     const st = stateOf(d);
+    // a sign goes up only when its disruption starts
+    if (st === 'soon') return null;
     let at: [number, number] | null = null;
     if (d.kind === 'construction') {
       const p = d.place_id != null ? places.get(d.place_id) : undefined;
@@ -347,7 +347,7 @@ export function drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.font = `600 ${Math.max(10, Math.min(13, ts * 0.6))}px "Public Sans", sans-serif`;
+  ctx.font = `600 ${Math.max(11, Math.min(14, ts * 0.6))}px "Public Sans", sans-serif`;
   ctx.lineWidth = 3;
   ctx.strokeStyle = P.road;
   ctx.fillStyle = P.ink;
@@ -370,7 +370,7 @@ export function drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
     ctx.fillText(name, 0, 0);
     ctx.restore();
   }
-  ctx.font = '500 11px "Public Sans", sans-serif';
+  ctx.font = '500 12px "Public Sans", sans-serif';
   ctx.strokeStyle = P.ground;
   ctx.globalAlpha = 0.85;
   const W = map.width;

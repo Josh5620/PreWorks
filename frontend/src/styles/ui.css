@@ -461,7 +461,7 @@ input[type='range']::-moz-range-thumb {
   color: #fff;
 }
 .seg button small {
-  font: 400 11px var(--mono);
+  font: 400 12px var(--mono);
   opacity: 0.75;
   margin-left: 5px;
 }
@@ -795,7 +795,7 @@ table.data th.n {
   background: repeating-linear-gradient(-45deg, #fff 0 4px, var(--divider) 4px 8px);
 }
 .status .mono {
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.85;
 }
 
@@ -890,7 +890,7 @@ a.guidesign:hover {
 }
 .tip span {
   display: block;
-  font: 400 11px/1.4 var(--mono);
+  font: 400 12px/1.4 var(--mono);
   color: rgba(255, 255, 255, 0.7);
 }
 .toast {
@@ -951,7 +951,7 @@ table.data tbody tr {
 
 /* Small shared pieces: a quiet tag and a still of the town. */
 .tag {
-  font: 500 11px/1 var(--ui);
+  font: 500 12px/1 var(--ui);
   color: var(--ink-2);
   padding: 4px 6px;
   border: 1px solid var(--field);
