@@ -17,7 +17,7 @@ export function disruptionTitle(map: CityMap | null, d: Pick<ConfigDisruption, '
     if (n) return `Construction at ${n}`;
   }
   const tiles = d.tiles ?? [];
-  const street = map && tiles.length && d.kind !== 'construction' ? streetAt(map, tiles[d.kind === 'roadblock' ? 0 : Math.floor(tiles.length / 2)]) : null;
+  const street = map && tiles.length && d.kind !== 'construction' ? streetAt(map, tiles[Math.floor(tiles.length / 2)]) : null;
   if (street) return d.kind === 'road_closure' ? `${street} closed` : `Roadblock on ${street}`;
   return KIND_LABELS[d.kind];
 }

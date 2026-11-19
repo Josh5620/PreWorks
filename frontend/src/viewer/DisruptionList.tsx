@@ -30,7 +30,7 @@ export default function DisruptionList(p: Props) {
                 <button
                   type="button"
                   disabled={d.start_tick >= p.done}
-                  aria-label={`Jump to when ${disruptionTitle(p.map, d)} starts, ${tickLabel(d.start_tick).toLowerCase()}`}
+                  aria-label={`Jump to the start of ${disruptionTitle(p.map, d)}, ${tickLabel(d.start_tick).toLowerCase()}`}
                   onClick={() => p.onJump(d.start_tick)}
                 >
                   <SignIcon name={SIGN[d.kind]} />

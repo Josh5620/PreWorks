@@ -186,3 +186,9 @@ test('disruptionTitle names the street or place, and falls back to the kind', ()
   expect(disruptionTitle(town(['###']), { kind: 'roadblock', severity: 1, start_tick: 0, duration: 4, tiles: [1] })).toBe('Roadblock');
   expect(stretchesOf(m, [0, 1, 2, 3, 4])).toEqual([{ x: 0, y: 0, n: 5, across: true }]);
 });
+
+test('a roadblock is named by its middle tile, and an unnamed place falls back to the kind', () => {
+  const m = { ...town(['#####', '.B...']), streets: [{ name: 'Elm Road', tiles: [2, 3, 4] }] };
+  expect(disruptionTitle(m, { kind: 'roadblock', severity: 1, start_tick: 0, duration: 4, tiles: [0, 3, 4] })).toBe('Roadblock on Elm Road');
+  expect(disruptionTitle(m, { kind: 'construction', severity: 1, start_tick: 0, duration: 4, place_id: 0 })).toBe('Construction');
+});

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KIND_LABELS, PHASES, TICKS_PER_DAY, dayOf, tickLabel, type CityMap, type DisruptionKind } from '../api';
+import { PHASES, TICKS_PER_DAY, dayOf, tickLabel, type CityMap, type DisruptionKind } from '../api';
 import { disruptionTitle } from '../lib/names';
 import { lengthText, strengthWord } from '../lib/words';
 import { Icon, SignIcon, type SignName } from '../ui/Icons';
@@ -48,7 +48,7 @@ export default function DisruptionItem({
   const part = d.start_tick % TICKS_PER_DAY;
   const [day, setDay] = useNumberText(dayOf(d.start_tick), String);
   const [lasts, setLasts] = useNumberText(d.duration / TICKS_PER_DAY, String);
-  const name = map ? disruptionTitle(map, d) : KIND_LABELS[d.kind];
+  const name = disruptionTitle(map, d);
   return (
     <div className={`dis${open ? ' sel' : ''}${problem ? ' bad' : ''}`}>
       <button type="button" className="head" aria-expanded={open} aria-controls={`${id}-edit`} onClick={onToggle} data-dis={d.key}>

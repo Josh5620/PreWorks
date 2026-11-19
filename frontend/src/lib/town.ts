@@ -291,22 +291,52 @@ export function drawSigns(
 
 const stretchesByMap = new WeakMap<CityMap, { name: string; stretches: Stretch[] }[]>();
 
-/** Street names along each street's longest straight stretch (horizontal preferred, 4+ tiles, centred, vertical ones
- *  turned), then place names under their buildings. Skipped on small tiles. `avoid` are tiles carrying signs: a
- *  stretch within a tile of one is passed over, so a name never sits under a sign. */
-export function drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View, avoid: number[] = []): void {
+/** A box on the canvas: left, top, right, bottom. */
+export type Box = [number, number, number, number];
+const hit = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/** What each sign paints, as boxes (the sizes drawSigns uses), so names can keep clear of them. */
+export function signBoxes(map: CityMap, v: View, list: ConfigDisruption[], places: Map<number, Place>): Box[] {
+  const { ox, oy, ts } = v;
+  const c = (t: number): [number, number] => [ox + ((t % map.width) + 0.5) * ts, oy + (Math.floor(t / map.width) + 0.5) * ts];
+  const around = (t: number, hw: number, hh: number, dx = 0, dy = 0): Box => {
+    const [x, y] = c(t);
+    return [x + dx - hw, y + dy - hh, x + dx + hw, y + dy + hh];
+  };
+  const out: Box[] = [];
+  for (const d of list) {
+    const tiles = d.tiles ?? [];
+    if (d.kind === 'construction') {
+      const p = d.place_id != null ? places.get(d.place_id) : undefined;
+      if (p) out.push(around(p.building, ts * 0.55, ts * 0.55));
+    } else if (d.kind === 'roadblock') {
+      if (tiles.length) out.push(around(tiles[0], ts * 0.8, ts * 0.36));
+    } else if (tiles.length > 1) {
+      const a = xyOf(map, tiles[0]);
+      const b = xyOf(map, tiles[tiles.length - 1]);
+      const across = a[1] === b[1];
+      const hw = (across ? 0.42 : 0.95) * ts / 2;
+      const hh = (across ? 0.95 : 0.42) * ts / 2;
+      const sx = Math.sign(b[0] - a[0]) * ts * 0.4;
+      const sy = Math.sign(b[1] - a[1]) * ts * 0.4;
+      out.push(around(tiles[0], hw, hh, -sx, -sy), around(tiles[tiles.length - 1], hw, hh, sx, sy), around(tiles[Math.floor(tiles.length / 2)], ts * 0.52, ts * 0.52));
+    }
+  }
+  return out;
+}
+
+/** Street names along a straight stretch of 4+ tiles (horizontal preferred, then longest; centred, vertical ones
+ *  turned), then place names under their buildings. Skipped on small tiles. A name is only moved or dropped where
+ *  its box would really overlap a sign (`signs`) or a name already drawn: a street tries its next stretch, a place
+ *  tries just above its building, and places are taken in id order so the lower id keeps its name. */
+export function drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View, signs: Box[] = []): void {
   const { ox, oy, ts } = v;
   if (ts < 13) return;
   const P = palette();
   let streets = stretchesByMap.get(map);
   if (!streets) stretchesByMap.set(map, (streets = (map.streets ?? []).map((s) => ({ name: s.name, stretches: stretchesOf(map, s.tiles) }))));
-  const W = map.width;
-  const near = (st: Stretch) =>
-    avoid.some((t) => {
-      const ax = (t % W) - st.x;
-      const ay = Math.floor(t / W) - st.y;
-      return st.across ? ay >= -1 && ay <= 1 && ax >= -1 && ax <= st.n : ax >= -1 && ax <= 1 && ay >= -1 && ay <= st.n;
-    });
+  const taken: Box[] = [...signs];
+  const free = (b: Box) => !taken.some((t) => hit(t, b));
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -316,11 +346,16 @@ export function drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
   ctx.strokeStyle = P.road;
   ctx.fillStyle = P.ink;
   for (const { name, stretches } of streets) {
-    const len = ctx.measureText(name).width;
-    const st = stretches.find((s) => len <= s.n * ts - 4 && !near(s));
+    const len = ctx.measureText(name).width + 6;
+    const at = (s: Stretch): [number, number] => [ox + (s.x + (s.across ? s.n / 2 : 0.5)) * ts, oy + (s.y + (s.across ? 0.5 : s.n / 2)) * ts];
+    const box = (s: Stretch): Box => {
+      const [x, y] = at(s);
+      return s.across ? [x - len / 2, y - 8, x + len / 2, y + 8] : [x - 8, y - len / 2, x + 8, y + len / 2];
+    };
+    const st = stretches.find((s) => len <= s.n * ts && free(box(s)));
     if (!st) continue;
-    const cx = ox + (st.x + (st.across ? st.n / 2 : 0.5)) * ts;
-    const cy = oy + (st.y + (st.across ? 0.5 : st.n / 2)) * ts;
+    taken.push(box(st));
+    const [cx, cy] = at(st);
     ctx.save();
     ctx.translate(cx, cy);
     if (!st.across) ctx.rotate(-Math.PI / 2);
@@ -329,19 +364,20 @@ export function drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
     ctx.fillText(name, 0, 0);
     ctx.restore();
   }
-  const taken: [number, number, number][] = [];
   ctx.font = '500 11px "Public Sans", sans-serif';
   ctx.strokeStyle = P.ground;
   ctx.globalAlpha = 0.85;
-  for (const p of map.places) {
+  const W = map.width;
+  for (const p of [...map.places].sort((a, b) => a.place_id - b.place_id)) {
     if (!p.name) continue;
-    const x = ox + ((p.building % W) + 0.5) * ts;
-    const y = oy + (Math.floor(p.building / W) + 1) * ts + 7;
-    // a name that would run into another place's or a sign is left off
     const hw = ctx.measureText(p.name).width / 2 + 3;
-    if (taken.some((r) => Math.abs(r[0] - x) < r[2] + hw && Math.abs(r[1] - y) < 12)) continue;
-    if (avoid.some((t) => Math.abs(ox + ((t % W) + 0.5) * ts - x) < hw + ts && Math.abs(oy + (Math.floor(t / W) + 0.5) * ts - y) < ts)) continue;
-    taken.push([x, y, hw]);
+    const x = ox + ((p.building % W) + 0.5) * ts;
+    const top = oy + Math.floor(p.building / W) * ts;
+    const box = (y: number): Box => [x - hw, y - 7, x + hw, y + 7];
+    // under the building, else above it, else one label is dropped rather than printed over another
+    const y = [top + ts + 7, top - 7].find((yy) => free(box(yy)));
+    if (y === undefined) continue;
+    taken.push(box(y));
     ctx.strokeText(p.name, x, y);
     ctx.fillText(p.name, x, y);
   }

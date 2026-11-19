@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEve
 import type { CityMap } from '../api';
 import { token } from '../lib/colour';
 import { placesById, xyOf } from '../lib/geometry';
-import { drawAreas, drawNames, drawSigns, drawTown, fitView, palette, tileAtPoint, tilesOf, type Insets, type View } from '../lib/town';
+import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, tileAtPoint, tilesOf, type Insets, type View } from '../lib/town';
 import type { DraftDisruption } from './draft';
 
 interface Props {
@@ -62,7 +62,7 @@ export default function EditorMap(p: Props) {
     const P = palette();
     drawTown(ctx, p.map, v, size.w, size.h, P);
     drawAreas(ctx, p.map, v, P, p.list, places);
-    drawNames(ctx, p.map, v, p.list.flatMap((d) => tilesOf(d, places)));
+    drawNames(ctx, p.map, v, signBoxes(p.map, v, p.list, places));
 
     const square = (t: number, style: 'ok' | 'bad' | 'cursor') => {
       const [x, y] = xyOf(p.map, t);

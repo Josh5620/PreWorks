@@ -4,7 +4,7 @@ import { token } from '../lib/colour';
 import { callout as drawCallout, roundRect, signLabel, type SignState } from '../lib/draw';
 import { isActive, placeAtTile, placesById, xyOf } from '../lib/geometry';
 import { homeUpsetOf, streetHeat } from '../lib/upset';
-import { drawAreas, drawNames, drawSigns, drawTown, fitView, palette, tileAtPoint, tilesOf, type Insets } from '../lib/town';
+import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, tileAtPoint, type Insets } from '../lib/town';
 
 export type { Insets };
 
@@ -90,7 +90,7 @@ export default function MapStage(props: Props) {
     drawTown(ctx, map, v, size.w, size.h, C, { homeUpset: homeUpsetOf(agents ?? [], homes ?? new Map()), heat });
     // disruption areas under the residents
     drawAreas(ctx, map, v, C, disruptions.filter((d) => isActive(d, tick)), places);
-    drawNames(ctx, map, v, disruptions.flatMap((d) => tilesOf(d, places)));
+    drawNames(ctx, map, v, signBoxes(map, v, disruptions, places));
     if (isNight(tick)) {
       ctx.save();
       ctx.globalAlpha = 0.12;
