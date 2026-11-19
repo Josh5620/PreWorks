@@ -1,0 +1,51 @@
+// Street and place names (town2 only; the grid town has none) and disruptions described by them.
+import { KIND_LABELS, type CityMap, type ConfigDisruption } from '../api';
+
+/** The first street listing the tile, or null. */
+export function streetAt(map: CityMap, tile: number): string | null {
+  return map.streets?.find((s) => s.tiles.includes(tile))?.name ?? null;
+}
+
+export function placeName(map: CityMap, placeId: number): string | null {
+  return map.places.find((p) => p.place_id === placeId)?.name ?? null;
+}
+
+/** "Elm Road closed", "Roadblock on Elm Road", "Construction at Mill Lane School", else the plain kind. */
+export function disruptionTitle(map: CityMap | null, d: Pick<ConfigDisruption, 'kind' | 'tiles' | 'place_id'>): string {
+  if (map && d.kind === 'construction' && d.place_id != null) {
+    const n = placeName(map, d.place_id);
+    if (n) return `Construction at ${n}`;
+  }
+  const tiles = d.tiles ?? [];
+  const street = map && tiles.length && d.kind !== 'construction' ? streetAt(map, tiles[d.kind === 'roadblock' ? 0 : Math.floor(tiles.length / 2)]) : null;
+  if (street) return d.kind === 'road_closure' ? `${street} closed` : `Roadblock on ${street}`;
+  return KIND_LABELS[d.kind];
+}
+
+export interface Stretch {
+  /** Tile index of the first tile, tiles along it, and whether it runs across (horizontal). */
+  x: number;
+  y: number;
+  n: number;
+  across: boolean;
+}
+
+/** Each street's straight stretches of 4+ tiles, horizontal first, longest first. */
+export function stretchesOf(map: CityMap, tiles: number[]): Stretch[] {
+  const W = map.width;
+  const set = new Set(tiles);
+  const out: Stretch[] = [];
+  for (const across of [true, false]) {
+    const step = across ? 1 : W;
+    for (const t of tiles) {
+      const x = t % W;
+      const y = Math.floor(t / W);
+      // only start at a run's first tile
+      if (set.has(t - step) && (across ? x > 0 : true)) continue;
+      let n = 1;
+      while (set.has(t + n * step) && (!across || (x + n) % W !== 0)) n++;
+      if (n >= 4) out.push({ x, y, n, across });
+    }
+  }
+  return out.sort((a, b) => Number(b.across) - Number(a.across) || b.n - a.n);
+}

@@ -399,6 +399,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   <DisruptionItem
                     key={d.key}
                     d={d}
+                    map={map}
                     no={i + 1}
                     open={selected === i}
                     problem={bad[`dis-${d.key}`]}

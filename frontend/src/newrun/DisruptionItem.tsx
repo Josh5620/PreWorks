@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { KIND_LABELS, PHASES, TICKS_PER_DAY, dayOf, tickLabel, type DisruptionKind } from '../api';
+import { KIND_LABELS, PHASES, TICKS_PER_DAY, dayOf, tickLabel, type CityMap, type DisruptionKind } from '../api';
+import { disruptionTitle } from '../lib/names';
 import { lengthText, strengthWord } from '../lib/words';
 import { Icon, SignIcon, type SignName } from '../ui/Icons';
 import { ErrText, Field, Range, Stepper } from '../ui/kit';
@@ -21,6 +22,7 @@ function useNumberText(value: number, show: (v: number) => string) {
 /** One disruption in the New run list: its head, and when open its strength, timing, Move and Remove. */
 export default function DisruptionItem({
   d,
+  map,
   no,
   open,
   problem,
@@ -31,6 +33,7 @@ export default function DisruptionItem({
   onRemove,
 }: {
   d: DraftDisruption;
+  map: CityMap | null;
   no: number;
   open: boolean;
   problem?: Problem;
@@ -45,7 +48,7 @@ export default function DisruptionItem({
   const part = d.start_tick % TICKS_PER_DAY;
   const [day, setDay] = useNumberText(dayOf(d.start_tick), String);
   const [lasts, setLasts] = useNumberText(d.duration / TICKS_PER_DAY, String);
-  const name = KIND_LABELS[d.kind];
+  const name = map ? disruptionTitle(map, d) : KIND_LABELS[d.kind];
   return (
     <div className={`dis${open ? ' sel' : ''}${problem ? ' bad' : ''}`}>
       <button type="button" className="head" aria-expanded={open} aria-controls={`${id}-edit`} onClick={onToggle} data-dis={d.key}>

@@ -462,7 +462,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           </button>
           {details.open && (
             <div ref={details.box} className="popover rundetails" role="dialog" aria-label="Run details">
-              <RunDetails run={run} stats={stats} onRenamed={setRun} />
+              <RunDetails run={run} stats={stats} map={map} onRenamed={setRun} />
             </div>
           )}
         </div>

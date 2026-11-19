@@ -202,7 +202,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await clickTile(page, map, from);
     await expect(page.locator('.hintsign')).toContainText('now click where it ends');
     await clickTile(page, map, to);
-    await expect(item(1)).toContainText('Road closure');
+    await expect(item(1)).toContainText(/Road closure| closed/);
     await expect(item(1)).toContainText('4 tiles');
     await fits1366(page);
     await shot(page, 'new-run');
@@ -334,7 +334,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
     await expect(page.getByLabel('Residents seed')).toHaveValue('7');
     await expect(page.locator('.dis')).toHaveCount(2);
-    await expect(item(1)).toContainText('Road closure');
+    await expect(item(1)).toContainText(/Road closure| closed/);
   });
 
   await test.step('6 and 13. See its progress while it runs, then stop it', async () => {

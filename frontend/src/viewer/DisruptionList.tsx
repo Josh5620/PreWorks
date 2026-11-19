@@ -1,5 +1,6 @@
-import { KIND_LABELS, dayOf, tickLabel, type CityMap, type ConfigDisruption } from '../api';
+import { dayOf, tickLabel, type CityMap, type ConfigDisruption } from '../api';
 import { isActive } from '../lib/geometry';
+import { disruptionTitle } from '../lib/names';
 import { SignIcon, type SignName } from '../ui/Icons';
 
 const SIGN: Record<ConfigDisruption['kind'], SignName> = { roadblock: 'rb', road_closure: 'cl', construction: 'cn' };
@@ -29,12 +30,12 @@ export default function DisruptionList(p: Props) {
                 <button
                   type="button"
                   disabled={d.start_tick >= p.done}
-                  aria-label={`Jump to when the ${KIND_LABELS[d.kind].toLowerCase()} starts, ${tickLabel(d.start_tick).toLowerCase()}`}
+                  aria-label={`Jump to when ${disruptionTitle(p.map, d)} starts, ${tickLabel(d.start_tick).toLowerCase()}`}
                   onClick={() => p.onJump(d.start_tick)}
                 >
                   <SignIcon name={SIGN[d.kind]} />
                   <span className="what">
-                    <b>{KIND_LABELS[d.kind]}</b>
+                    <b>{disruptionTitle(p.map, d)}</b>
                     <span>
                       Day {dayOf(d.start_tick)} to {dayOf(d.start_tick + d.duration - 1)}
                     </span>

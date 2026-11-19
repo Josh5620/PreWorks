@@ -330,7 +330,7 @@ export const PLACE_KIND_NAMES: Record<Place['kind'], string> = {
 export function placeLabel(map: CityMap | null, placeId: number): string {
   const place = map?.places.find((p) => p.place_id === placeId);
   if (!place) return `place ${placeId}`;
-  return PLACE_KINDS[place.kind];
+  return place.name ?? PLACE_KINDS[place.kind];
 }
 
 /** Stored text with the model's ids ("A12", "P301") written out for a reader. */

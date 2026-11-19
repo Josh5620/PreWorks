@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { API, town } from './helpers';
 import { isOldTown, layoutOf, TILE_ROAD, type CityMap } from '../src/api';
+import { disruptionTitle, stretchesOf } from '../src/lib/names';
 import { roadChains, roundabouts } from '../src/lib/roads';
 import { lotsOf, terraceRuns, variantOf } from '../src/lib/lots';
 import { blankDraft, draftFromRun, problems, stepsDone, toRequest } from '../src/newrun/draft';
@@ -175,4 +176,13 @@ test('heatStep bins steps lost', () => {
 });
 test('heatTick uses the evening before a night', () => {
   expect([heatTick(3), heatTick(5), heatTick(0)]).toEqual([2, 5, 0]);
+});
+
+test('disruptionTitle names the street or place, and falls back to the kind', () => {
+  const m = { ...town(['#####', '.B...']), streets: [{ name: 'Elm Road', tiles: [0, 1, 2, 3, 4] }] };
+  m.places[0].name = 'Mill Lane School';
+  expect(disruptionTitle(m, { kind: 'road_closure', severity: 1, start_tick: 0, duration: 4, tiles: [1, 2, 3] })).toBe('Elm Road closed');
+  expect(disruptionTitle(m, { kind: 'construction', severity: 1, start_tick: 0, duration: 4, place_id: 0 })).toBe('Construction at Mill Lane School');
+  expect(disruptionTitle(town(['###']), { kind: 'roadblock', severity: 1, start_tick: 0, duration: 4, tiles: [1] })).toBe('Roadblock');
+  expect(stretchesOf(m, [0, 1, 2, 3, 4])).toEqual([{ x: 0, y: 0, n: 5, across: true }]);
 });

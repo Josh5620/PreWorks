@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   DECIDER_LABELS,
-  KIND_LABELS,
   PLACE_KIND_NAMES,
   plainError,
   renameRun,
@@ -9,10 +8,12 @@ import {
   runLabel,
   tickLabel,
   townFacts,
+  type CityMap,
   type RunStats,
   type RunStatusResponse,
 } from '../api';
 import { href } from '../router';
+import { disruptionTitle } from '../lib/names';
 import { lengthText, strengthWord } from '../lib/words';
 import { Icon, SignIcon } from '../ui/Icons';
 import { useToast } from '../ui/toast';
@@ -166,9 +167,11 @@ export function MapKey() {
 export function RunDetails({
   run,
   stats,
+  map,
   onRenamed,
 }: {
   run: RunStatusResponse;
+  map: CityMap | null;
   stats: RunStats | null;
   onRenamed: (run: RunStatusResponse) => void;
 }) {
@@ -256,7 +259,7 @@ export function RunDetails({
               ? 'None'
               : (c.disruptions ?? []).map((d, i) => (
                   <span key={i} className="dline">
-                    {KIND_LABELS[d.kind]}: {tickLabel(d.start_tick).toLowerCase()}, for {lengthText(d.duration)}, {strengthWord(d.severity)} ({d.severity.toFixed(2)})
+                    {disruptionTitle(map, d)}: {tickLabel(d.start_tick).toLowerCase()}, for {lengthText(d.duration)}, {strengthWord(d.severity)} ({d.severity.toFixed(2)})
                   </span>
                 ))}
           </dd>

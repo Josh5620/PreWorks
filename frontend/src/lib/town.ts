@@ -6,6 +6,7 @@ import { board, diamond, numberTag, roundel, type SignState } from './draw';
 import { placesById, slowTiles, xyOf } from './geometry';
 import { drawLots, drawPlace, ringOf, terraceOf } from './buildings';
 import { lotsOf } from './lots';
+import { stretchesOf, type Stretch } from './names';
 import { roadChains, roadNeighbours, roundabouts, type Chain } from './roads';
 
 export interface Insets {
@@ -286,4 +287,63 @@ export function drawSigns(
     if (numbered) numberTag(ctx, X(at[0]) + ts * 0.75, Y(at[1]) - ts * 0.75, idx + 1);
     return [X(at[0]), Y(at[1])];
   });
+}
+
+const stretchesByMap = new WeakMap<CityMap, { name: string; stretches: Stretch[] }[]>();
+
+/** Street names along each street's longest straight stretch (horizontal preferred, 4+ tiles, centred, vertical ones
+ *  turned), then place names under their buildings. Skipped on small tiles. `avoid` are tiles carrying signs: a
+ *  stretch within a tile of one is passed over, so a name never sits under a sign. */
+export function drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View, avoid: number[] = []): void {
+  const { ox, oy, ts } = v;
+  if (ts < 13) return;
+  const P = palette();
+  let streets = stretchesByMap.get(map);
+  if (!streets) stretchesByMap.set(map, (streets = (map.streets ?? []).map((s) => ({ name: s.name, stretches: stretchesOf(map, s.tiles) }))));
+  const W = map.width;
+  const near = (st: Stretch) =>
+    avoid.some((t) => {
+      const ax = (t % W) - st.x;
+      const ay = Math.floor(t / W) - st.y;
+      return st.across ? ay >= -1 && ay <= 1 && ax >= -1 && ax <= st.n : ax >= -1 && ax <= 1 && ay >= -1 && ay <= st.n;
+    });
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.font = `600 ${Math.max(10, Math.min(13, ts * 0.6))}px "Public Sans", sans-serif`;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = P.road;
+  ctx.fillStyle = P.ink;
+  for (const { name, stretches } of streets) {
+    const len = ctx.measureText(name).width;
+    const st = stretches.find((s) => len <= s.n * ts - 4 && !near(s));
+    if (!st) continue;
+    const cx = ox + (st.x + (st.across ? st.n / 2 : 0.5)) * ts;
+    const cy = oy + (st.y + (st.across ? 0.5 : st.n / 2)) * ts;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (!st.across) ctx.rotate(-Math.PI / 2);
+    ctx.globalAlpha = 0.75;
+    ctx.strokeText(name, 0, 0);
+    ctx.fillText(name, 0, 0);
+    ctx.restore();
+  }
+  const taken: [number, number, number][] = [];
+  ctx.font = '500 11px "Public Sans", sans-serif';
+  ctx.strokeStyle = P.ground;
+  ctx.globalAlpha = 0.85;
+  for (const p of map.places) {
+    if (!p.name) continue;
+    const x = ox + ((p.building % W) + 0.5) * ts;
+    const y = oy + (Math.floor(p.building / W) + 1) * ts + 7;
+    // a name that would run into another place's or a sign is left off
+    const hw = ctx.measureText(p.name).width / 2 + 3;
+    if (taken.some((r) => Math.abs(r[0] - x) < r[2] + hw && Math.abs(r[1] - y) < 12)) continue;
+    if (avoid.some((t) => Math.abs(ox + ((t % W) + 0.5) * ts - x) < hw + ts && Math.abs(oy + (Math.floor(t / W) + 0.5) * ts - y) < ts)) continue;
+    taken.push([x, y, hw]);
+    ctx.strokeText(p.name, x, y);
+    ctx.fillText(p.name, x, y);
+  }
+  ctx.restore();
 }
