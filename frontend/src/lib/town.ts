@@ -296,7 +296,7 @@ export type Box = [number, number, number, number];
 const hit = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /** What each sign paints, as boxes (the sizes drawSigns uses), so names can keep clear of them. */
-export function signBoxes(map: CityMap, v: View, list: ConfigDisruption[], places: Map<number, Place>): Box[] {
+export function signBoxes(map: CityMap, v: View, list: ConfigDisruption[], places: Map<number, Place>, numbered = false): Box[] {
   const { ox, oy, ts } = v;
   const c = (t: number): [number, number] => [ox + ((t % map.width) + 0.5) * ts, oy + (Math.floor(t / map.width) + 0.5) * ts];
   const around = (t: number, hw: number, hh: number, dx = 0, dy = 0): Box => {
@@ -306,11 +306,15 @@ export function signBoxes(map: CityMap, v: View, list: ConfigDisruption[], place
   const out: Box[] = [];
   for (const d of list) {
     const tiles = d.tiles ?? [];
+    let tag: number | undefined;
     if (d.kind === 'construction') {
       const p = d.place_id != null ? places.get(d.place_id) : undefined;
-      if (p) out.push(around(p.building, ts * 0.55, ts * 0.55));
+      // a ts*1.05 square turned 45 degrees reaches size/2*sqrt2 each way
+      if (p) out.push(around(p.building, ts * 0.525 * Math.SQRT2, ts * 0.525 * Math.SQRT2));
+      tag = p?.building;
     } else if (d.kind === 'roadblock') {
       if (tiles.length) out.push(around(tiles[0], ts * 0.8, ts * 0.36));
+      tag = tiles[0];
     } else if (tiles.length > 1) {
       const a = xyOf(map, tiles[0]);
       const b = xyOf(map, tiles[tiles.length - 1]);
@@ -320,7 +324,9 @@ export function signBoxes(map: CityMap, v: View, list: ConfigDisruption[], place
       const sx = Math.sign(b[0] - a[0]) * ts * 0.4;
       const sy = Math.sign(b[1] - a[1]) * ts * 0.4;
       out.push(around(tiles[0], hw, hh, -sx, -sy), around(tiles[tiles.length - 1], hw, hh, sx, sy), around(tiles[Math.floor(tiles.length / 2)], ts * 0.52, ts * 0.52));
+      tag = tiles[Math.floor(tiles.length / 2)];
     }
+    if (numbered && tag !== undefined) out.push(around(tag, 8, 8, ts * 0.75, -ts * 0.75));
   }
   return out;
 }

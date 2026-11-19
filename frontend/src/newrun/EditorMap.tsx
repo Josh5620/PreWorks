@@ -62,7 +62,7 @@ export default function EditorMap(p: Props) {
     const P = palette();
     drawTown(ctx, p.map, v, size.w, size.h, P);
     drawAreas(ctx, p.map, v, P, p.list, places);
-    drawNames(ctx, p.map, v, signBoxes(p.map, v, p.list, places));
+    drawNames(ctx, p.map, v, signBoxes(p.map, v, p.list, places, true));
 
     const square = (t: number, style: 'ok' | 'bad' | 'cursor') => {
       const [x, y] = xyOf(p.map, t);
