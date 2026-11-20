@@ -412,3 +412,20 @@ def summarise_index(points: list[IndexPoint]) -> ScopeSummary:
     peak = max(points, key=lambda p: p.value)
     mean = sum(p.value for p in points) / len(points)
     return ScopeSummary(mean, peak.value, peak.tick, points[-1].value)
+
+
+@dataclass(frozen=True)
+class StoredReport:
+    model: str
+    created_at: str
+    analysis_json: str
+
+
+def stored_report(conn: sqlite3.Connection, run_id: str) -> StoredReport | None:
+    """A run's kept written analysis, or None (also for a file from before the table)."""
+    if not db.has_table(_read_only(conn), "run_reports"):
+        return None
+    row = conn.execute(
+        "SELECT model, created_at, analysis_json FROM run_reports WHERE run_id = ?", (run_id,)
+    ).fetchone()
+    return None if row is None else StoredReport(*row)

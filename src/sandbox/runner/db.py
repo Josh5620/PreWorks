@@ -346,6 +346,8 @@ def connect_writer(path: Path) -> sqlite3.Connection:
             apply_schema(conn)
         _upgrade(conn, path)
         _check_version(conn, path)
+        if not has_table(conn, "run_reports"):
+            apply_schema(conn)  # a version 6 file from before the run report
     except BaseException:
         conn.close()
         raise
@@ -511,3 +513,14 @@ def write_tick(
         _insert(conn, "memories", memory_rows, scope)
         _insert(conn, "checkpoints", [checkpoint], scope)
         conn.execute("DELETE FROM checkpoints WHERE run_id = ? AND tick < ?", (run_id, tick))
+
+
+def save_report(
+    conn: sqlite3.Connection, run_id: str, model: str, analysis_json: str, cost: float | None
+) -> None:
+    """Keep a run's written analysis. The first one stored stays: a second is ignored."""
+    conn.execute(
+        "INSERT OR IGNORE INTO run_reports (run_id, model, analysis_json, cost)"
+        " VALUES (?, ?, ?, ?)",
+        (run_id, model, analysis_json, cost),
+    )

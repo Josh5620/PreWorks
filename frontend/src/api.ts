@@ -16,6 +16,7 @@ import type {
   RunAccepted,
   RunInfo,
   RunRequest as GeneratedRunRequest,
+  RunReport,
   RunStats,
 } from './generated/types';
 
@@ -30,6 +31,7 @@ export type {
   ResidentDecision,
   ResidentDetail,
   ResidentMemory,
+  RunReport,
   RunStats,
 };
 
@@ -228,6 +230,16 @@ export function fetchDecisions(runId: string, tick: number): Promise<DecisionEnt
 
 export function fetchStats(runId: string): Promise<RunStats> {
   return request<RunStats>(`/api/runs/${encodeURIComponent(runId)}/stats`);
+}
+
+/** A finished run's report: counted facts, and the written analysis once made. */
+export function fetchReport(runId: string): Promise<RunReport> {
+  return request<RunReport>(`/api/runs/${encodeURIComponent(runId)}/report`);
+}
+
+/** Writes the analysis with one AI call (once; a kept one comes back with no call). */
+export function writeReport(runId: string): Promise<RunReport> {
+  return request<RunReport>(`/api/runs/${encodeURIComponent(runId)}/report/analysis`, { method: 'POST' });
 }
 
 export function fetchModels(): Promise<ModelList> {

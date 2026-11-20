@@ -27,6 +27,8 @@ export function IconSprite() {
       <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></symbol>
       <symbol id="i-compare" viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9" /><path d="M4 9l5 3" opacity=".55" /></symbol>
+      <symbol id="i-report" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z" /><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6" /></symbol>
+      <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2" /><path d="M7 14h10v6H7z" /></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></symbol>
       <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" /><rect x="13.5" y="5" width="4" height="14" rx="1" /></symbol>
       <symbol id="i-stop" viewBox="0 0 10 10"><rect width="10" height="10" rx="1.5" /></symbol>
@@ -40,7 +42,7 @@ export function IconSprite() {
 
 export type IconName =
   | 'turn' | 'plus' | 'minus' | 'open' | 'edit' | 'copy' | 'sort' | 'down' | 'up' | 'check' | 'slash' | 'alert'
-  | 'info' | 'clock' | 'plug' | 'back' | 'fwd' | 'close' | 'download' | 'pointer' | 'move' | 'trash' | 'compare';
+  | 'info' | 'clock' | 'plug' | 'back' | 'fwd' | 'close' | 'download' | 'pointer' | 'move' | 'trash' | 'compare' | 'report' | 'print';
 
 /** A line icon from the sprite. Decorative unless given a label. */
 export function Icon({ name, small, label }: { name: IconName; small?: boolean; label?: string }) {

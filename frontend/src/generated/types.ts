@@ -249,3 +249,70 @@ export interface ModelList {
   /** The traffic-only agent count a request defaults to. */
   default_traffic: number;
 }
+
+/** A named street and how upset the residents living on it got (their highest upset over the run); a home belongs to the nearest named street. */
+export interface ReportStreet {
+  name: string;
+  residents: number;
+  /** Residents on it whose upset reached 0.5. */
+  upset: number;
+}
+
+/** One disruption with who it reached and how many of them were upset while it was up. */
+export interface ReportDisruption {
+  disruption_id: number;
+  kind: "roadblock" | "road_closure" | "construction";
+  severity: number;
+  /** The street or named place; null off the town2 map. */
+  where: string | null;
+  start_tick: number;
+  /** The last tick it is up. */
+  end_tick: number;
+  reached: number;
+  upset_nearby: number;
+}
+
+/** What one of the most upset residents said aloud, at their most upset reply. */
+export interface ReportQuote {
+  agent_id: number;
+  street: string | null;
+  tick: number;
+  text: string;
+}
+
+export interface ReportRating {
+  disruption_id: number;
+  /** 5 = go ahead as planned, 1 = rethink it. */
+  rating: number;
+  reason: string;
+}
+
+/** The AI's written part of the report, made once and kept. */
+export interface ReportAnalysis {
+  headline: string;
+  summary: string;
+  suggestions: string[];
+  feasibility: ReportRating[];
+  model: string;
+  created_at: string;
+}
+
+/** `GET /api/runs/{run_id}/report`: facts counted from a finished run, and its written analysis once made (`POST .../report/analysis`). `analysis_state`: ready (kept), can_write (one AI call away), no_ai (decided without AI), no_key (no OpenRouter key), failed (the call just failed; `note` says why). Time lost is in steps per resident per day. */
+export interface RunReport {
+  run_id: string;
+  residents: number;
+  mean_index: number;
+  peak_index: number;
+  peak_tick: number;
+  upset_at_peak: number;
+  lost_disrupted: number | null;
+  lost_undisrupted: number | null;
+  disrupted_days: number;
+  undisrupted_days: number;
+  streets: ReportStreet[];
+  disruptions: ReportDisruption[];
+  quotes: ReportQuote[];
+  analysis: ReportAnalysis | null;
+  analysis_state: "ready" | "can_write" | "no_ai" | "no_key" | "failed";
+  note: string | null;
+}

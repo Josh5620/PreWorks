@@ -467,6 +467,12 @@ export default function ViewerPage({ runId }: { runId: string }) {
             </div>
           )}
         </div>
+        {run.status === 'complete' && (
+          <a className="onnavy line" href={href({ name: 'report', id: run.run_id })}>
+            <Icon name="report" small />
+            Run report
+          </a>
+        )}
         {run.ticks_done > 0 && run.status !== 'running' && run.status !== 'pending' && (
           <a className="onnavy" href={exportUrl(run.run_id)} download>
             <Icon name="download" small />

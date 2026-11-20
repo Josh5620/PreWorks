@@ -19,7 +19,7 @@ export function useBandExtra(node: ReactNode, deps: DependencyList): void {
 /** The dark top bar: brand, the four places, then whatever the page adds. */
 export function Band({ route, extra }: { route: Route; extra: ReactNode }) {
   const { health } = useHealth();
-  const viewerId = route.name === 'run' ? route.id : lastRun();
+  const viewerId = route.name === 'run' || route.name === 'report' ? route.id : lastRun();
   return (
     <header className="band">
       <a className="brand" href={href({ name: 'runs' })}>

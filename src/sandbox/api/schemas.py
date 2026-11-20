@@ -326,6 +326,82 @@ class ModelList(_Model):
     default_traffic: int = Field(description="The traffic-only agent count a request defaults to.")
 
 
+class ReportStreet(_Model):
+    """A named street and how upset the residents living on it got (their highest upset
+    over the run); a home belongs to the nearest named street."""
+
+    name: str
+    residents: int = Field(ge=1)
+    upset: int = Field(ge=0, description="Residents on it whose upset reached 0.5.")
+
+
+class ReportDisruption(_Model):
+    """One disruption with who it reached and how many of them were upset while it was up."""
+
+    disruption_id: int
+    kind: DisruptionKind
+    severity: float
+    where: str | None = Field(description="The street or named place; null off the town2 map.")
+    start_tick: int
+    end_tick: int = Field(description="The last tick it is up.")
+    reached: int = Field(ge=0)
+    upset_nearby: int = Field(ge=0)
+
+
+class ReportQuote(_Model):
+    """What one of the most upset residents said aloud, at their most upset reply."""
+
+    agent_id: int
+    street: str | None
+    tick: int
+    text: str
+
+
+class ReportRating(_Model):
+    disruption_id: int
+    rating: int = Field(ge=1, le=5, description="5 = go ahead as planned, 1 = rethink it.")
+    reason: str
+
+
+class ReportAnalysis(_Model):
+    """The AI's written part of the report, made once and kept."""
+
+    headline: str
+    summary: str
+    suggestions: list[str]
+    feasibility: list[ReportRating]
+    model: str
+    created_at: str
+
+
+ReportState = Literal["ready", "can_write", "no_ai", "no_key", "failed"]
+
+
+class RunReport(_Model):
+    """`GET /api/runs/{run_id}/report`: facts counted from a finished run, and its written
+    analysis once made (`POST .../report/analysis`). `analysis_state`: ready (kept),
+    can_write (one AI call away), no_ai (decided without AI), no_key (no OpenRouter key),
+    failed (the call just failed; `note` says why). Time lost is in steps per resident per
+    day."""
+
+    run_id: str
+    residents: int
+    mean_index: float
+    peak_index: float
+    peak_tick: int
+    upset_at_peak: int
+    lost_disrupted: float | None
+    lost_undisrupted: float | None
+    disrupted_days: int
+    undisrupted_days: int
+    streets: list[ReportStreet]
+    disruptions: list[ReportDisruption]
+    quotes: list[ReportQuote]
+    analysis: ReportAnalysis | None
+    analysis_state: ReportState
+    note: str | None
+
+
 # The models the TypeScript types are generated from, in output order.
 EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     MapPlace,
@@ -350,4 +426,10 @@ EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     CompareRun,
     CompareResult,
     ModelList,
+    ReportStreet,
+    ReportDisruption,
+    ReportQuote,
+    ReportRating,
+    ReportAnalysis,
+    RunReport,
 )
