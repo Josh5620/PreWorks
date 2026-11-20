@@ -10,6 +10,7 @@ import {
   type CityMap,
   type RunStats,
   type RunStatusResponse,
+  PLACE_KIND_NAMES,
 } from '../api';
 import { href } from '../router';
 import { disruptionTitle } from '../lib/names';
@@ -68,14 +69,23 @@ function UpsetKey({ title, labels, unit, from, ring }: { title: string; labels: 
   );
 }
 
-/** How upset shows on the map: warmer, thicker rings round homes, and a thin blue line where time was lost. */
+/** How upset shows on the map: warmer, thicker outlines round homes, and a thin blue line where time was lost;
+ *  then the five kinds of building by their cell tint. */
 export function UpsetKeys() {
   return (
     <>
-      <UpsetKey title="Home ring: the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" from={1} ring />
+      <UpsetKey title="Home outline: the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" from={1} ring />
       <span className="ukt heatkey">
         <i aria-hidden="true" />
         Blue street line: residents lost 6+ steps there this quarter-day
+      </span>
+      <span className="kindkey">
+        {(['home', 'shop', 'work', 'civic', 'park'] as const).map((k) => (
+          <span key={k}>
+            <i aria-hidden="true" style={{ ['--c' as string]: `var(--k-${k})` }} />
+            {PLACE_KIND_NAMES[k]}
+          </span>
+        ))}
       </span>
     </>
   );

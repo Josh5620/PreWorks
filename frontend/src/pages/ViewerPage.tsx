@@ -44,7 +44,7 @@ const STEPS = 60;
 const LAST_STEP = STEPS - 0.001;
 const UPSET = 0.5;
 // The map fills its whole cell; the town stats sit in a strip above it.
-const INSETS: Insets = { top: 16, right: 16, bottom: 16, left: 16 };
+const INSETS: Insets = { top: 8, right: 8, bottom: 8, left: 8 };
 
 /** The nearest disruption to a spot, as "the Elm Road closure". */
 function nearestKind(map: CityMap, at: [number, number], list: NonNullable<RunStatusResponse['config']['disruptions']>) {

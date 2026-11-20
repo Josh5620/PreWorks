@@ -49,7 +49,7 @@ function dayMarks(lastDay: number, pxPerDay: number): number[] {
 const X0 = 30;
 const PAD_R = 6;
 const TOP = 8;
-const LINE_H = 46;
+const LINE_H = 34;
 
 /** The time bar: play, step and speed, the worst-moment chip, and the index over the run as a keyboard slider. */
 function TimeBar(p: Props) {

@@ -1,13 +1,11 @@
 // Painting the town on a canvas: shared by the run viewer and the New run editor.
-import { type CityMap, type ConfigDisruption, type Place } from '../api';
+import { TILE_ROAD, type CityMap, type ConfigDisruption, type Place } from '../api';
 import { stepColour, token } from './colour';
 import { heatStep, upsetStep } from './upset';
 import { board, diamond, numberTag, roundel, type SignState } from './draw';
-import { placesById, slowTiles, xyOf } from './geometry';
-import { drawLots, drawPlace, ringOf, terraceOf } from './buildings';
-import { lotsOf } from './lots';
+import { slowTiles, xyOf } from './geometry';
 import { stretchesOf, type Stretch } from './names';
-import { roadChains, roadNeighbours, roundabouts, type Chain } from './roads';
+import { roadNeighbours } from './roads';
 
 export interface Insets {
   top: number;
@@ -40,20 +38,19 @@ export function tileAtPoint(map: CityMap, v: View, x: number, y: number): number
 
 export function palette() {
   return {
-    ground: token('--ground'),
+    ground: token('--cell-ground'),
     road: token('--road'),
-    hair: token('--hair'),
+    cell: token('--cell-line'),
     action: token('--action'),
     ink: token('--ink'),
     yellow: token('--yellow'),
     red: token('--red'),
-    tree: token('--tree'),
     kind: {
-      home: token('--roof-1'),
-      work: token('--flat-1'),
-      shop: token('--flat-2'),
-      civic: token('--roof-2'),
-      park: token('--park'),
+      home: token('--k-home'),
+      work: token('--k-work'),
+      shop: token('--k-shop'),
+      civic: token('--k-civic'),
+      park: token('--k-park'),
     } as Record<string, string>,
   };
 }
@@ -66,123 +63,69 @@ export interface TownOpts {
   heat?: Map<number, number>;
 }
 
-const byId = new WeakMap<CityMap, Map<number, Place>>();
-/** placesById, once per map: the town is redrawn every frame while playing. */
-function placesOf(map: CityMap): Map<number, Place> {
-  let m = byId.get(map);
-  if (!m) byId.set(map, (m = placesById(map)));
-  return m;
-}
-
-const roadsOf = new WeakMap<CityMap, { chains: Chain[]; rings: ReturnType<typeof roundabouts> }>();
-
-/** Roads as smooth strokes through tile centres: a hairline edge pass then a white fill pass over every chain,
- *  so junctions merge; roundabouts as rings round a planted island; lane dashes on longer chains. */
-function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Palette, heat?: Map<number, number>): void {
+/** The town as its tile grid: every cell filled flat (ground, white road, or a slight grey tint for the kind of
+ *  building on it) with a thin line round each, a dark border round the whole rectangle, the street heat where
+ *  a lot of time was lost, and homes outlined warmer and thicker the more upset. */
+export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w: number, h: number, P: Palette, opts?: TownOpts): void {
   const { ox, oy, ts } = v;
   const W = map.width;
-  let r = roadsOf.get(map);
-  if (!r) roadsOf.set(map, (r = { chains: roadChains(map), rings: roundabouts(map) }));
-  const at = (t: number): [number, number] => [ox + ((t % W) + 0.5) * ts, oy + (Math.floor(t / W) + 0.5) * ts];
-  const mid = (a: [number, number], b: [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const junction = (t: number) => roadNeighbours(map, t).length > 2;
-  // Through tile centres, rounding each corner through the midpoints; trim (chains of 3+ tiles only) drops half a tile at junction ends.
-  const trace = (c: Chain, trim: boolean) => {
-    const p = c.tiles.map(at);
-    const n = p.length;
-    if (c.closed) {
-      ctx.moveTo(...mid(p[0], p[1]));
-      for (let i = 1; i <= n; i++) ctx.quadraticCurveTo(...p[i % n], ...mid(p[i % n], p[(i + 1) % n]));
-      return;
-    }
-    ctx.moveTo(...(trim && junction(c.tiles[0]) ? mid(p[0], p[1]) : p[0]));
-    for (let i = 1; i < n - 1; i++) ctx.quadraticCurveTo(...p[i], ...mid(p[i], p[i + 1]));
-    if (!(trim && junction(c.tiles[n - 1]))) ctx.lineTo(...p[n - 1]);
-  };
-  const strokeAll = (colour: string, width: number) => {
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    for (const c of r.chains) trace(c, false);
-    ctx.stroke();
-  };
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  strokeAll(P.hair, ts * 0.86);
-  strokeAll(P.road, ts * 0.74);
-  for (const { cx, cy, r: rr } of r.rings) {
-    ctx.beginPath();
-    ctx.arc(ox + cx * ts, oy + cy * ts, rr * ts, 0, Math.PI * 2);
-    ctx.stroke();
+  const H = map.height;
+  const kindAt = new Map(map.places.map((p) => [p.building, p.kind]));
+  ctx.clearRect(0, 0, w, h);
+  for (let t = 0; t < map.tiles.length; t++) {
+    const k = kindAt.get(t);
+    ctx.fillStyle = map.tiles[t] === TILE_ROAD ? P.road : k ? P.kind[k] : P.ground;
+    ctx.fillRect(ox + (t % W) * ts, oy + Math.floor(t / W) * ts, ts, ts);
   }
+  ctx.save();
+  ctx.strokeStyle = P.cell;
+  ctx.lineWidth = Math.min(0.75, ts * 0.07); // hairline on the small previews, so lines never swamp the cells
+  ctx.beginPath();
+  for (let x = 1; x < W; x++) {
+    ctx.moveTo(ox + x * ts, oy);
+    ctx.lineTo(ox + x * ts, oy + H * ts);
+  }
+  for (let y = 1; y < H; y++) {
+    ctx.moveTo(ox, oy + y * ts);
+    ctx.lineTo(ox + W * ts, oy + y * ts);
+  }
+  ctx.stroke();
   // street heat: a thin cool line, only where a lot of time was lost (warm colours mean upset only)
+  const heat = opts?.heat;
   if (heat?.size) {
+    const at = (t: number): [number, number] => [ox + ((t % W) + 0.5) * ts, oy + (Math.floor(t / W) + 0.5) * ts];
+    ctx.strokeStyle = token('--heat');
     ctx.lineWidth = Math.max(1.5, ts * 0.14);
+    ctx.lineCap = 'round';
     ctx.globalAlpha = 0.9;
     ctx.beginPath();
     for (const [t, n] of heat) {
       if (heatStep(n) < 3) continue;
       const c = at(t);
-      const ms = roadNeighbours(map, t).map((nb) => mid(c, at(nb)));
-      if (ms.length === 2) {
-        // a bend follows the road's own curve through the tile
-        ctx.moveTo(...ms[0]);
-        ctx.quadraticCurveTo(...c, ...ms[1]);
-      } else
-        for (const m of ms.length ? ms : [c]) {
-          ctx.moveTo(...c);
-          ctx.lineTo(...m);
-        }
+      const nbs = roadNeighbours(map, t);
+      if (!nbs.length) ctx.arc(c[0], c[1], ts * 0.07, 0, Math.PI * 2);
+      for (const nb of nbs) {
+        const m = at(nb);
+        ctx.moveTo(...c);
+        ctx.lineTo((c[0] + m[0]) / 2, (c[1] + m[1]) / 2);
+      }
     }
-    ctx.strokeStyle = token('--heat');
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  ctx.strokeStyle = P.ink;
-  ctx.globalAlpha = 0.22;
-  ctx.lineWidth = Math.max(1, ts * 0.05);
-  ctx.lineCap = 'butt';
-  ctx.setLineDash([ts * 0.28, ts * 0.32]);
-  ctx.beginPath();
-  for (const c of r.chains) if (c.tiles.length >= 4) trace(c, true);
-  ctx.stroke();
-  ctx.restore();
-  for (const { cx, cy, r: rr } of r.rings) {
-    ctx.fillStyle = P.kind.park;
-    ctx.beginPath();
-    ctx.arc(ox + cx * ts, oy + cy * ts, (rr - 0.45) * ts, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = P.tree;
-    ctx.beginPath();
-    ctx.arc(ox + cx * ts, oy + cy * ts, (rr - 0.45) * ts * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-/** Ground, gardens and yards, roads with street heat, then buildings, homes ringed by upset. */
-export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w: number, h: number, P: Palette, opts?: TownOpts): void {
-  ctx.fillStyle = P.ground;
-  ctx.fillRect(0, 0, w, h);
-  drawLots(ctx, map, v, lotsOf(map), placesOf(map));
-  drawRoads(ctx, map, v, P, opts?.heat);
-  const rings: [Place, ReturnType<typeof terraceOf>, 1 | 2 | 3 | 4][] = [];
+  // upset homes: an outline inside the cell, thicker as well as warmer, so upset never rests on colour alone
   for (const p of map.places) {
-    const terrace = p.kind === 'home' ? terraceOf(map, p.place_id) : null;
-    drawPlace(ctx, map, v, p, terrace);
     const u = opts?.homeUpset?.get(p.place_id);
     const step = u === undefined ? 0 : upsetStep(u);
-    if (step > 0) rings.push([p, terrace, step as 1 | 2 | 3 | 4]);
+    if (!step) continue;
+    const lw = Math.min(ts * 0.3, Math.max(1.5 + step * 0.75, ts * 0.05 * (step + 1)));
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = stepColour(step as 1 | 2 | 3 | 4);
+    ctx.strokeRect(ox + (p.building % W) * ts + lw / 2, oy + Math.floor(p.building / W) * ts + lw / 2, ts - lw, ts - lw);
   }
-  // after every building, so a neighbour's roof never covers a ring's glow
-  ctx.save();
-  ctx.shadowBlur = v.ts * 0.35;
-  for (const [p, terrace, step] of rings) {
-    // thicker as well as warmer, so upset never rests on colour alone
-    ctx.lineWidth = Math.max(1.5 + step, v.ts * 0.06 * (step + 1));
-    ctx.strokeStyle = ctx.shadowColor = stepColour(step);
-    ctx.strokeRect(...ringOf(map, v, p, terrace, ctx.lineWidth));
-  }
+  ctx.strokeStyle = P.ink;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(ox, oy, W * ts, H * ts);
   ctx.restore();
 }
 
