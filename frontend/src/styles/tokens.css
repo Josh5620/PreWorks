@@ -21,16 +21,23 @@
   --action-on-bar: #7fb89a;
 
   /* the town */
+  /* one calm grey family: a slight tint per kind of building, plain ground, white roads drawn within their cells, a line round every cell */
   --road: #ffffff;
-  --park: #c7ddbf;
-  --tree: #4e7f57;
+  --cell-ground: #ecebe6;
+  --cell-line: #a3a6a0;
+  --k-home: #d9d2c3;
+  --k-shop: #cbd1d6;
+  --k-work: #cfcbd3;
+  --k-civic: #d6cccb;
+  --k-park: #d2dcc8;
+  /* the drawings on the cells: muted neutral roofs, so warm colours still mean upset only */
   --roof-1: #8f978d;
   --roof-2: #6b7461;
   --roof-3: #a3a99f;
-  --flat-1: #c9cfcb;
-  --flat-2: #d9d2c5;
-  --garden: #d9e6d2;
+  --flat-1: #c3c8c4;
+  --flat-2: #d3d6d2;
   --yard: #e3e7e2;
+  --tree: #4e7f57;
   --car: #a3ABA5;
   /* street heat: cool, so it never reads as upset */
   --heat: #2f6f9f;

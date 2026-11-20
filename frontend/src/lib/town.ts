@@ -1,11 +1,10 @@
 // Painting the town on a canvas: shared by the run viewer and the New run editor.
-import { type CityMap, type ConfigDisruption, type Place } from '../api';
+import { TILE_ROAD, type CityMap, type ConfigDisruption, type Place } from '../api';
 import { stepColour, token } from './colour';
 import { heatStep, upsetStep } from './upset';
 import { board, diamond, numberTag, roundel, type SignState } from './draw';
 import { placesById, slowTiles, xyOf } from './geometry';
-import { drawLots, drawPlace, ringOf, terraceOf } from './buildings';
-import { lotsOf } from './lots';
+import { drawPlace, terraceOf } from './buildings';
 import { stretchesOf, type Stretch } from './names';
 import { roadChains, roadNeighbours, roundabouts, type Chain } from './roads';
 
@@ -40,20 +39,21 @@ export function tileAtPoint(map: CityMap, v: View, x: number, y: number): number
 
 export function palette() {
   return {
-    ground: token('--ground'),
+    ground: token('--cell-ground'),
     road: token('--road'),
+    cell: token('--cell-line'),
     hair: token('--hair'),
+    tree: token('--tree'),
     action: token('--action'),
     ink: token('--ink'),
     yellow: token('--yellow'),
     red: token('--red'),
-    tree: token('--tree'),
     kind: {
-      home: token('--roof-1'),
-      work: token('--flat-1'),
-      shop: token('--flat-2'),
-      civic: token('--roof-2'),
-      park: token('--park'),
+      home: token('--k-home'),
+      work: token('--k-work'),
+      shop: token('--k-shop'),
+      civic: token('--k-civic'),
+      park: token('--k-park'),
     } as Record<string, string>,
   };
 }
@@ -76,9 +76,9 @@ function placesOf(map: CityMap): Map<number, Place> {
 
 const roadsOf = new WeakMap<CityMap, { chains: Chain[]; rings: ReturnType<typeof roundabouts> }>();
 
-/** Roads as smooth strokes through tile centres: a hairline edge pass then a white fill pass over every chain,
- *  so junctions merge; roundabouts as rings round a planted island; lane dashes on longer chains. */
-function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Palette, heat?: Map<number, number>): void {
+/** Roads as smooth strokes through tile centres, clipped to the road cells: a hairline edge pass then a white
+ *  fill pass over every chain, so junctions merge; roundabouts as rings round a planted island; lane dashes on longer chains. */
+function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Palette): void {
   const { ox, oy, ts } = v;
   const W = map.width;
   let r = roadsOf.get(map);
@@ -107,6 +107,9 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
     ctx.stroke();
   };
   ctx.save();
+  ctx.beginPath();
+  for (let t = 0; t < map.tiles.length; t++) if (map.tiles[t] === TILE_ROAD) ctx.rect(ox + (t % W) * ts, oy + Math.floor(t / W) * ts, ts, ts);
+  ctx.clip();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   strokeAll(P.hair, ts * 0.86);
@@ -115,29 +118,6 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
     ctx.beginPath();
     ctx.arc(ox + cx * ts, oy + cy * ts, rr * ts, 0, Math.PI * 2);
     ctx.stroke();
-  }
-  // street heat: a thin cool line, only where a lot of time was lost (warm colours mean upset only)
-  if (heat?.size) {
-    ctx.lineWidth = Math.max(1.5, ts * 0.14);
-    ctx.globalAlpha = 0.9;
-    ctx.beginPath();
-    for (const [t, n] of heat) {
-      if (heatStep(n) < 3) continue;
-      const c = at(t);
-      const ms = roadNeighbours(map, t).map((nb) => mid(c, at(nb)));
-      if (ms.length === 2) {
-        // a bend follows the road's own curve through the tile
-        ctx.moveTo(...ms[0]);
-        ctx.quadraticCurveTo(...c, ...ms[1]);
-      } else
-        for (const m of ms.length ? ms : [c]) {
-          ctx.moveTo(...c);
-          ctx.lineTo(...m);
-        }
-    }
-    ctx.strokeStyle = token('--heat');
-    ctx.stroke();
-    ctx.globalAlpha = 1;
   }
   ctx.strokeStyle = P.ink;
   ctx.globalAlpha = 0.22;
@@ -160,29 +140,80 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
   }
 }
 
-/** Ground, gardens and yards, roads with street heat, then buildings, homes ringed by upset. */
+/** The town as its tile grid: every cell filled flat (ground, or a slight tint for the kind of building on it),
+ *  roads drawn within their cells, each building drawn top-down inside its own cell, a thin line round every cell,
+ *  a dark border round the whole rectangle, the street heat where a lot of time was lost, and homes outlined
+ *  warmer and thicker the more upset. */
 export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w: number, h: number, P: Palette, opts?: TownOpts): void {
-  ctx.fillStyle = P.ground;
-  ctx.fillRect(0, 0, w, h);
-  drawLots(ctx, map, v, lotsOf(map), placesOf(map));
-  drawRoads(ctx, map, v, P, opts?.heat);
-  const rings: [Place, ReturnType<typeof terraceOf>, 1 | 2 | 3 | 4][] = [];
+  const { ox, oy, ts } = v;
+  const W = map.width;
+  const H = map.height;
+  const places = placesOf(map);
+  const kindAt = new Map([...places.values()].map((p) => [p.building, p.kind]));
+  ctx.clearRect(0, 0, w, h);
+  for (let t = 0; t < map.tiles.length; t++) {
+    const k = kindAt.get(t);
+    ctx.fillStyle = k ? P.kind[k] : P.ground;
+    ctx.fillRect(ox + (t % W) * ts, oy + Math.floor(t / W) * ts, ts, ts);
+  }
+  drawRoads(ctx, map, v, P);
   for (const p of map.places) {
-    const terrace = p.kind === 'home' ? terraceOf(map, p.place_id) : null;
-    drawPlace(ctx, map, v, p, terrace);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ox + (p.building % W) * ts, oy + Math.floor(p.building / W) * ts, ts, ts);
+    ctx.clip(); // each drawing stays inside its own cell
+    drawPlace(ctx, map, v, p, p.kind === 'home' ? terraceOf(map, p.place_id) : null);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.strokeStyle = P.cell;
+  ctx.lineWidth = Math.min(0.75, ts * 0.07); // hairline on the small previews, so lines never swamp the cells
+  ctx.beginPath();
+  for (let x = 1; x < W; x++) {
+    ctx.moveTo(ox + x * ts, oy);
+    ctx.lineTo(ox + x * ts, oy + H * ts);
+  }
+  for (let y = 1; y < H; y++) {
+    ctx.moveTo(ox, oy + y * ts);
+    ctx.lineTo(ox + W * ts, oy + y * ts);
+  }
+  ctx.stroke();
+  // street heat: a thin cool line, only where a lot of time was lost (warm colours mean upset only)
+  const heat = opts?.heat;
+  if (heat?.size) {
+    const at = (t: number): [number, number] => [ox + ((t % W) + 0.5) * ts, oy + (Math.floor(t / W) + 0.5) * ts];
+    ctx.strokeStyle = token('--heat');
+    ctx.lineWidth = Math.max(1.5, ts * 0.14);
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    for (const [t, n] of heat) {
+      if (heatStep(n) < 3) continue;
+      const c = at(t);
+      const nbs = roadNeighbours(map, t);
+      if (!nbs.length) ctx.arc(c[0], c[1], ts * 0.07, 0, Math.PI * 2);
+      for (const nb of nbs) {
+        const m = at(nb);
+        ctx.moveTo(...c);
+        ctx.lineTo((c[0] + m[0]) / 2, (c[1] + m[1]) / 2);
+      }
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // upset homes: an outline inside the cell, thicker as well as warmer, so upset never rests on colour alone
+  for (const p of map.places) {
     const u = opts?.homeUpset?.get(p.place_id);
     const step = u === undefined ? 0 : upsetStep(u);
-    if (step > 0) rings.push([p, terrace, step as 1 | 2 | 3 | 4]);
+    if (!step) continue;
+    const lw = Math.min(ts * 0.3, Math.max(1.5 + step * 0.75, ts * 0.05 * (step + 1)));
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = stepColour(step as 1 | 2 | 3 | 4);
+    ctx.strokeRect(ox + (p.building % W) * ts + lw / 2, oy + Math.floor(p.building / W) * ts + lw / 2, ts - lw, ts - lw);
   }
-  // after every building, so a neighbour's roof never covers a ring's glow
-  ctx.save();
-  ctx.shadowBlur = v.ts * 0.35;
-  for (const [p, terrace, step] of rings) {
-    // thicker as well as warmer, so upset never rests on colour alone
-    ctx.lineWidth = Math.max(1.5 + step, v.ts * 0.06 * (step + 1));
-    ctx.strokeStyle = ctx.shadowColor = stepColour(step);
-    ctx.strokeRect(...ringOf(map, v, p, terrace, ctx.lineWidth));
-  }
+  ctx.strokeStyle = P.ink;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(ox, oy, W * ts, H * ts);
   ctx.restore();
 }
 

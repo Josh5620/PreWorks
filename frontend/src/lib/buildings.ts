@@ -1,7 +1,7 @@
-// Buildings and their grounds, drawn like an illustrated site plan: roofs in a few looks, gardens and yards round them.
+// Buildings drawn top-down inside their own cell, like an illustrated site plan: roofs in a few muted looks.
 import type { CityMap, Place } from '../api';
 import { token } from './colour';
-import { hash32, lotsOf, terraceRuns, variantOf } from './lots';
+import { hash32, terraceRuns, variantOf } from './lots';
 import type { View } from './town';
 
 type Rect = [number, number, number, number];
@@ -121,39 +121,6 @@ export function terraceOf(map: CityMap, placeId: number): 'start' | 'mid' | 'end
   return !r ? null : r[0] === placeId ? 'start' : r[r.length - 1] === placeId ? 'end' : 'mid';
 }
 
-/** A home's upset ring (stroke centre line, for a ring lw wide): its roof outset 0.06 tile; a terraced home's
- *  roof reaches its party walls, so there the ring keeps inside its own tile and neighbours read as separate homes. */
-export function ringOf(map: CityMap, v: View, place: Place, terrace: 'start' | 'mid' | 'end' | null, lw: number): Rect {
-  const [x, y, w, h] = footprint(map, v, place.building);
-  const o = v.ts * 0.06;
-  let [x0, y0, x1, y1] = [x - o, y - o, x + w + o, y + h + o];
-  const run = terrace ? runOf(map, place.place_id) : undefined;
-  if (run) {
-    const inner = v.ts * 0.1 - lw / 2 - 0.5; // from the footprint to just inside the tile edge
-    if (run.byRow) {
-      if (terrace !== 'start') x0 = x - inner;
-      if (terrace !== 'end') x1 = x + w + inner;
-    } else {
-      if (terrace !== 'start') y0 = y - inner;
-      if (terrace !== 'end') y1 = y + h + inner;
-    }
-  }
-  return [x0, y0, x1 - x0, y1 - y0];
-}
-
-/** The place's own ground next to its building, sides along the frontage first, then (unless sides only) behind. */
-function lotBeside(map: CityMap, p: Place, [fx, fy]: [number, number], sidesOnly = false): number | null {
-  const lots = lotsOf(map);
-  const W = map.width;
-  const x = p.building % W;
-  for (const [dx, dy] of [[fy, -fx], [-fy, fx], [-fx, -fy]].slice(0, sidesOnly ? 2 : 3)) {
-    if (x + dx < 0 || x + dx >= W) continue;
-    const t = p.building + dx + dy * W;
-    if (t >= 0 && t < lots.length && lots[t] === p.place_id && map.tiles[t] !== 2) return t;
-  }
-  return null;
-}
-
 /** One place's building (or a park's paths and trees), its front towards its main entrance. */
 export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, place: Place, terrace: 'start' | 'mid' | 'end' | null): void {
   const { ts } = v;
@@ -258,21 +225,6 @@ export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
       if (along) ctx.fillRect(cx + off - c / 2, cy - c / 2, c, c);
       else ctx.fillRect(cx - c / 2, cy + off - c / 2, c, c);
     }
-    const lot = touch && H & 16 ? lotBeside(map, place, [fx, fy], true) : null;
-    if (lot !== null) {
-      // a car in the drive, nose to the road
-      const lx = v.ox + ((lot % map.width) + 0.5) * ts + fx * ts * 0.18;
-      const ly = v.oy + (Math.floor(lot / map.width) + 0.5) * ts + fy * ts * 0.18;
-      const [cw, ch] = fy !== 0 ? [ts * 0.24, ts * 0.42] : [ts * 0.42, ts * 0.24];
-      ctx.fillStyle = token('--car');
-      ctx.beginPath();
-      ctx.roundRect(lx - cw / 2, ly - ch / 2, cw, ch, ts * 0.06);
-      ctx.fill();
-      ctx.globalAlpha = 0.3;
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
   } else if (place.kind === 'work' || place.kind === 'shop') {
     const flat = token(place.kind === 'work' ? '--flat-1' : '--flat-2');
     ctx.fillStyle = flat;
@@ -309,20 +261,8 @@ export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
     }
     outline(ctx, fp);
   } else {
-    // civic: a paved forecourt with a flagpole beside it, under a hipped roof
-    const lot = lotBeside(map, place, [fx, fy]);
-    let pole: [number, number] = [cx + fx * w * 0.5, cy + fy * h * 0.5];
-    if (lot !== null) {
-      const lx = v.ox + (lot % map.width) * ts;
-      const ly = v.oy + Math.floor(lot / map.width) * ts;
-      const m = ts * 0.12;
-      ctx.fillStyle = token('--yard');
-      ctx.fillRect(lx + m, ly + m, ts - 2 * m, ts - 2 * m);
-      ctx.strokeStyle = shade(token('--yard'), 0.86);
-      ctx.lineWidth = 1;
-      ctx.strokeRect(lx + m + 0.5, ly + m + 0.5, ts - 2 * m - 1, ts - 2 * m - 1);
-      pole = [lx + ts / 2 + fx * ts * 0.25, ly + ts / 2 + fy * ts * 0.25];
-    }
+    // civic: a hipped roof with a flagpole at the front
+    const pole: [number, number] = [cx + fx * w * 0.5, cy + fy * h * 0.5];
     hipped(ctx, token('--roof-2'), fp, along);
     outline(ctx, fp);
     if (touch) {
@@ -331,51 +271,6 @@ export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
       ctx.arc(pole[0], pole[1], Math.max(1.5, ts * 0.05), 0, Math.PI * 2);
       ctx.fill();
     }
-  }
-  ctx.restore();
-}
-
-/** Every tile's ground by its owner: homes' gardens, yards for work, shops and civic, parkland; a hairline
- *  where owners meet, and a tree on some garden and park tiles. Buildings' own tiles get their ground too. */
-export function drawLots(ctx: CanvasRenderingContext2D, map: CityMap, v: View, lots: Int32Array, places: Map<number, Place>): void {
-  const { ox, oy, ts } = v;
-  const W = map.width;
-  const ground: Record<string, string> = { home: token('--garden'), park: token('--park') };
-  const yard = token('--yard');
-  const kindAt = (t: number) => places.get(lots[t])?.kind ?? 'home';
-  for (let t = 0; t < lots.length; t++) {
-    if (lots[t] < 0) continue;
-    ctx.fillStyle = ground[kindAt(t)] ?? yard;
-    // a hair over the tile edge so neighbouring fills meet without seams
-    ctx.fillRect(ox + (t % W) * ts - 0.25, oy + Math.floor(t / W) * ts - 0.25, ts + 0.5, ts + 0.5);
-  }
-  ctx.save();
-  ctx.strokeStyle = token('--hair');
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let t = 0; t < lots.length; t++) {
-    if (lots[t] < 0) continue;
-    const x = ox + (t % W) * ts;
-    const y = oy + Math.floor(t / W) * ts;
-    if (t % W < W - 1 && lots[t + 1] >= 0 && lots[t + 1] !== lots[t]) {
-      ctx.moveTo(x + ts, y);
-      ctx.lineTo(x + ts, y + ts);
-    }
-    if (t + W < lots.length && lots[t + W] >= 0 && lots[t + W] !== lots[t]) {
-      ctx.moveTo(x, y + ts);
-      ctx.lineTo(x + ts, y + ts);
-    }
-  }
-  ctx.stroke();
-  ctx.fillStyle = token('--tree');
-  ctx.globalAlpha = 0.85;
-  for (let t = 0; t < lots.length; t++) {
-    if (lots[t] < 0 || map.tiles[t] === 2 || hash32(t) % 7 !== 0 || !(kindAt(t) in ground)) continue;
-    const h = hash32(t);
-    const j = (bits: number) => ((bits & 7) / 7 - 0.5) * ts * 0.24; // off-centre, so trees do not line up in rows
-    ctx.beginPath();
-    ctx.arc(ox + ((t % W) + 0.5) * ts + j(h >>> 8), oy + (Math.floor(t / W) + 0.5) * ts + j(h >>> 11), ts * 0.28, 0, Math.PI * 2);
-    ctx.fill();
   }
   ctx.restore();
 }

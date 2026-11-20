@@ -46,7 +46,7 @@ export function spotProblem(
     return held !== undefined ? shareText(list, held) : null;
   }
   if (map.tiles[tile] !== TILE_ROAD)
-    return kind === 'road_closure' ? 'A road closure starts on a road. Click a grey road tile.' : 'This goes on a road. Click a grey road tile.';
+    return kind === 'road_closure' ? 'A road closure starts on a road. Click a white road tile.' : 'This goes on a road. Click a white road tile.';
   const held = occ.get(tile);
   if (held !== undefined) return shareText(list, held);
   return kind === 'roadblock' ? splitText(map, list, [tile], except) : null;
