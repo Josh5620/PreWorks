@@ -192,19 +192,19 @@ def _pipeline_lead(
     record follow the distance rule exactly; the charged record changes only when a
     decision charges (resolve) or when nothing reaches the agent any more (reset to 0)."""
     persona, anchors = cfg.personas[index], cfg.anchors(index)
-    lead = leading_stimulus(cfg.city, anchors, cfg.disruptions, tick)
+    lead = leading_stimulus(cfg.city, anchors, cfg.disruptions, tick, cfg.reach)
     kind = transition(a.leader, lead)
     if kind is None:
         return Charge(0.0, a.charged if lead is not None else 0.0, a.leader), None, lead
     if kind == "ended":
         assert a.leader is not None
         old = ended_stimulus(cfg.city, a.agent_id, anchors, cfg.disruptions, a.leader)
-        record = stimulus_record(a.agent_id, "ended", old, None, 0.0)
+        record = stimulus_record(a.agent_id, "ended", old, None, 0.0, cfg.reach)
         return Charge(0.0, 0.0, None, record), Lead("ended", old, 0.0, 0.0), None
     assert lead is not None
-    rule = burden.onset_increase(persona, lead.severity, lead.distance)
-    raw = burden.raw_increase(persona, lead.severity, lead.distance)
-    record = stimulus_record(a.agent_id, kind, lead, persona, 0.0)
+    rule = burden.onset_increase(persona, lead.severity, lead.distance, cfg.reach)
+    raw = burden.raw_increase(persona, lead.severity, lead.distance, cfg.reach)
+    record = stimulus_record(a.agent_id, kind, lead, persona, 0.0, cfg.reach)
     return Charge(0.0, a.charged, lead.disruption_id, record), Lead(kind, lead, rule, raw), lead
 
 
@@ -232,6 +232,7 @@ def perceive(cfg: WorldConfig, state: WorldState) -> Perceived:
                 tick,
                 a.leader,
                 a.charged,
+                cfg.reach,
             )
             lead = now = None
         else:

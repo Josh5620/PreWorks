@@ -98,13 +98,14 @@ def stimulus_record(
     stimulus: burden.Stimulus,
     persona: Persona | None,
     applied: float,
+    reach: burden.Reach = burden.WIDE_REACH,
 ) -> StimulusRecord:
     """The `stimuli` row for a stimulus; the raw increase is 0 for an ended stimulus."""
-    dband = burden.distance_band(stimulus.distance, stimulus.severity)
+    dband = burden.distance_band(stimulus.distance, stimulus.severity, reach)
     raw = (
         0.0
         if persona is None
-        else burden.raw_increase(persona, stimulus.severity, stimulus.distance)
+        else burden.raw_increase(persona, stimulus.severity, stimulus.distance, reach)
     )
     return StimulusRecord(
         agent_id=agent_id,
@@ -118,7 +119,11 @@ def stimulus_record(
 
 
 def leading_stimulus(
-    city: CityMap, anchors: Sequence[int], disruptions: Sequence[Disruption], tick: int
+    city: CityMap,
+    anchors: Sequence[int],
+    disruptions: Sequence[Disruption],
+    tick: int,
+    reach: burden.Reach = burden.WIDE_REACH,
 ) -> burden.Stimulus | None:
     """The stimulus leading for an agent with these anchors at `tick`: among the active
     disruptions within their stimulus radius, the most severe, then nearer, then lower id.
@@ -126,7 +131,7 @@ def leading_stimulus(
     reaching = []
     for d in active_at(disruptions, tick):
         s = burden.Stimulus(d.disruption_id, d.severity, anchor_distance(city, anchors, d))
-        if burden.distance_band(s.distance, s.severity) is not None:
+        if burden.distance_band(s.distance, s.severity, reach) is not None:
             reaching.append(s)
     return burden.leader(reaching)
 
@@ -166,6 +171,7 @@ def distance_charge(
     tick: int,
     leader: int | None,
     charged: float,
+    reach: burden.Reach = burden.WIDE_REACH,
 ) -> Charge:
     """Apply the distance rule for one agent at `tick`.
 
@@ -174,21 +180,23 @@ def distance_charge(
     record when the leader changes, and an ended record (on the old leader) when nothing
     reaches it any more.
     """
-    lead = leading_stimulus(city, anchors, disruptions, tick)
+    lead = leading_stimulus(city, anchors, disruptions, tick, reach)
     kind = transition(leader, lead)
     if kind is None:
         return Charge(0.0, charged if lead is not None else 0.0, leader)
     if kind == "ended":
         assert leader is not None
         stimulus = ended_stimulus(city, agent_id, anchors, disruptions, leader)
-        return Charge(0.0, 0.0, None, stimulus_record(agent_id, "ended", stimulus, None, 0.0))
+        return Charge(
+            0.0, 0.0, None, stimulus_record(agent_id, "ended", stimulus, None, 0.0, reach)
+        )
 
     assert lead is not None
-    increase = burden.onset_increase(persona, lead.severity, lead.distance)
+    increase = burden.onset_increase(persona, lead.severity, lead.distance, reach)
     delta, new_charged = burden.charge(charged, increase)
     return Charge(
         delta,
         new_charged,
         lead.disruption_id,
-        stimulus_record(agent_id, kind, lead, persona, delta),
+        stimulus_record(agent_id, kind, lead, persona, delta, reach),
     )

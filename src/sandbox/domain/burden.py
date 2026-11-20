@@ -84,23 +84,42 @@ REACTIVE_SEVERITY = 0.7  # the reactive floor applies above this severity
 ONSET_CAP = 0.9
 
 
-def stimulus_radius(severity: float) -> int:
-    """Manhattan radius a disruption's stimulus reaches: 12 + round(8 x severity)."""
-    return RADIUS_BASE + round(RADIUS_PER_SEVERITY * severity)
+@dataclass(frozen=True)
+class Reach:
+    """How far a disruption's stimulus reaches: radius_base + round(radius_per_severity x
+    severity) tiles; the street band up to street_max, nearby up to nearby_max, area beyond."""
+
+    radius_base: int
+    radius_per_severity: int
+    street_max: int
+    nearby_max: int
 
 
-def distance_band(distance: int, severity: float) -> int | None:
+# Every run before 2026-11-20 (a configuration record with no "reach" key): 12 + 8 x sev.
+WIDE_REACH = Reach(RADIUS_BASE, RADIUS_PER_SEVERITY, STREET_MAX_DISTANCE, NEARBY_MAX_DISTANCE)
+# New runs from 2026-11-20 (owner's decision): only residents near a disruption at onset.
+NEAR_REACH = Reach(4, 4, 2, 4)
+
+
+def stimulus_radius(severity: float, reach: Reach = WIDE_REACH) -> int:
+    """Manhattan radius a disruption's stimulus reaches: 12 + round(8 x severity) on the
+    wide reach, 4 + round(4 x severity) on the near one."""
+    return reach.radius_base + round(reach.radius_per_severity * severity)
+
+
+def distance_band(distance: int, severity: float, reach: Reach = WIDE_REACH) -> int | None:
     """Index into DECAY for a Manhattan distance, or None beyond the stimulus radius.
 
-    Band 0 up to 4 tiles, band 1 from 5 to 10, band 2 from 11 to the radius.
+    Wide reach: band 0 up to 4 tiles, band 1 from 5 to 10, band 2 from 11 to the radius.
+    Near reach: band 0 up to 2, band 1 from 3 to 4, band 2 from 5 to the radius.
     """
     if distance < 0:
         raise ValueError(f"distance cannot be negative, got {distance}")
-    if distance > stimulus_radius(severity):
+    if distance > stimulus_radius(severity, reach):
         return None
-    if distance <= STREET_MAX_DISTANCE:
+    if distance <= reach.street_max:
         return 0
-    if distance <= NEARBY_MAX_DISTANCE:
+    if distance <= reach.nearby_max:
         return 1
     return 2
 
@@ -111,23 +130,27 @@ def _raw_onset(persona: Persona, severity: float, r: float) -> float:
     return ONSET_SCALE * severity * trust_factor * (0.5 + r)
 
 
-def raw_increase(persona: Persona, severity: float, distance: int) -> float:
+def raw_increase(
+    persona: Persona, severity: float, distance: int, reach: Reach = WIDE_REACH
+) -> float:
     """The distance rule without the band clamp and the cap: the raw onset increase
     multiplied by DECAY for the distance band; 0 beyond the stimulus radius."""
-    dband = distance_band(distance, severity)
+    dband = distance_band(distance, severity, reach)
     if dband is None:
         return 0.0
     return _raw_onset(persona, severity, reactivity(persona)) * DECAY[dband]
 
 
-def onset_increase(persona: Persona, severity: float, distance: int) -> float:
+def onset_increase(
+    persona: Persona, severity: float, distance: int, reach: Reach = WIDE_REACH
+) -> float:
     """Burden added when a disruption reaches an agent (D16 reworded: clamp, then decay).
 
     raw = 0.6 x sev x (1.2 - 0.1 x TRU) x (0.5 + R); calm agents get at most 0.25;
     reactive agents on a severity above 0.7 get at least 0.65; the result is capped at
     0.9 and only then multiplied by DECAY for the distance band. 0 beyond the radius.
     """
-    dband = distance_band(distance, severity)
+    dband = distance_band(distance, severity, reach)
     if dband is None:
         return 0.0
     r = reactivity(persona)

@@ -2,8 +2,11 @@ import pytest
 
 from sandbox.domain.burden import (
     DECAY,
+    NEAR_REACH,
     RECOVERY_FACTOR,
+    WIDE_REACH,
     Band,
+    Reach,
     Stimulus,
     add,
     band,
@@ -108,6 +111,38 @@ def test_stimulus_radius(severity, radius):
 def test_distance_band(severity, distance, expected):
     """Band 0 up to 4 tiles, band 1 at 5-10, band 2 from 11 to the radius, None beyond."""
     assert distance_band(distance, severity) == expected
+
+
+@pytest.mark.expected("radius")
+@pytest.mark.parametrize("severity, radius", [(0.0, 4), (0.5, 6), (0.8, 7), (1.0, 8)])
+def test_near_stimulus_radius(severity, radius):
+    """New runs' radius is 4 + round(4 x severity): 7 tiles at severity 0.8."""
+    assert stimulus_radius(severity, NEAR_REACH) == radius
+
+
+@pytest.mark.expected("expected")
+@pytest.mark.parametrize(
+    "severity, distance, expected",
+    [
+        (0.0, 0, 0), (0.0, 2, 0), (0.0, 3, 1), (0.0, 4, 1), (0.0, 5, None),
+        (0.8, 2, 0), (0.8, 3, 1), (0.8, 4, 1), (0.8, 5, 2), (0.8, 7, 2), (0.8, 8, None),
+        (1.0, 8, 2), (1.0, 9, None),
+    ],
+)  # fmt: skip
+def test_near_distance_band(severity, distance, expected):
+    """Near reach: band 0 at 0-2 tiles, band 1 at 3-4, band 2 from 5 to the radius, None
+    beyond; the onset increase uses the same bands and DECAY."""
+    assert distance_band(distance, severity, NEAR_REACH) == expected
+    value = onset_increase(CALM, severity, distance, NEAR_REACH)
+    assert value == (
+        0.0 if expected is None else onset_increase(CALM, severity, 0) * DECAY[expected]
+    )
+
+
+def test_wide_reach_is_the_default():
+    """Without a reach the functions keep the wide reach every stored run used."""
+    assert WIDE_REACH == Reach(12, 8, 4, 10)
+    assert stimulus_radius(0.8) == stimulus_radius(0.8, WIDE_REACH) == 18
 
 
 def test_negative_distance_rejected():

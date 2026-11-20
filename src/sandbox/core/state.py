@@ -153,6 +153,8 @@ class WorldConfig:
     distance_rule: bool = True
     decision_mode: str = "none"
     traffic: tuple[Destinations, ...] = ()
+    # The stimulus reach: wide for every run before 2026-11-20; run.py gives new runs near.
+    reach: burden.Reach = burden.WIDE_REACH
     constants: tuple[tuple[str, float | int], ...] = field(default_factory=model_constants)
     personas: tuple[Persona, ...] = field(init=False, repr=False, compare=False)
     router: Router = field(init=False, repr=False, compare=False)

@@ -33,7 +33,7 @@ import sqlite3
 import uuid
 from collections.abc import Callable
 from contextlib import closing, suppress
-from dataclasses import astuple, dataclass, field, replace
+from dataclasses import asdict, astuple, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +51,7 @@ from sandbox.core.state import (
     model_constants,
 )
 from sandbox.core.step import TickOutput, step
+from sandbox.domain import burden
 from sandbox.domain.citymap import (
     LAYOUTS,
     OLD_BLOCK,
@@ -171,6 +172,9 @@ class RunConfig:
     disruptions: tuple[Disruption, ...] = ()
     respondents_path: Path = field(default=SYNTHETIC_PATH, compare=False)
     distance_rule: bool = True
+    # New runs reach only residents near a disruption (decided 2026-11-20); a stored record
+    # with no "reach" key is the wide reach every earlier run used.
+    reach: burden.Reach = burden.NEAR_REACH
     # Stage 3. `decider` "none" is Stage 2; the others decide through the model pipeline.
     # `inject` lists (tick, agent) first attempts answered with a garbled reply, to exercise
     # the repair path. spend_cap and call_cap are operational: not part of the config hash.
@@ -271,6 +275,8 @@ def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any
         "disruptions": [_disruption_json(d) for d in disruptions],
         "constants": dict(model_constants()),
     }
+    if run_config.reach != burden.WIDE_REACH:
+        record["reach"] = asdict(run_config.reach)  # left out for the wide reach, as before
     if run_config.n_traffic:
         record["n_traffic"] = run_config.n_traffic  # left out at 0, as runs before it were
     if run_config.decides:
@@ -306,6 +312,12 @@ def _record_block(m: dict[str, Any]) -> int | None:
     return m.get("block", OLD_BLOCK) if m.get("layout", "grid") == "grid" else None
 
 
+def _record_reach(record: dict[str, Any]) -> burden.Reach:
+    # A record without "reach" predates 2026-11-20: the wide reach, 12 + 8 x severity.
+    reach = record.get("reach")
+    return burden.WIDE_REACH if reach is None else burden.Reach(**reach)
+
+
 def run_config_from_record(record: dict[str, Any]) -> RunConfig:
     """The RunConfig a stored configuration record was made from (the respondent table is
     found by name under survey/ and must still hash to the recorded digest)."""
@@ -327,6 +339,7 @@ def run_config_from_record(record: dict[str, Any]) -> RunConfig:
         disruptions=tuple(_disruption_from_json(d) for d in record["disruptions"]),
         respondents_path=path,
         distance_rule=record["distance_rule"],
+        reach=_record_reach(record),
         decider=decision.get("decider", "none"),
         model=decision.get("model"),
         activation=decision.get("activation", "gated"),
@@ -528,6 +541,7 @@ def start_run(
             seed=run_config.seed,
             n_ticks=run_config.n_ticks,
             distance_rule=run_config.distance_rule,
+            reach=run_config.reach,
             decision_mode="pipeline" if run_config.decides else "none",
             traffic=traffic_dests,
         )
@@ -707,6 +721,7 @@ def _load_world(
         seed=record["seed"],
         n_ticks=record["n_ticks"],
         distance_rule=bool(record["distance_rule"]),
+        reach=_record_reach(record),
         decision_mode="pipeline" if record.get("decision") else "none",
         traffic=tuple(traffic),
     )

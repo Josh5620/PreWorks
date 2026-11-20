@@ -481,7 +481,7 @@ def test_a_call_whose_requeue_never_came_shows_lost(fresh):
 
 
 def test_injected_attempt_is_marked_on_its_repaired_decision(fresh):
-    """A run with an injected garbled first attempt for agent 2 at tick 2 (the lowest agent
+    """A run with an injected garbled first attempt for agent 0 at tick 2 (the lowest agent
     id the roadblock's onset reaches on the one-town map); expected: that call shows as applied
     after a repair, with 2 attempts, the garble's failure as an earlier failure, and
     injected set, and no other entry is marked injected."""
@@ -489,14 +489,14 @@ def test_injected_attempt_is_marked_on_its_repaired_decision(fresh):
     block = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 2, 6, tuple(ROADBLOCK["tiles"]))
     run_id = run.start_run(
         db_path,
-        run.RunConfig(n_ticks=4, disruptions=(block,), decider="rule", inject=((2, 2),)),
+        run.RunConfig(n_ticks=4, disruptions=(block,), decider="rule", inject=((2, 0),)),
         settings=app_settings(db_path),
     )
     entries = client.get(f"/api/runs/{run_id}/decisions/2").json()
-    entry = next(e for e in entries if e["agent_id"] == 2 and e["call_kind"] == "decide")
+    entry = next(e for e in entries if e["agent_id"] == 0 and e["call_kind"] == "decide")
     assert entry["injected"] is True and entry["outcome"] == "applied"
     assert entry["attempts"] == 2 and len(entry["earlier_failures"]) == 1
-    assert not any(e["injected"] for e in entries if e["agent_id"] != 2)
+    assert not any(e["injected"] for e in entries if e["agent_id"] != 0)
 
 
 def test_models_lists_known_models_and_the_key_state(tmp_path):

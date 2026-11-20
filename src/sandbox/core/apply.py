@@ -144,8 +144,8 @@ def place_role(cfg: WorldConfig, index: int, place_id: int) -> str:
     return cfg.city.places[place_id].kind.value
 
 
-def _band_word(stimulus: burden.Stimulus) -> str:
-    dband = burden.distance_band(stimulus.distance, stimulus.severity)
+def _band_word(cfg: WorldConfig, stimulus: burden.Stimulus) -> str:
+    dband = burden.distance_band(stimulus.distance, stimulus.severity, cfg.reach)
     return prompt.BAND_WORDS[dband if dband is not None else len(prompt.BAND_WORDS) - 1]
 
 
@@ -169,7 +169,7 @@ def event_line(
     cfg: WorldConfig, index: int, kind: str, d: Disruption, stimulus: burden.Stimulus, tick: int
 ) -> str:
     """The engine's own words for a stimulus, as the agent notices and remembers it."""
-    where = f"{_band_word(stimulus)}, {_from_anchors(stimulus.distance)}"
+    where = f"{_band_word(cfg, stimulus)}, {_from_anchors(stimulus.distance)}"
     severity = prompt.severity_word(d.severity)
     what = _what(cfg, index, d)
     if kind == "onset":
@@ -332,7 +332,7 @@ def _disruption_view(
     if stimulus is None:
         return None
     d = _disruption(cfg, stimulus.disruption_id)
-    dband = burden.distance_band(stimulus.distance, stimulus.severity)
+    dband = burden.distance_band(stimulus.distance, stimulus.severity, cfg.reach)
     site_role = None
     if d.kind == DisruptionType.CONSTRUCTION and d.place_id is not None:
         role = place_role(cfg, index, d.place_id)
@@ -484,8 +484,8 @@ def rule_values(
         return None, None
     persona = cfg.personas[index]
     return (
-        burden.onset_increase(persona, current.severity, current.distance),
-        burden.raw_increase(persona, current.severity, current.distance),
+        burden.onset_increase(persona, current.severity, current.distance, cfg.reach),
+        burden.raw_increase(persona, current.severity, current.distance, cfg.reach),
     )
 
 
@@ -621,7 +621,7 @@ def apply_outcomes(
             and current is not None
             and current.disruption_id == trigger.disruption_id
         ):
-            dband = burden.distance_band(current.distance, current.severity)
+            dband = burden.distance_band(current.distance, current.severity, cfg.reach)
             assert dband is not None
             if MODEL_BAND_LIMITS:
                 level = burden.clamp_level(cfg.personas[i], result.upset, current.severity, dband)

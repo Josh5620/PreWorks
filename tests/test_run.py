@@ -7,6 +7,7 @@ import pytest
 from sandbox.core import traffic
 from sandbox.core.state import WorldConfig, WorldState, initial_state
 from sandbox.core.step import step
+from sandbox.domain import burden
 from sandbox.domain.citymap import generate_map, town2_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
@@ -23,14 +24,17 @@ TOWN2 = dict(map_layout="town2", map_width=41, map_height=31, map_block=None)
 CITY = generate_map(1, 31, 21, 10)
 ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(15, 10),))
 CONFIG = RunConfig(
-    seed=1, n_agents=40, n_traffic=30, n_ticks=120, disruptions=(ROADBLOCK,), **GRID31
-)
+    seed=1, n_agents=40, n_traffic=30, n_ticks=120, disruptions=(ROADBLOCK,),
+    reach=burden.WIDE_REACH, **GRID31,
+)  # fmt: skip
 # 40 synthetic agents (committed table) and 30 traffic-only, 120 ticks, the 31 x 21 grid town
-# (explicit: grid runs must still replay exactly, NFR-01), roadblock at (15, 10) from tick 4
-# for 24 ticks at severity 0.8; no model.
+# and the wide reach (explicit: grid runs must still replay exactly, NFR-01), roadblock at
+# (15, 10) from tick 4 for 24 ticks at severity 0.8; no model.
 COMMITTED_FINGERPRINT = "c72df3b8efa7c4fe11ffa3dab73885b97e297fe924208aa5fa3476a725ae8d20"
 # The same run on town2, the town new runs use, roadblock at ROADBLOCK_TILE (20, 15).
 TOWN2_COMMITTED_FINGERPRINT = "f0bb310c133a7cfc19fb756f38d6da3fc14aca8af7ca0da92c5ecb981ab360be"
+# The same town2 run on the near reach new runs use (2026-11-20).
+TOWN2_NEAR_FINGERPRINT = "3fc216b9b3e13ee657b4913e7e4aaf85730d6d5e3c4a6da5ec1e57f54f6ed1f1"
 SETUP_AND_TICK_TABLES = (
     "places", "agents", "disruptions", "agent_ticks", "stimuli", "index_series", "frames",
     "checkpoints",
@@ -142,6 +146,20 @@ def test_a_run_stored_without_a_block_size_keeps_the_earlier_town():
     assert run._generate(old).fingerprint() == generate_map(1).fingerprint()
 
 
+def test_a_run_stored_without_a_reach_keeps_the_wide_reach():
+    """New runs record the near reach; a record with no "reach" key (every run before
+    2026-11-20) reads back as the wide reach, and a wide-reach config still writes no key, so
+    its hash is unchanged; expected: near in a new record, wide for the old one."""
+    sha = run._file_sha256(CONFIG.respondents_path)
+    new = run.config_dict(RunConfig(), sha)
+    assert new["reach"] == {"radius_base": 4, "radius_per_severity": 4, "street_max": 2,
+                            "nearby_max": 4}  # fmt: skip
+    assert run.run_config_from_record(new).reach == burden.NEAR_REACH
+    old = run.config_dict(CONFIG, sha)
+    assert "reach" not in old
+    assert run.run_config_from_record(old).reach == burden.WIDE_REACH
+
+
 def test_config_hash_is_stable_and_tracks_the_config(completed):
     """The stored config hash is the hash of the run's configuration; a different
     disruption gives a different hash."""
@@ -238,14 +256,24 @@ def test_cli_run_and_export(tmp_path, capsys):
     assert summary(db, "cli").config["map"]["layout"] == "town2"
 
 
-def test_a_town2_run_matches_its_committed_fingerprint(db_path):
-    """The committed run on town2 with its roadblock at the centre road tile; expected:
-    complete with the committed town2 fingerprint."""
+@pytest.mark.parametrize(
+    "reach, fingerprint",
+    [
+        (burden.WIDE_REACH, TOWN2_COMMITTED_FINGERPRINT),
+        (burden.NEAR_REACH, TOWN2_NEAR_FINGERPRINT),
+    ],
+)
+def test_a_town2_run_matches_its_committed_fingerprint(db_path, reach, fingerprint):
+    """The committed run on town2 with its roadblock at the centre road tile, on the wide
+    reach stored town2 runs used and on the near reach new runs use; expected: complete with
+    the committed town2 fingerprint for each."""
     roadblock = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (ROADBLOCK_TILE,))
-    cfg = RunConfig(seed=1, n_agents=40, n_traffic=30, n_ticks=120, disruptions=(roadblock,))
+    cfg = RunConfig(
+        seed=1, n_agents=40, n_traffic=30, n_ticks=120, disruptions=(roadblock,), reach=reach
+    )
     start_run(db_path, cfg, run_id="t2full")
     s = summary(db_path, "t2full")
-    assert (s.status, s.final_fingerprint) == ("complete", TOWN2_COMMITTED_FINGERPRINT)
+    assert (s.status, s.final_fingerprint) == ("complete", fingerprint)
 
 
 def test_a_grid_record_is_unchanged_and_round_trips():
