@@ -378,6 +378,64 @@ class OpenRouterProvider:
         self._pool.shutdown(wait=True, cancel_futures=True)
         self._client.close()
 
+    def complete_json(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        name: str,
+        schema: Mapping[str, Any],
+        *,
+        max_tokens: int,
+        temperature: float,
+    ) -> tuple[str, float | None]:
+        """One call outside a run (the run report): the reply text, under `schema` where the
+        model takes strict output, and its cost. Sent with this model's own flags (provider
+        pinning, thinking off). Any failure raises a ProviderError; nothing is retried, so
+        a failed report costs at most one call."""
+        caps = self.capabilities
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": [dict(m) for m in messages],
+            "max_tokens": max_tokens,
+            "response_format": (
+                {
+                    "type": JSON_SCHEMA,
+                    "json_schema": {"name": name, "strict": True, "schema": dict(schema)},
+                }
+                if caps.strict_schema
+                else {"type": JSON_OBJECT}
+            ),
+            "usage": {"include": True},
+        }
+        if caps.temperature:
+            body["temperature"] = temperature
+        if caps.provider_order:
+            body["provider"] = {
+                "order": list(caps.provider_order),
+                "allow_fallbacks": caps.allow_fallbacks,
+            }
+        if caps.reasoning_off:
+            body["reasoning"] = {"effort": "none"}
+        secret = self._secret.get_secret_value()
+        try:
+            response = self._client.post(OPENROUTER_URL, json=body)
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"OpenRouter could not be reached ({type(exc).__name__})") from exc
+        payload = parse_body(response)
+        err = error_object(payload)
+        if not response.is_success or err is not None:
+            status = response.status_code if not response.is_success else error_status(err)
+            raise (fatal_for(status) or ProviderError)(
+                f"OpenRouter {describe_error(status, err, secret)} (model {self.model})"
+            )
+        try:
+            content = payload["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            content = None
+        if not isinstance(content, str) or not content.strip():
+            raise ProviderError(f"OpenRouter returned an empty reply (model {self.model})")
+        usage = payload.get("usage")
+        return content, _float(usage.get("cost")) if isinstance(usage, Mapping) else None
+
     # --- One call ---------------------------------------------------------------------
 
     def _body(self, request: CallRequest, mode: str) -> dict[str, Any]:

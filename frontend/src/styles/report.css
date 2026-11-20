@@ -1,0 +1,332 @@
+/* Run report: one page that reads on screen and prints to A4. Sections sit on paper,
+   divided by hairlines; numbers are tabular; residents' words are in upright Literata. */
+.page.report {
+  max-width: 1180px;
+  gap: 0;
+  padding-top: 32px;
+}
+.sheet {
+  background: var(--paper);
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+}
+.sheet > * + * {
+  border-top: 1px solid var(--hair);
+}
+
+/* header */
+.rhead {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  padding: 28px 32px 26px;
+}
+.rtitle {
+  flex: 1;
+  min-width: 0;
+}
+.rhead h1 {
+  font: 650 28px/1.15 var(--ui);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.rhead .setup {
+  margin-top: 6px;
+  font: 400 13px/1.45 var(--ui);
+  color: var(--ink-2);
+}
+.rhead .headline {
+  margin-top: 18px;
+  max-width: 62ch;
+  font: 600 19px/1.35 var(--ui);
+  color: var(--action);
+  text-wrap: balance;
+}
+.ractions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: none;
+}
+
+/* four numbers */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tile {
+  padding: 20px 24px 22px;
+  min-width: 0;
+}
+.tile + .tile {
+  border-left: 1px solid var(--divider);
+}
+.tile h2 {
+  font: 500 13px/1.2 var(--ui);
+  color: var(--ink-2);
+}
+.tile .big {
+  margin-top: 10px;
+  font: 650 34px/1 var(--ui);
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tile .big small {
+  font: 500 13px/1.2 var(--ui);
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+.tile .sub {
+  margin-top: 8px;
+  font: 400 13px/1.4 var(--ui);
+  color: var(--ink-2);
+}
+
+/* sections */
+.rsec {
+  padding: 24px 32px 28px;
+  min-width: 0;
+}
+.rsec h2 {
+  font: 650 17px/1.25 var(--ui);
+  letter-spacing: -0.005em;
+}
+.rsec h3 {
+  margin-top: 22px;
+  font: 600 14px/1.3 var(--ui);
+}
+.rsec .lede {
+  margin-top: 4px;
+  font: 400 13px/1.45 var(--ui);
+  color: var(--ink-2);
+  max-width: 60ch;
+}
+.rcols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: var(--paper);
+}
+.rcols > .rsec + .rsec {
+  border-left: 1px solid var(--divider);
+}
+
+/* streets */
+.rmap {
+  margin-top: 16px;
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.rmap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+table.data.streets {
+  margin-top: 12px;
+}
+table.data.streets td,
+table.data.feas td {
+  padding: 9px 12px;
+}
+table.data.streets th:first-child,
+table.data.streets td:first-child {
+  width: 32px;
+  padding-left: 0;
+}
+.report table.data tbody tr:hover {
+  background: none;
+}
+.share {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.share .bar {
+  width: 72px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--divider);
+  overflow: hidden;
+  flex: none;
+}
+.share .bar i {
+  display: block;
+  height: 100%;
+}
+
+/* what residents thought */
+.summary {
+  margin-top: 12px;
+  font: 400 15px/1.55 var(--ui);
+  max-width: 62ch;
+}
+.write {
+  margin-top: 14px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 56ch;
+}
+.write p:first-child {
+  color: var(--ink-2);
+}
+.rsec .note {
+  margin-top: 14px;
+  max-width: 62ch;
+}
+.quote {
+  margin-top: 20px;
+  padding: 16px 18px;
+  background: var(--ground);
+  border-radius: 6px;
+}
+.quote blockquote {
+  font-size: 17px;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+.quote figcaption {
+  margin-top: 8px;
+}
+.suggest {
+  margin-top: 8px;
+  padding-left: 0;
+  list-style: none;
+  counter-reset: s;
+  display: grid;
+  gap: 10px;
+}
+.suggest li {
+  counter-increment: s;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+  font: 400 14px/1.5 var(--ui);
+  max-width: 62ch;
+}
+.suggest li::before {
+  content: counter(s);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--action);
+  color: #fff;
+  font: 600 12px/24px var(--ui);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.suggest + .tiny {
+  margin-top: 14px;
+}
+
+/* disruptions */
+.rsec .tablewrap {
+  margin-top: 12px;
+}
+.dname {
+  display: inline-flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.dname svg {
+  margin-top: 2px;
+}
+.dname b {
+  display: block;
+  font-weight: 600;
+}
+.dname .tiny {
+  display: block;
+  margin-top: 2px;
+}
+table.data.feas td.why {
+  color: var(--ink-2);
+  min-width: 22ch;
+  max-width: 44ch;
+}
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.pips i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--field);
+}
+.pips i.on {
+  background: var(--action);
+  box-shadow: none;
+}
+.foot {
+  margin-top: 14px;
+}
+
+/* paper */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  .band,
+  .noprint {
+    display: none !important;
+  }
+  html,
+  body,
+  #root,
+  .app {
+    height: auto;
+    min-height: 0;
+    background: #fff;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page.report {
+    max-width: none;
+    padding: 0;
+  }
+  .sheet {
+    border: 0;
+    border-radius: 0;
+  }
+  .rhead,
+  .rsec {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .rhead {
+    padding-top: 0;
+  }
+  .tile:first-child {
+    padding-left: 0;
+  }
+  .rcols > .rsec + .rsec {
+    padding-left: 18px;
+  }
+  .rcols > .rsec:first-child {
+    padding-right: 18px;
+  }
+  .tiles,
+  .rcols,
+  .quote,
+  tr {
+    break-inside: avoid;
+  }
+  .rsec h2 {
+    break-after: avoid;
+  }
+}

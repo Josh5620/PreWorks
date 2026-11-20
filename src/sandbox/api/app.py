@@ -8,8 +8,10 @@ database (`Settings.database_path`, resolved from the repo root). Every read ope
 read-only connection and closes it, so reads go on while a run is being written.
 """
 
+import json
 import re
 import sqlite3
+import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, closing, contextmanager
 from dataclasses import asdict
@@ -35,6 +37,11 @@ from sandbox.api.schemas import (
     MapStreet,
     MapView,
     ModelList,
+    ReportAnalysis,
+    ReportDisruption,
+    ReportQuote,
+    ReportRating,
+    ReportStreet,
     ResidentDecision,
     ResidentDetail,
     ResidentMemory,
@@ -42,6 +49,7 @@ from sandbox.api.schemas import (
     RunAccepted,
     RunInfo,
     RunRename,
+    RunReport,
     RunRequest,
     RunStats,
     ScopeSummary,
@@ -57,11 +65,14 @@ from sandbox.domain.citymap import (
 )
 from sandbox.domain.persona import TRAITS, decode
 from sandbox.domain.town2 import PLACE_NAMES, ROWS, STREETS
+from sandbox.providers.errors import ProviderError
 from sandbox.providers.models import CAPABILITIES
-from sandbox.runner import export, readers
+from sandbox.providers.openrouter import ClientConfig, OpenRouterProvider
+from sandbox.runner import export, readers, report
 from sandbox.runner.db import (
     connect_writer,
     resolve_db_path,
+    save_report,
     set_run_name,
     stop_interrupted_runs,
 )
@@ -81,6 +92,8 @@ def _street_views() -> list[MapStreet]:
         if ch in roads:
             roads[ch].append(i)
     return [MapStreet(name=STREETS[k], tiles=v) for k, v in roads.items()]
+
+
 MAX_COMPARED = 6
 
 
@@ -174,8 +187,74 @@ def _position(p: Position) -> int:
     raise TypeError(f"not a position: {p!r}")
 
 
+def _town2_names(layout: str | None) -> tuple[dict[int, str], dict[int, str]]:
+    """The report's display names: road tile to street, building tile to place name."""
+    if layout != "town2":
+        return {}, {}
+    streets = {i: STREETS[ch] for i, ch in enumerate("".join(ROWS)) if ch in STREETS}
+    places = {y * TOWN2_WIDTH + x: name for (x, y), (name, _) in PLACE_NAMES.items()}
+    return streets, places
+
+
+NO_AI_NOTE = (
+    "This run was decided without AI, so its residents gave no reasons of their own and"
+    " there is no written analysis. Run the same setup with an AI model to get one. The"
+    " figures here are counted from the run itself."
+)
+NO_KEY_NOTE = (
+    "The written analysis needs an OpenRouter key: add OPENROUTER_API_KEY to .env and"
+    " restart the server. The figures here are counted from the run itself."
+)
+
+
+def _analysis(stored: readers.StoredReport) -> ReportAnalysis:
+    data = json.loads(stored.analysis_json)
+    return ReportAnalysis(
+        headline=data["headline"],
+        summary=data["summary"],
+        suggestions=data["suggestions"],
+        feasibility=[ReportRating(**r) for r in data["feasibility"]],
+        model=stored.model,
+        created_at=stored.created_at,
+    )
+
+
+def _report_body(
+    run_id: str,
+    facts: report.RunFacts,
+    stored: readers.StoredReport | None,
+    state: str,
+    note: str | None = None,
+) -> RunReport:
+    """The report as served; a kept analysis makes it ready, whatever `state` says."""
+    return RunReport(
+        run_id=run_id,
+        residents=facts.residents,
+        mean_index=facts.mean_index,
+        peak_index=facts.peak_index,
+        peak_tick=facts.peak_tick,
+        upset_at_peak=facts.upset_at_peak,
+        lost_disrupted=facts.lost_disrupted,
+        lost_undisrupted=facts.lost_undisrupted,
+        disrupted_days=facts.disrupted_days,
+        undisrupted_days=facts.undisrupted_days,
+        streets=[
+            ReportStreet(name=s.name, residents=s.residents, upset=s.upset) for s in facts.streets
+        ],
+        disruptions=[ReportDisruption(**asdict(d)) for d in facts.disruptions],
+        quotes=[
+            ReportQuote(agent_id=q.agent_id, street=q.street, tick=q.tick, text=q.text)
+            for q in facts.quotes
+        ],
+        analysis=None if stored is None else _analysis(stored),
+        analysis_state="ready" if stored is not None else state,
+        note=None if stored is not None else note,
+    )
+
+
 def create_app() -> FastAPI:
     queue = jobs.RunQueue()
+    report_lock = threading.Lock()  # one analysis call at a time, so a double click pays once
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -189,6 +268,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="Agent Sandbox API", version=__version__, lifespan=lifespan)
     app.state.runs = queue
+    app.state.report_transport = None  # tests put an httpx.MockTransport here: no network
 
     def find_run(conn: sqlite3.Connection | None, run_id: str) -> RunInfo:
         """The run from the database, or from the queue if not stored yet; else 404. The
@@ -437,6 +517,71 @@ def create_app() -> FastAPI:
             output_fallback=bool(flags.get("output_fallback", False)),
             **asdict(stats),
         )
+
+    def report_facts(
+        run_id: str, settings: Settings
+    ) -> tuple[RunInfo, report.RunFacts, readers.StoredReport | None]:
+        with _reader(settings) as conn:
+            info = find_run(conn, run_id)
+            summary = None if conn is None else readers.run_summary(conn, run_id)
+            if info.status != "complete" or summary is None:
+                raise HTTPException(
+                    409, f"run {run_id} is {info.status}; reports are for finished runs"
+                )
+            names = _town2_names((summary.config.get("map") or {}).get("layout"))
+            facts = report.run_facts(conn, summary, *names)
+            return info, facts, readers.stored_report(conn, run_id)
+
+    def report_state(info: RunInfo, settings: Settings) -> tuple[str, str | None]:
+        if info.decider != "live" or not info.model:
+            return "no_ai", NO_AI_NOTE
+        if not jobs.live_key_set(settings):
+            return "no_key", NO_KEY_NOTE
+        return "can_write", None
+
+    @app.get("/api/runs/{run_id}/report", response_model=RunReport)
+    def get_report(run_id: str, settings: SettingsDep) -> RunReport:
+        """A finished run's facts, with its written analysis if one was made. No AI call."""
+        info, facts, stored = report_facts(run_id, settings)
+        return _report_body(run_id, facts, stored, *report_state(info, settings))
+
+    @app.post("/api/runs/{run_id}/report/analysis", response_model=RunReport)
+    def write_report(run_id: str, settings: SettingsDep) -> RunReport:
+        """Write the analysis with one call to the run's own model, keep it and return the
+        report. A kept analysis comes back as it is, with no call. A run without AI, a
+        missing key or a failed call returns the facts with a note, and nothing is kept."""
+        with report_lock:
+            info, facts, stored = report_facts(run_id, settings)
+            state, note = report_state(info, settings)
+            if stored is not None or state != "can_write":
+                return _report_body(run_id, facts, stored, state, note)
+            key = settings.openrouter_api_key
+            assert key is not None and info.model is not None
+            try:
+                with OpenRouterProvider(
+                    key.get_secret_value(),
+                    info.model,
+                    config=ClientConfig.from_settings(settings),
+                    transport=app.state.report_transport,
+                ) as provider:
+                    analysis, cost = report.write_analysis(
+                        facts,
+                        lambda messages, name, schema: provider.complete_json(
+                            messages,
+                            name,
+                            schema,
+                            max_tokens=report.ANALYSIS_MAX_TOKENS,
+                            temperature=report.ANALYSIS_TEMPERATURE,
+                        ),
+                    )
+            except (ProviderError, report.AnalysisError) as e:
+                why = f"The written analysis could not be made ({e}). Nothing was kept; try again."
+                return _report_body(run_id, facts, None, "failed", why)
+            with closing(connect_writer(_db_path(settings))) as writer:
+                save_report(writer, run_id, info.model, analysis.model_dump_json(), cost)
+            with _reader(settings) as conn:
+                stored = readers.stored_report(conn, run_id)
+            return _report_body(run_id, facts, stored, "ready")
 
     return app
 

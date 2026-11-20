@@ -265,6 +265,24 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await shot(page, 'viewer');
   });
 
+  await test.step('Open the report of the finished run: the facts, and a note in place of the written analysis', async () => {
+    await page.locator('.band').getByRole('link', { name: 'Run report' }).click();
+    await expect(page).toHaveURL(/#\/runs\/run-[^/]+\/report$/);
+    const tiles = page.getByRole('region', { name: 'The run in four numbers' });
+    await expect(tiles).toContainText('Disruption index');
+    await expect(tiles).toContainText(/\d+\s*of 40/);
+    await expect(page.getByRole('heading', { name: 'Most impacted streets' })).toBeVisible();
+    await expect(page.locator('table.streets tbody tr').first()).toContainText(/\d+ of \d+ upset/);
+    await expect(page.locator('table.feas tbody tr')).toHaveCount(2);
+    await expect(page.getByText('decided without AI')).toBeVisible();
+    await expect(page.getByText('one AI call')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeVisible();
+    await fits1366(page);
+    await shot(page, 'report');
+    await page.getByRole('link', { name: 'Back to the viewer' }).click();
+    await expect(page.locator('button.runplate')).toBeVisible();
+  });
+
   const ownRun = (await page.locator('button.runplate b').innerText()).trim();
 
   await test.step('9 and 10. Open Scenario A, click a resident, see their reactions and memory', async () => {

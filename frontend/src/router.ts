@@ -5,6 +5,7 @@ export type Route =
   | { name: 'runs' }
   | { name: 'new'; from: string | null }
   | { name: 'run'; id: string }
+  | { name: 'report'; id: string }
   | { name: 'compare'; runs: string[] };
 
 export function parseRoute(hash: string): Route {
@@ -12,6 +13,7 @@ export function parseRoute(hash: string): Route {
   const params = new URLSearchParams(query);
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'new') return { name: 'new', from: params.get('from') };
+  if (parts[0] === 'runs' && parts[1] && parts[2] === 'report') return { name: 'report', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'runs' && parts[1]) return { name: 'run', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'compare') {
     const runs = (params.get('runs') ?? '').split(',').filter(Boolean);
@@ -28,6 +30,8 @@ export function href(route: Route): string {
       return route.from ? `#/new?from=${encodeURIComponent(route.from)}` : '#/new';
     case 'run':
       return `#/runs/${encodeURIComponent(route.id)}`;
+    case 'report':
+      return `#/runs/${encodeURIComponent(route.id)}/report`;
     case 'compare':
       return route.runs.length ? `#/compare?runs=${route.runs.map(encodeURIComponent).join(',')}` : '#/compare';
   }

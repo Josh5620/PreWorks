@@ -263,3 +263,14 @@ CREATE INDEX IF NOT EXISTS idx_stimuli_disruption ON stimuli (run_id, disruption
 CREATE INDEX IF NOT EXISTS idx_decisions_agent ON decisions (run_id, agent_id, tick);
 CREATE INDEX IF NOT EXISTS idx_triggers_kind ON triggers (run_id, kind, tick);
 CREATE INDEX IF NOT EXISTS idx_memories_agent ON memories (run_id, agent_id, tick);
+
+-- The run report's written analysis (one AI call, made once on request and kept). Added
+-- 2026-11-20 without a version bump: older code ignores the table, and a writer creates it
+-- in an older version 6 file (db.connect_writer). analysis_json holds the validated reply.
+CREATE TABLE IF NOT EXISTS run_reports (
+    run_id        TEXT PRIMARY KEY REFERENCES runs (run_id) ON DELETE CASCADE,
+    created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    model         TEXT NOT NULL,
+    analysis_json TEXT NOT NULL,
+    cost          REAL
+);
