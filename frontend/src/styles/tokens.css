@@ -23,8 +23,8 @@
   /* the town */
   /* one calm grey family: a slight tint per kind of building, plain ground, white roads drawn within their cells, a line round every cell */
   --road: #ffffff;
-  --cell-ground: #ecebe6;
-  --cell-line: #a3a6a0;
+  --cell-ground: #dfe7d6;
+  --cell-line: #b9c2b1;
   --k-home: #d9d2c3;
   --k-shop: #cbd1d6;
   --k-work: #cfcbd3;

@@ -230,7 +230,7 @@ button.runplate[aria-expanded='true'] {
   width: 22px;
   height: 3px;
   border-radius: 2px;
-  background: var(--heat);
+  background: linear-gradient(90deg, var(--yellow), var(--orange), var(--red));
 }
 /* how upset shows on the map: home rings and street colour, four steps each */
 .ukey {

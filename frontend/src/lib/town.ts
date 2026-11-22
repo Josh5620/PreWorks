@@ -182,23 +182,26 @@ export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w
   const heat = opts?.heat;
   if (heat?.size) {
     const at = (t: number): [number, number] => [ox + ((t % W) + 0.5) * ts, oy + (Math.floor(t / W) + 0.5) * ts];
-    ctx.strokeStyle = token('--heat');
-    ctx.lineWidth = Math.max(1.5, ts * 0.14);
+    // traffic on the road: amber, orange, red by steps lost, wider as it gets worse
     ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.9;
-    ctx.beginPath();
-    for (const [t, n] of heat) {
-      if (heatStep(n) < 3) continue;
-      const c = at(t);
-      const nbs = roadNeighbours(map, t);
-      if (!nbs.length) ctx.arc(c[0], c[1], ts * 0.07, 0, Math.PI * 2);
-      for (const nb of nbs) {
-        const m = at(nb);
-        ctx.moveTo(...c);
-        ctx.lineTo((c[0] + m[0]) / 2, (c[1] + m[1]) / 2);
+    ctx.globalAlpha = 0.85;
+    for (const step of [1, 2, 3] as const) {
+      ctx.strokeStyle = token(['--yellow', '--orange', '--red'][step - 1]);
+      ctx.lineWidth = Math.max(1.5 + step * 0.5, ts * (0.12 + step * 0.06));
+      ctx.beginPath();
+      for (const [t, n] of heat) {
+        if (heatStep(n) !== step) continue;
+        const c = at(t);
+        const nbs = roadNeighbours(map, t);
+        if (!nbs.length) ctx.arc(c[0], c[1], ts * 0.07, 0, Math.PI * 2);
+        for (const nb of nbs) {
+          const m = at(nb);
+          ctx.moveTo(...c);
+          ctx.lineTo((c[0] + m[0]) / 2, (c[1] + m[1]) / 2);
+        }
       }
+      ctx.stroke();
     }
-    ctx.stroke();
     ctx.globalAlpha = 1;
   }
   // upset homes: an outline inside the cell, thicker as well as warmer, so upset never rests on colour alone
