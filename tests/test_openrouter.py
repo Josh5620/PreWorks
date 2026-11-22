@@ -171,7 +171,7 @@ def test_schema_is_not_pasted_into_the_messages():
 def test_capabilities_without_logprobs_seed_temperature_or_reasoning_omit_those_keys():
     """A model flagged without logprobs, seed, temperature and the reasoning switch, and
     with no pinned providers, gets none of those keys (nor top_p)."""
-    caps = ModelCapabilities(logprobs=False, seed=False, temperature=False, reasoning_off=False)
+    caps = ModelCapabilities(seed=False, temperature=False, reasoning_off=False)
     with make_provider(Script(respond("decide_ok.json")), capabilities=caps) as provider:
         body = provider.body(make_request())
 
@@ -245,26 +245,7 @@ def test_success_reply_carries_content_provider_tokens_cost_latency_and_top5():
     assert (reply.tokens_in, reply.tokens_out) == (812, 47)
     assert reply.cost == pytest.approx(0.00027)
     assert reply.latency_ms == 1250
-    assert [name for name, _ in reply.action_top5] == [
-        "move_to",
-        "avoid",
-        "do_nothing",
-        "talk_to",
-        "share_news",
-    ]
-    assert sum(p for _, p in reply.action_top5) == pytest.approx(1.0)
     assert sleeps == []
-
-
-def test_success_without_logprobs_has_no_top5():
-    """A reply without logprobs parses normally with action_top5 None."""
-    with make_provider(Script(respond("decide_no_logprobs.json"))) as provider:
-        [reply] = provider.decide_batch([make_request()])
-
-    assert reply.text is not None
-    assert reply.error is None
-    assert reply.provider_served == "CoreWeave"
-    assert reply.action_top5 is None
 
 
 def test_reflection_reply_has_no_top5():
@@ -277,7 +258,6 @@ def test_reflection_reply_has_no_top5():
     assert reply.key == (5, 1, "reflect", 1)
     assert json.loads(reply.text)["reflection"].startswith("Two days")
     assert (reply.tokens_in, reply.tokens_out, reply.cost) == (640, 24, pytest.approx(0.00019))
-    assert reply.action_top5 is None
 
 
 def test_reply_without_model_or_usage_falls_back_to_the_configured_model():

@@ -2,11 +2,11 @@
 import { KIND_LABELS, type CityMap, type ConfigDisruption } from '../api';
 
 /** The first street listing the tile, or null. */
-export function streetAt(map: CityMap, tile: number): string | null {
+function streetAt(map: CityMap, tile: number): string | null {
   return map.streets?.find((s) => s.tiles.includes(tile))?.name ?? null;
 }
 
-export function placeName(map: CityMap, placeId: number): string | null {
+function placeName(map: CityMap, placeId: number): string | null {
   return map.places.find((p) => p.place_id === placeId)?.name ?? null;
 }
 

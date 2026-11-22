@@ -53,7 +53,6 @@ from sandbox.providers.errors import (
     ProviderConfigError,
     ProviderError,
 )
-from sandbox.providers.logprobs import extract_action_top5
 from sandbox.providers.models import ModelCapabilities, capabilities_for
 from sandbox.settings import Settings
 
@@ -63,7 +62,6 @@ OPENROUTER_URL: Final = "https://openrouter.ai/api/v1/chat/completions"
 
 JSON_SCHEMA: Final = "json_schema"
 JSON_OBJECT: Final = "json_object"
-TOP_LOGPROBS: Final = 5
 DETAIL_LIMIT: Final = 300
 REDACTED: Final = "[redacted]"
 
@@ -124,7 +122,7 @@ class ClientConfig:
 
 DEFAULT_CONFIG: Final = ClientConfig()
 
-# --- Keys and replies (shared with google.py) -------------------------------------------
+# --- Keys and replies -------------------------------------------------------------------
 
 
 def check_key(api_key: str, variable: str) -> None:
@@ -146,8 +144,8 @@ def parse_body(response: httpx.Response) -> Any:
 
 
 def error_object(payload: Any) -> Mapping[str, Any] | None:
-    """The `error` object of a parsed body, or None. Google's OpenAI-compatible endpoint
-    wraps the body in a one-element list."""
+    """The `error` object of a parsed body, or None. Some endpoints wrap the body in a
+    one-element list."""
     if isinstance(payload, list) and payload:
         payload = payload[0]
     if not isinstance(payload, Mapping):
@@ -451,9 +449,6 @@ class OpenRouterProvider:
         if caps.seed:
             body["seed"] = request.seed
         body["response_format"] = response_format(request.call_kind, mode)
-        if caps.logprobs:
-            body["logprobs"] = True
-            body["top_logprobs"] = TOP_LOGPROBS
         if caps.provider_order:
             body["provider"] = {
                 "order": list(caps.provider_order),
@@ -548,10 +543,7 @@ class OpenRouterProvider:
             finish = scrub(str(choice.get("finish_reason")), self._secret.get_secret_value())
             detail = f"empty content (finish_reason {finish})"
             return {**fields, "error": FailureReason.PROVIDER_ERROR, "error_detail": detail}
-        top5 = None
-        if request.call_kind is CallKind.DECIDE:
-            top5 = extract_action_top5(choice.get("logprobs"))
-        return {**fields, "text": content, "action_top5": top5}
+        return {**fields, "text": content}
 
     def _reply(self, request: CallRequest, start: float, **fields: Any) -> RawReply:
         fields.setdefault("text", None)

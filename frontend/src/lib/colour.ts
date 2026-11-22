@@ -38,3 +38,6 @@ export const RUN_SLOTS = [
   { colour: '--run-3', dash: '2 3', name: 'brown, dotted line' },
   { colour: '--run-4', dash: '9 3 2 3', name: 'grey, dash-dot line' },
 ];
+
+/** Each disruption kind's colour token, as its shading on the charts. */
+export const KIND_COLOUR = { construction: '--orange', road_closure: '--yellow', roadblock: '--red' } as const;

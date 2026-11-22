@@ -1,5 +1,6 @@
 // The New run form's state, a past run's settings as a draft, and the request it sends.
 import {
+  daysOf,
   describeRun,
   isOldTown,
   mapSeedOf,
@@ -86,7 +87,7 @@ export function draftFromRun(run: RunStatusResponse, limit: number | null): Draf
     model: decider === 'live' ? (run.model ?? '') : '',
     agents: String(c.n_agents ?? 40),
     traffic: old ? d.traffic : (c.n_traffic ?? 0),
-    days: String((c.n_ticks ?? run.n_ticks) / 4),
+    days: String(daysOf(c.n_ticks ?? run.n_ticks)),
     seed: String(c.seed ?? 1),
     town: old ? 1 : mapSeedOf(c),
     dropped: old ? (c.disruptions ?? []).length : 0,

@@ -54,7 +54,7 @@ from sandbox.domain.decision import (
 from sandbox.domain.memory import STAMP
 from sandbox.domain.persona import Persona, decode
 from sandbox.domain.persona_text import persona_cues, persona_profile
-from sandbox.domain.routine import TICKS_PER_DAY, phase_of
+from sandbox.domain.routine import TICKS_PER_DAY, day_of, phase_of
 
 PROMPT_VERSION = "s3-3"  # s3-3 (2026-11-06): memories already shown as recent are not
 # repeated, and a repeat heard on a later tick is stored once (FR-24)
@@ -224,11 +224,6 @@ def role_phrase(role: str | None) -> str:
     if role is None:
         return "a place"
     return ROLE_PHRASES.get(role, f"a {role}")
-
-
-def day_of(tick: int) -> int:
-    """The day number the prompt shows: 1 for ticks 0-3."""
-    return tick // TICKS_PER_DAY + 1
 
 
 def days_left(ticks_left: int) -> int:

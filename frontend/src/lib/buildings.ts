@@ -8,7 +8,7 @@ type Rect = [number, number, number, number];
 
 
 /** A building's footprint in canvas pixels: its tile inset by a tenth of a tile all round. */
-export function footprint(map: CityMap, v: View, tile: number): Rect {
+function footprint(map: CityMap, v: View, tile: number): Rect {
   const i = v.ts * 0.1;
   return [v.ox + (tile % map.width) * v.ts + i, v.oy + Math.floor(tile / map.width) * v.ts + i, v.ts - 2 * i, v.ts - 2 * i];
 }

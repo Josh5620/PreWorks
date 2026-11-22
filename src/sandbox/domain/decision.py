@@ -302,8 +302,7 @@ class CallRequest:
 @dataclass(frozen=True)
 class RawReply:
     """A provider's answer to one request. `text` is None when the call failed before a
-    reply; `error` is then PROVIDER_ERROR or TIMEOUT (fatal errors raise instead).
-    `action_top5` is [(action, probability), ...] at the action token, when available."""
+    reply; `error` is then PROVIDER_ERROR or TIMEOUT (fatal errors raise instead)."""
 
     key: CallKey
     text: str | None
@@ -316,7 +315,6 @@ class RawReply:
     tokens_out: int | None = None
     latency_ms: int | None = None
     cost: float | None = None
-    action_top5: tuple[tuple[str, float], ...] | None = None
 
 
 # --- Validated results ------------------------------------------------------------------

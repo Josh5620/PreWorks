@@ -14,7 +14,7 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 }
 export { rr as roundRect };
 
-export function plateShadow(ctx: CanvasRenderingContext2D, on: boolean) {
+function plateShadow(ctx: CanvasRenderingContext2D, on: boolean) {
   ctx.shadowColor = on ? 'rgba(16,42,76,.28)' : 'transparent';
   ctx.shadowBlur = on ? 4 : 0;
   ctx.shadowOffsetY = on ? 1.5 : 0;

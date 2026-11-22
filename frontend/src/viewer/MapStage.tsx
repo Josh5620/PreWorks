@@ -4,7 +4,8 @@ import { token } from '../lib/colour';
 import { callout as drawCallout, roundRect, signLabel, type SignState } from '../lib/draw';
 import { isActive, placeAtTile, placesById, xyOf } from '../lib/geometry';
 import { homeUpsetOf, streetHeat } from '../lib/upset';
-import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, tileAtPoint, type Insets } from '../lib/town';
+import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, prepCanvas, tileAtPoint, type Insets } from '../lib/town';
+import { useSize } from '../lib/useSize';
 
 export type { Insets };
 
@@ -50,29 +51,18 @@ export default function MapStage(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawn = useRef<Drawn[]>([]);
   const view = useRef({ ox: 0, oy: 0, ts: 16 });
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const size = useSize(() => canvasRef.current?.parentElement);
   const [tip, setTip] = useState<{ x: number; y: number; text: string; sub: string } | null>(null);
   const places = useMemo(() => placesById(map), [map]);
   const atTile = useMemo(() => placeAtTile(map), [map]);
   // the watched quarter-day's time lost per road tile; nothing at night
   const heat = useMemo(() => (isNight(tick) ? undefined : streetHeat(frame, agents?.length ?? 0)), [tick, frame, agents?.length]);
 
-  useEffect(() => {
-    const el = canvasRef.current?.parentElement;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || size.w === 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(size.w * dpr)) canvas.width = Math.round(size.w * dpr);
-    if (canvas.height !== Math.round(size.h * dpr)) canvas.height = Math.round(size.h * dpr);
-    const ctx = canvas.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = prepCanvas(canvas, size.w, size.h);
     const v = fitView(map, size.w, size.h, insets);
     const { ox, oy, ts } = v;
     view.current = v;

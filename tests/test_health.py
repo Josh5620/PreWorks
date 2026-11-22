@@ -29,11 +29,9 @@ def test_health_never_returns_key_values(monkeypatch):
 
 
 def test_settings_defaults_need_no_env_file(monkeypatch):
-    monkeypatch.delenv("JUDGE_MODEL", raising=False)
     monkeypatch.delenv("DATABASE_PATH", raising=False)
     settings = Settings(_env_file=None)
 
-    assert settings.judge_model == "google/gemini-3.1-flash-lite"
     assert settings.database_path.name == "sandbox.db"
 
 

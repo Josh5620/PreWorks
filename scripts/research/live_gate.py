@@ -8,7 +8,7 @@ Runs the pinned `stage3` scenario (docs/stage3-scenario.md) on seeds 1-3, 40 age
 real respondents (U3), with the model deciding, each run capped at the configured spend
 (U4: $2), then the same seeds with the rule-based provider (free; their mean index fixes
 the D18 margin, docs/d18-memory-off-preregistration.md). Computes the checks in
-`sandbox.runner.gate_checks` and writes docs/stage3-live-gate.md and .json.
+`gate_checks` (alongside) and writes docs/stage3-live-gate.md and .json.
 
     .venv/Scripts/python.exe scripts/live_gate.py --yes
     .venv/Scripts/python.exe scripts/live_gate.py --analyse RUN_A RUN_B RUN_C --rule R1 R2 R3
@@ -23,9 +23,10 @@ from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
+from analysis import mean_index
+from gate_checks import gate
+
 from sandbox.runner import db
-from sandbox.runner.analysis import mean_index
-from sandbox.runner.gate_checks import gate
 from sandbox.runner.run import DEFAULT_MODEL, RunConfig, new_run_id, start_run
 from sandbox.runner.scenarios import scenario
 from sandbox.settings import get_settings

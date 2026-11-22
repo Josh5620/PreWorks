@@ -23,8 +23,7 @@ from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
-from sandbox.runner import db
-from sandbox.runner.analysis import (
+from analysis import (
     action_tvd,
     arm_measures,
     check_pairs,
@@ -32,7 +31,9 @@ from sandbox.runner.analysis import (
     index_difference,
     matched_upset_difference,
 )
-from sandbox.runner.e2 import load_patterns, p7
+from e2 import load_patterns, p7
+
+from sandbox.runner import db
 from sandbox.runner.run import new_run_id, run_config_from_record, start_run
 from sandbox.settings import get_settings
 

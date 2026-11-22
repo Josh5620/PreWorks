@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { describeRun, runLabel, tickLabel, type CompareRun, type ConfigDisruption, type RunStatusResponse } from '../api';
-import { RUN_SLOTS, token } from '../lib/colour';
+import { useMemo, useRef, useState } from 'react';
+import { daysOf, describeRun, runLabel, tickLabel, type CompareRun, type ConfigDisruption, type RunStatusResponse } from '../api';
+import { dayMarks, linePoints, niceMax } from '../lib/chart';
+import { KIND_COLOUR, RUN_SLOTS, token } from '../lib/colour';
+import { useSize } from '../lib/useSize';
 
 const H = 300;
 const L = 34;
@@ -10,37 +12,22 @@ const BOTTOM = 36;
 const GAP = 30;
 
 /** The index of each run as one value per quarter-day. */
-export function valuesOf(c: CompareRun): number[] {
+function valuesOf(c: CompareRun): number[] {
   const out: number[] = [];
   for (const [t, v] of c.index.all) out[t] = v;
-  return out;
-}
-
-/** Day labels that leave room for each other: every 1, 2, 5, 10 or 20 days. */
-function dayMarks(lastDay: number, pxPerDay: number): number[] {
-  const every = [1, 2, 5, 10, 20, 50].find((n) => n * pxPerDay >= 52) ?? 100;
-  const out = [1];
-  for (let d = every; d <= lastDay; d += every) if (d > 1 && (d - 1) * pxPerDay >= 52) out.push(d);
   return out;
 }
 
 /** The disruption index of 2 to 4 runs over time, each in its own colour and line style, labelled at its end. */
 export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; shaded: ConfigDisruption[] | null }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(800);
+  const { w } = useSize(() => wrap.current, 800);
   const [hover, setHover] = useState<{ t: number; x: number; y: number } | null>(null);
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth || 800));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const series = useMemo(() => runs.map(valuesOf), [runs]);
   const T = Math.max(...runs.map((c) => c.run.n_ticks));
   const top = Math.max(0, ...series.flat());
-  const max = Math.max(50, Math.ceil((top + 6) / 10) * 10);
+  const max = niceMax(top);
   const x = (t: number) => L + (t / T) * (w - L - GUTTER);
   const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
   const colours = RUN_SLOTS.map((s) => token(s.colour));
@@ -56,7 +43,6 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
   if (over > 0) ends.forEach((e) => (e.y -= over));
   ends.forEach((e, k) => (e.y = Math.max(e.y, TOP + 10 + k * GAP)));
 
-  const shadeColour = (d: ConfigDisruption) => token(d.kind === 'construction' ? '--orange' : d.kind === 'road_closure' ? '--yellow' : '--red');
   const avg = (c: CompareRun) => c.summary.all.mean;
   // An unnamed run is called after its setup, so the legend keeps only the parts that differ between runs.
   const parts = runs.map((c) => (c.run.name ? null : describeRun(c.run as RunStatusResponse).split(', ')));
@@ -87,7 +73,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
         aria-label={`Disruption index over the run: ${runs.map((c) => `${name(c.run as RunStatusResponse)}, averaging ${avg(c).toFixed(1)}`).join('; ')}.`}
       >
         {shaded?.map((d, k) => (
-          <rect key={k} x={x(d.start_tick)} y={TOP} width={x(d.start_tick + d.duration) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={shadeColour(d)} opacity={0.08} />
+          <rect key={k} x={x(d.start_tick)} y={TOP} width={x(d.start_tick + d.duration) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={token(KIND_COLOUR[d.kind])} opacity={0.08} />
         ))}
         {[0, 1, 2, 3, 4, 5].map((k) => {
           const v = (max / 5) * k;
@@ -100,7 +86,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
             </g>
           );
         })}
-        {dayMarks(Math.ceil(T / 4), ((w - L - GUTTER) * 4) / T).map((d) => (
+        {dayMarks(Math.ceil(daysOf(T)), ((w - L - GUTTER) * 4) / T, 52, true).map((d) => (
           <text key={d} x={x((d - 1) * 4)} y={H - 14} textAnchor={d === 1 ? 'start' : 'middle'} className="axis">
             Day {d}
           </text>
@@ -108,7 +94,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
         {series.map((s, i) => (
           <polyline
             key={runs[i].run.run_id}
-            points={s.map((v, t) => `${x(t + 0.5).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}
+            points={linePoints(s, x, y)}
             fill="none"
             stroke={colours[i]}
             strokeWidth={2.4}

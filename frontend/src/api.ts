@@ -40,7 +40,6 @@ export interface Health {
   version: string;
   sim_model: string | null;
   openrouter_key_set: boolean;
-  gemini_key_set: boolean;
   respondents: 'synthetic' | 'real';
 }
 
@@ -371,6 +370,11 @@ export function isNight(tick: number): boolean {
 
 export function dayOf(tick: number): number {
   return Math.floor(tick / TICKS_PER_DAY) + 1;
+}
+
+/** How many days a number of ticks spans (fractional for a part day). */
+export function daysOf(ticks: number): number {
+  return ticks / TICKS_PER_DAY;
 }
 
 export function phaseOf(tick: number): string {

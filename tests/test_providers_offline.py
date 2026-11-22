@@ -24,7 +24,7 @@ from sandbox.providers.rulebased import RuleBasedProvider, rule_reflection
 from sandbox.providers.schema import check_reply
 from sandbox.providers.scripted import ScriptedProvider, talkative_policy
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "calibrate_garble.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "research" / "calibrate_garble.py"
 spec = importlib.util.spec_from_file_location("calibrate_garble", SCRIPT)
 calibrate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(calibrate)

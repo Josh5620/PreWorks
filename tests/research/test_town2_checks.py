@@ -2,14 +2,14 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+from e2 import E2_TRAFFIC
 
 from sandbox.api.schemas import RunRequest
 from sandbox.runner import readers
 from sandbox.runner.__main__ import _parser
-from sandbox.runner.e2 import E2_TRAFFIC
 from sandbox.runner.run import RunConfig, start_run
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "town2_checks.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "research" / "town2_checks.py"
 spec = importlib.util.spec_from_file_location("town2_checks", SCRIPT)
 tc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tc)

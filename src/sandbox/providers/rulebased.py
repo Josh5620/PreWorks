@@ -16,15 +16,10 @@ from collections.abc import Sequence
 from typing import Any
 
 from sandbox.domain.decision import CallKind, CallRequest, RawReply
-from sandbox.domain.routine import TICKS_PER_DAY
+from sandbox.domain.routine import day_of
 
 OFFLINE_OUTPUT_MODE = "offline"
 RULE_RATIONALE = "I will keep to my usual routine and see how this affects my day."
-
-
-def day_of(tick: int) -> int:
-    """The day a tick falls on, counting from 1 (as the viewer shows it)."""
-    return tick // TICKS_PER_DAY + 1
 
 
 def rule_reflection(tick: int) -> dict[str, Any]:

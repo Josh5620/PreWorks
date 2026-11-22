@@ -24,10 +24,11 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
+from analysis import mean_index
+
 from sandbox.domain.citymap import GRID_BLOCK, GRID_HEIGHT, GRID_WIDTH
 from sandbox.domain.disruptions import Disruption, DisruptionType
 from sandbox.runner import readers
-from sandbox.runner.analysis import mean_index
 from sandbox.runner.run import RunConfig, start_run
 from sandbox.runner.scenarios import scenario
 

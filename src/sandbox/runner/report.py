@@ -15,13 +15,13 @@ import json
 import re
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from sandbox.domain import burden
-from sandbox.domain.routine import TICKS_PER_DAY
+from sandbox.domain.routine import TICKS_PER_DAY, day_of
 from sandbox.runner import readers
 
 UPSET = 0.5  # a resident counts as upset at this burden, as the viewer counts them
@@ -319,10 +319,6 @@ TASK = (
 )
 
 
-def _day(tick: int) -> int:
-    return tick // TICKS_PER_DAY + 1
-
-
 def prompt_facts(facts: RunFacts) -> dict[str, Any]:
     """The facts as the model is shown them: days, not ticks; upset out of 10."""
     return {
@@ -330,7 +326,7 @@ def prompt_facts(facts: RunFacts) -> dict[str, Any]:
         "disruption_index_0_to_100": {
             "average": round(facts.mean_index, 1),
             "peak": round(facts.peak_index, 1),
-            "peak_day": _day(facts.peak_tick),
+            "peak_day": day_of(facts.peak_tick),
         },
         "residents_upset_at_the_worst_moment": facts.upset_at_peak,
         "steps_lost_in_traffic_per_resident_per_day": {
@@ -347,7 +343,7 @@ def prompt_facts(facts: RunFacts) -> dict[str, Any]:
                 "kind": d.kind.replace("_", " "),
                 "where": d.where,
                 "strength_0_to_1": d.severity,
-                "days": [_day(d.start_tick), _day(d.end_tick)],
+                "days": [day_of(d.start_tick), day_of(d.end_tick)],
                 "residents_reached": d.reached,
                 "of_them_upset": d.upset_nearby,
             }
@@ -402,7 +398,3 @@ def write_analysis(facts: RunFacts, ask: Ask) -> tuple[Analysis, float | None]:
     """One call through `ask(messages, schema_name, schema)`, checked."""
     text, cost = ask(messages_for(facts), "run_report", ANALYSIS_SCHEMA)
     return parse_analysis(text, facts), cost
-
-
-def facts_dict(facts: RunFacts) -> dict[str, Any]:
-    return asdict(facts)

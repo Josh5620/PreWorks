@@ -9,14 +9,14 @@ from contextlib import closing
 from dataclasses import replace
 
 import pytest
+from analysis import MIN_CELL, arm_measures, difference_bootstrap
+from e2 import Call, data_problems, load_calls, load_patterns, p1, p2, p3, p4, p5, p6
 
 from sandbox.core.apply import decision_constants
 from sandbox.domain import memory, persona
 from sandbox.domain.burden import Band
 from sandbox.providers.scripted import ScriptedProvider
 from sandbox.runner import db
-from sandbox.runner.analysis import MIN_CELL, arm_measures, difference_bootstrap
-from sandbox.runner.e2 import Call, data_problems, load_calls, load_patterns, p1, p2, p3, p4, p5, p6
 from sandbox.runner.run import RunConfig, start_run
 from sandbox.runner.scenarios import scenario
 from sandbox.settings import Settings

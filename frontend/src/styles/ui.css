@@ -118,12 +118,6 @@
 .sign {
   border-radius: 6px;
 }
-.sign.navy {
-  background: var(--bar);
-  color: #fff;
-  border: 1px solid var(--bar);
-  box-shadow: var(--lift);
-}
 .sign.white {
   background: var(--paper);
   border: 1px solid var(--hair);

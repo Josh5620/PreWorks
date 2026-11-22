@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   DECIDER_LABELS,
+  daysOf,
   isOldTown,
   layoutOf,
   compareRuns,
@@ -245,7 +246,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                         </span>
                       ) : (
                         <span className="m" id={`why-${r.run_id}`}>
-                          {facts([deciderWord(r), `residents seed ${r.config.seed ?? '?'}`, `${r.n_ticks / 4} days`])}
+                          {facts([deciderWord(r), `residents seed ${r.config.seed ?? '?'}`, `${daysOf(r.n_ticks)} days`])}
                         </span>
                       )}
                     </span>

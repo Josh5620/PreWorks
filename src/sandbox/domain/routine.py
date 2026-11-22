@@ -14,6 +14,13 @@ from sandbox.domain.population import AgentSpec
 from sandbox.domain.rng import stream
 
 TICKS_PER_DAY = 4
+
+
+def day_of(tick: int) -> int:
+    """The day a tick falls on, counting from 1 (ticks 0-3 are day 1), as everything shows it."""
+    return tick // TICKS_PER_DAY + 1
+
+
 WORK_RADIUS = 36
 NEAREST_SHOPS = 3
 UNREACHABLE = -1

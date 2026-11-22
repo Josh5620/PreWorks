@@ -23,9 +23,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_ignore_empty=True, extra="ignore")
 
     openrouter_api_key: SecretStr | None = None
-    gemini_api_key: SecretStr | None = None
     sim_model: str | None = None
-    judge_model: str = "google/gemini-3.1-flash-lite"
     database_path: Path = Path("data/sandbox.db")
     # Which table API runs copy residents from. "real" needs survey/respondents.csv (U3).
     respondents: Literal["synthetic", "real"] = "synthetic"

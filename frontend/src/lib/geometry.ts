@@ -5,11 +5,11 @@ export function xyOf(map: CityMap, tile: number): [number, number] {
   return [tile % map.width, Math.floor(tile / map.width)];
 }
 
-export function tileOf(map: CityMap, x: number, y: number): number {
+function tileOf(map: CityMap, x: number, y: number): number {
   return y * map.width + x;
 }
 
-export function isRoad(map: CityMap, x: number, y: number): boolean {
+function isRoad(map: CityMap, x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < map.width && y < map.height && map.tiles[tileOf(map, x, y)] === TILE_ROAD;
 }
 

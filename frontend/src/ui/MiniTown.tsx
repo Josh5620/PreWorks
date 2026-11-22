@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ConfigDisruption } from '../api';
 import { isActive, placesById } from '../lib/geometry';
 import type { WorstMoment } from '../lib/peek';
-import { drawSigns, drawTown, fitView, palette } from '../lib/town';
+import { drawSigns, drawTown, fitView, palette, prepCanvas } from '../lib/town';
 import { homeUpsetOf, streetHeat } from '../lib/upset';
+import { useSize } from '../lib/useSize';
 
 const INSETS = { top: 8, right: 8, bottom: 8, left: 8 };
 
@@ -12,26 +13,14 @@ export default function MiniTown({ moment, disruptions, label }: { moment: Worst
   const { map, tick, agents, homes, frame } = moment;
   const box = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [w, setW] = useState(0);
+  const { w } = useSize(() => box.current);
   const places = useMemo(() => placesById(map), [map]);
-
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const h = w ? (w * map.height) / map.width : 0;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !w) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    const ctx = canvas.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = prepCanvas(canvas, w, h);
     const v = fitView(map, w, h, INSETS);
     const P = palette();
     drawTown(ctx, map, v, w, h, P, {

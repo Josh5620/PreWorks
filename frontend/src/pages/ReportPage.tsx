@@ -5,6 +5,8 @@ import {
   fetchIndex,
   fetchMapFor,
   fetchReport,
+  dayOf,
+  daysOf,
   fetchRun,
   plainError,
   plainRefs,
@@ -18,10 +20,12 @@ import {
   type RunStatusResponse,
 } from '../api';
 import { href } from '../router';
-import { token, upsetColour } from '../lib/colour';
+import { linePoints, niceMax } from '../lib/chart';
+import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { roadNeighbours } from '../lib/roads';
-import { drawTown, fitView, palette } from '../lib/town';
+import { drawTown, fitView, palette, prepCanvas } from '../lib/town';
+import { useSize } from '../lib/useSize';
 import { facts, madeText } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Note } from '../ui/kit';
@@ -30,30 +34,18 @@ import '../styles/report.css';
 /** Streets drawn on the map and listed in the table. */
 const TOP_STREETS = 6;
 
-const day = (tick: number) => Math.floor(tick / 4) + 1;
 const one = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 
 /** The town with the most impacted streets drawn over their roads in the upset colour, numbered as in the table. */
 function StreetMap({ map, streets }: { map: CityMap; streets: RunReport['streets'] }) {
   const box = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const { w } = useSize(() => box.current);
   const h = w ? (w * map.height) / map.width : 0;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !w) return;
-    const dpr = Math.max(2, window.devicePixelRatio || 1); // sharp on paper too
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    const ctx = canvas.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = prepCanvas(canvas, w, h, 2); // sharp on paper too
     const v = fitView(map, w, h, { top: 6, right: 6, bottom: 6, left: 6 });
     drawTown(ctx, map, v, w, h, palette());
     const at = (t: number): [number, number] => [v.ox + ((t % map.width) + 0.5) * v.ts, v.oy + (Math.floor(t / map.width) + 0.5) * v.ts];
@@ -110,28 +102,20 @@ function StreetMap({ map, streets }: { map: CityMap; streets: RunReport['streets
 /** The disruption index over the whole run, with each disruption's days shaded in its kind's colour. */
 function IndexChart({ values, nTicks, disruptions }: { values: number[]; nTicks: number; disruptions: RunReport['disruptions'] }) {
   const box = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(480);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth || 480));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const { w } = useSize(() => box.current, 480);
   const H = 150;
   const L = 30;
   const R = 8;
   const TOP = 8;
   const BOTTOM = 22;
   const top = Math.max(0, ...values);
-  const max = Math.max(50, Math.ceil((top + 6) / 10) * 10);
+  const max = niceMax(top);
   const x = (t: number) => L + (t / nTicks) * (w - L - R);
   const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
   const ink = token('--ink');
-  const shade = { construction: '--orange', road_closure: '--yellow', roadblock: '--red' } as const;
-  const days = Math.ceil(nTicks / 4);
+  const days = Math.ceil(daysOf(nTicks));
   const marks = [...new Set([1, Math.round((days + 1) / 2), days])];
-  const pts = values.map((v, t) => `${x(t + 0.5).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const pts = linePoints(values, x, y);
   const peak = values.indexOf(top);
   return (
     <div className="rchart" ref={box}>
@@ -143,7 +127,7 @@ function IndexChart({ values, nTicks, disruptions }: { values: number[]; nTicks:
         aria-label={`Disruption index over ${days} days, peaking at ${Math.round(top)} of 100 on ${tickLabel(Math.max(0, peak)).toLowerCase()}. Shaded: the days each disruption was up.`}
       >
         {disruptions.map((d) => (
-          <rect key={d.disruption_id} x={x(d.start_tick)} y={TOP} width={x(d.end_tick + 1) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={token(shade[d.kind])} opacity={0.16} />
+          <rect key={d.disruption_id} x={x(d.start_tick)} y={TOP} width={x(d.end_tick + 1) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={token(KIND_COLOUR[d.kind])} opacity={0.16} />
         ))}
         {[0, max / 2, max].map((v) => (
           <g key={v}>
@@ -261,7 +245,7 @@ export default function ReportPage({ runId }: { runId: string }) {
   const overall = a && a.feasibility.length ? a.feasibility.reduce((s, r) => s + r.rating, 0) / a.feasibility.length : null;
   const decider = run.decider === 'live' ? `AI model ${run.model ?? ''}`.trim() : DECIDER_LABELS[run.decider];
   const setup = facts([
-    `${run.n_ticks / 4} days`,
+    `${daysOf(run.n_ticks)} days`,
     `${rep.residents} residents`,
     `${rep.disruptions.length} disruption${rep.disruptions.length === 1 ? '' : 's'}`,
     decider,
@@ -318,7 +302,7 @@ export default function ReportPage({ runId }: { runId: string }) {
             {rep.upset_at_peak}
             <small>of {rep.residents}</small>
           </p>
-          <p className="sub">At the worst moment, day {day(rep.peak_tick)}</p>
+          <p className="sub">At the worst moment, day {dayOf(rep.peak_tick)}</p>
         </div>
         <div className="tile">
           <h2>Time lost in traffic</h2>
@@ -491,7 +475,7 @@ export default function ReportPage({ runId }: { runId: string }) {
             </section>
           )}
           <section className="rsec" aria-labelledby="index-h">
-            <h2 id="index-h">Index over {Math.ceil(run.n_ticks / 4)} days</h2>
+            <h2 id="index-h">Index over {Math.ceil(daysOf(run.n_ticks))} days</h2>
             <p className="lede">The disruption index each quarter-day, out of 100. Shaded: the days a disruption was up.</p>
             <IndexChart values={index} nTicks={run.n_ticks} disruptions={rep.disruptions} />
           </section>
@@ -523,7 +507,7 @@ export default function ReportPage({ runId }: { runId: string }) {
                     </span>
                   </td>
                   <td className="num">
-                    {day(d.start_tick) === day(d.end_tick) ? `Day ${day(d.start_tick)}` : `Day ${day(d.start_tick)} to ${day(d.end_tick)}`}
+                    {dayOf(d.start_tick) === dayOf(d.end_tick) ? `Day ${dayOf(d.start_tick)}` : `Day ${dayOf(d.start_tick)} to ${dayOf(d.end_tick)}`}
                   </td>
                   <td className="n">{d.reached}</td>
                   <td className="n">

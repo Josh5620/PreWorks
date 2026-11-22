@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   dayOf,
+  daysOf,
   describeRun,
   exportUrl,
   fetchAgents,
@@ -459,7 +460,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           >
             <b>{runLabel(run)}</b>
             {/* An unnamed run is already called after its setup, so give the other facts instead. */}
-            <span>{run.name ? describeRun(run) : [`${run.n_ticks / 4} days`, `${run.config.n_agents ?? '?'} residents`, ...townFacts(run.config)].join(' · ')}</span>
+            <span>{run.name ? describeRun(run) : [`${daysOf(run.n_ticks)} days`, `${run.config.n_agents ?? '?'} residents`, ...townFacts(run.config)].join(' · ')}</span>
           </button>
           {details.open && (
             <div ref={details.box} className="popover rundetails" role="dialog" aria-label="Run details">

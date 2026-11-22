@@ -1,5 +1,6 @@
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  daysOf,
   isNight,
   plainRefs,
   tickLabel,
@@ -8,7 +9,7 @@ import {
   type DecisionEntry,
   type ResidentDetail,
 } from '../api';
-import { token, upsetColour } from '../lib/colour';
+import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
 import { MEMORY_KINDS, decisionText, quoteOf, replyBadges, triggerText, upsetOutOf10 } from '../lib/words';
 import { Icon } from '../ui/Icons';
 
@@ -309,7 +310,7 @@ function ResidentsPanel(p: Props) {
                 y={0}
                 width={xx(d.start_tick + d.duration) - xx(d.start_tick)}
                 height={ch}
-                fill={d.kind === 'road_closure' ? token('--yellow') : d.kind === 'construction' ? token('--orange') : token('--red')}
+                fill={token(KIND_COLOUR[d.kind])}
                 opacity={0.16}
               />
             ))}
@@ -361,7 +362,7 @@ function ResidentsPanel(p: Props) {
           <div className="uaxis mono" aria-hidden="true">
             <span>Day 1</span>
             <span>10 of 10 at the top</span>
-            <span>Day {Math.ceil(p.nTicks / 4)}</span>
+            <span>Day {Math.ceil(daysOf(p.nTicks))}</span>
           </div>
           <h3 className="sub">
             Reactions so far<span className="mono">{past.length} of {past.length + future.length}</span>

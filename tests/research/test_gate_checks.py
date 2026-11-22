@@ -4,10 +4,10 @@ from contextlib import closing
 from dataclasses import replace
 
 import pytest
+from gate_checks import gate, percentile, wilson_lower
 
 from sandbox.providers.scripted import ScriptedProvider
 from sandbox.runner import db
-from sandbox.runner.gate_checks import gate, percentile, wilson_lower
 from sandbox.runner.run import RunConfig, start_run
 from sandbox.runner.scenarios import scenario
 from sandbox.settings import Settings

@@ -64,7 +64,7 @@ from sandbox.domain.citymap import (
     MapError,
 )
 from sandbox.domain.persona import TRAITS, decode
-from sandbox.domain.town2 import PLACE_NAMES, ROWS, STREETS
+from sandbox.domain.town2 import PLACE_TILES, STREET_TILES, STREETS
 from sandbox.providers.errors import ProviderError
 from sandbox.providers.models import CAPABILITIES
 from sandbox.providers.openrouter import ClientConfig, OpenRouterProvider
@@ -87,11 +87,10 @@ ACTIVE_STATUSES = ("pending", "running")
 
 
 def _street_views() -> list[MapStreet]:
-    roads: dict[str, list[int]] = {ch: [] for ch in STREETS}
-    for i, ch in enumerate("".join(ROWS)):
-        if ch in roads:
-            roads[ch].append(i)
-    return [MapStreet(name=STREETS[k], tiles=v) for k, v in roads.items()]
+    roads: dict[str, list[int]] = {name: [] for name in STREETS.values()}
+    for tile, name in STREET_TILES.items():
+        roads[name].append(tile)
+    return [MapStreet(name=k, tiles=v) for k, v in roads.items()]
 
 
 MAX_COMPARED = 6
@@ -102,7 +101,6 @@ class Health(BaseModel):
     version: str
     sim_model: str | None
     openrouter_key_set: bool
-    gemini_key_set: bool
     respondents: str
 
 
@@ -191,9 +189,7 @@ def _town2_names(layout: str | None) -> tuple[dict[int, str], dict[int, str]]:
     """The report's display names: road tile to street, building tile to place name."""
     if layout != "town2":
         return {}, {}
-    streets = {i: STREETS[ch] for i, ch in enumerate("".join(ROWS)) if ch in STREETS}
-    places = {y * TOWN2_WIDTH + x: name for (x, y), (name, _) in PLACE_NAMES.items()}
-    return streets, places
+    return STREET_TILES, PLACE_TILES
 
 
 NO_AI_NOTE = (
@@ -295,7 +291,6 @@ def create_app() -> FastAPI:
             version=__version__,
             sim_model=settings.sim_model,
             openrouter_key_set=settings.openrouter_api_key is not None,
-            gemini_key_set=settings.gemini_api_key is not None,
             respondents=settings.respondents,
         )
 
@@ -316,7 +311,7 @@ def create_app() -> FastAPI:
             city = jobs.city_for(layout, seed, width, height, block)
         except MapError as e:
             raise HTTPException(400, f"setup: {e}") from e
-        names = {city.tile(x, y): n for (x, y), (n, _) in PLACE_NAMES.items()} if town else {}
+        names = PLACE_TILES if town else {}
         return MapView(
             width=city.width,
             height=city.height,

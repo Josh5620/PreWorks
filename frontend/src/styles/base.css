@@ -51,8 +51,7 @@ a {
   outline-offset: 2px;
   border-radius: 4px;
 }
-.band :focus-visible,
-.sign.navy :focus-visible {
+.band :focus-visible {
   outline-color: var(--action-on-bar);
 }
 * {

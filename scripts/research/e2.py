@@ -17,15 +17,16 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sandbox.domain import burden, persona
-from sandbox.domain.burden import Band
-from sandbox.runner.analysis import (
+from analysis import (
     BOOT_SEED,
     MIN_CELL,
     Cluster,
     difference_bootstrap,
     later_disruption_difference,
 )
+
+from sandbox.domain import burden, persona
+from sandbox.domain.burden import Band
 from sandbox.runner.run import _disruption_json
 from sandbox.runner.scenarios import scenario
 

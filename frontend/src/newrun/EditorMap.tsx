@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEve
 import type { CityMap } from '../api';
 import { token } from '../lib/colour';
 import { placesById, xyOf } from '../lib/geometry';
-import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, tileAtPoint, tilesOf, type Insets, type View } from '../lib/town';
+import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, prepCanvas, tileAtPoint, tilesOf, type Insets, type View } from '../lib/town';
+import { useSize } from '../lib/useSize';
 import type { DraftDisruption } from './draft';
 
 interface Props {
@@ -29,31 +30,20 @@ interface Props {
 export default function EditorMap(p: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ ox: 0, oy: 0, ts: 16 });
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const size = useSize(() => canvasRef.current?.parentElement);
   const [hover, setHover] = useState<number | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   const [cursor, setCursor] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
   const places = useMemo(() => placesById(p.map), [p.map]);
 
-  useEffect(() => {
-    const el = canvasRef.current?.parentElement;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   useEffect(() => setCursor(null), [p.map]);
 
   const target = focused && cursor !== null ? cursor : hover;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || size.w === 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(size.w * dpr)) canvas.width = Math.round(size.w * dpr);
-    if (canvas.height !== Math.round(size.h * dpr)) canvas.height = Math.round(size.h * dpr);
-    const ctx = canvas.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ctx = prepCanvas(canvas, size.w, size.h);
     const v = fitView(p.map, size.w, size.h, p.insets);
     view.current = v;
     // Where the grid sits, for the browser test to click exact tiles.

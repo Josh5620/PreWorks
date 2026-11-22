@@ -17,9 +17,10 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+from analysis import check_pairs
+from e2 import data_problems, load_patterns, p7
+
 from sandbox.runner import db
-from sandbox.runner.analysis import check_pairs
-from sandbox.runner.e2 import data_problems, load_patterns, p7
 from sandbox.settings import get_settings
 
 ROOT = Path(__file__).resolve().parents[1]

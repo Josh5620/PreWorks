@@ -20,14 +20,13 @@ class ModelCapabilities:
     """What to ask a model for.
 
     `strict_schema`: send `response_format: json_schema` with `strict: true` (otherwise
-    `json_object`). `logprobs`: ask for the top 5 token probabilities. `reasoning_off`: send
+    `json_object`). `reasoning_off`: send
     `reasoning: {effort: "none"}` (thinking off). `temperature`: send temperature and top_p.
     `seed`: send the request's seed. `provider_order`: pin these OpenRouter providers, in
     order, with fallbacks to other providers off unless `allow_fallbacks`.
     """
 
     strict_schema: bool = True
-    logprobs: bool = False
     reasoning_off: bool = True
     temperature: bool = True
     seed: bool = True
@@ -43,13 +42,10 @@ DEEPSEEK_V41_FLASH = "deepseek/deepseek-v4.1-flash"
 
 # Probe of 2026-10-29 (docs/stage3-probe.json): strict json_schema, reasoning off and the
 # seed are all accepted on DeepInfra (9 of 9 replies valid). Neither DeepInfra nor CoreWeave
-# returns token probabilities for this model, with strict schema or json_object, so they are
-# not asked for and `action_top5_json` stays NULL (the user's logprob requirement cannot be
-# met on this model and route; recorded in the vault).
+# returns token probabilities for this model, so the product does not ask for them
+# (dropped 2026-11-23); `decisions.action_top5_json` stays NULL for stored databases.
 CAPABILITIES: dict[str, ModelCapabilities] = {
-    DEEPSEEK_V41_FLASH: ModelCapabilities(
-        logprobs=False, provider_order=("DeepInfra", "CoreWeave")
-    ),
+    DEEPSEEK_V41_FLASH: ModelCapabilities(provider_order=("DeepInfra", "CoreWeave")),
 }
 
 

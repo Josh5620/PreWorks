@@ -23,6 +23,16 @@ export interface View {
 }
 
 /** The largest grid that fits between the insets, centred in that space. */
+/** Size a canvas's buffer for the screen's pixel density (at least `minDpr`) and draw in CSS pixels. */
+export function prepCanvas(canvas: HTMLCanvasElement, w: number, h: number, minDpr = 1): CanvasRenderingContext2D {
+  const dpr = Math.max(minDpr, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
+  if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d')!;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
 export function fitView(map: CityMap, w: number, h: number, insets: Insets): View {
   const aw = w - insets.left - insets.right;
   const ah = h - insets.top - insets.bottom;

@@ -1,7 +1,9 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { isNight, tickLabel, type CityMap, type ConfigDisruption } from '../api';
+import { memo, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { daysOf, isNight, tickLabel, type CityMap, type ConfigDisruption } from '../api';
+import { dayMarks, linePoints } from '../lib/chart';
 import { token } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
+import { useSize } from '../lib/useSize';
 import { Icon, SignIcon } from '../ui/Icons';
 
 export const SPEEDS = [
@@ -38,14 +40,6 @@ interface Props {
   onJump: (tick: number) => void;
 }
 
-/** Day 1, then every 1, 2, 5, 10 or 20 days (whichever leaves room for the labels), at their true positions. */
-function dayMarks(lastDay: number, pxPerDay: number): number[] {
-  const every = [1, 2, 5, 10, 20, 50].find((n) => n * pxPerDay >= (lastDay >= 100 ? 64 : 52)) ?? 100;
-  const out = [1];
-  for (let d = every; d <= lastDay; d += every) out.push(d);
-  return out;
-}
-
 const X0 = 30;
 const PAD_R = 6;
 const TOP = 8;
@@ -54,15 +48,8 @@ const LINE_H = 34;
 /** The time bar: play, step and speed, the worst-moment chip, and the index over the run as a keyboard slider. */
 function TimeBar(p: Props) {
   const wrap = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(700);
+  const { w } = useSize(() => wrap.current, 700);
   const [hover, setHover] = useState<{ x: number; y: number; t: number } | null>(null);
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth || 700));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const span = w - X0 - PAD_R;
   const cx = (t: number) => X0 + (t / p.nTicks) * span;
@@ -81,7 +68,7 @@ function TimeBar(p: Props) {
     for (let t = 3; t < p.nTicks; t += 4) {
       nights.push(<rect key={t} x={cx(t)} y={TOP} width={cx(1) - cx(0)} height={LINE_H} fill={ink} opacity={0.045} />);
     }
-    const pts = p.index.map((v, t) => `${cx(t + 0.5).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const pts = linePoints(p.index, cx, y);
     const fill = { roadblock: 'url(#ch-rb)', road_closure: 'url(#ch-cl)', construction: 'url(#ch-cn)' } as const;
     return (
       <>
@@ -251,7 +238,7 @@ function TimeBar(p: Props) {
             </g>
           </svg>
           <div className="days mono" aria-hidden="true">
-            {dayMarks(Math.ceil(p.nTicks / 4), (span * 4) / p.nTicks)
+            {dayMarks(Math.ceil(daysOf(p.nTicks)), (span * 4) / p.nTicks, Math.ceil(daysOf(p.nTicks)) >= 100 ? 64 : 52, false)
               // "Day 1" is left-aligned and the rest are centred, so the label after it needs more room.
               .filter((d, i, all) => i === 0 || (cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > (all[i - 1] === 1 ? 66 : 44)))
               .map((d) => (

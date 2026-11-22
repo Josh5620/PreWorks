@@ -78,3 +78,11 @@ PLACE_NAMES: dict[tuple[int, int], tuple[str, str]] = {
 
 # The kind each named lot must have, without its display name (names never reach the engine).
 STATED_KINDS: dict[tuple[int, int], str] = {xy: kind for xy, (_, kind) in PLACE_NAMES.items()}
+
+# Display names by tile, for the API: road tile to street name, building tile to place name.
+STREET_TILES: dict[int, str] = {
+    i: STREETS[ch] for i, ch in enumerate("".join(ROWS)) if ch in STREETS
+}
+PLACE_TILES: dict[int, str] = {
+    y * len(ROWS[0]) + x: name for (x, y), (name, _) in PLACE_NAMES.items()
+}

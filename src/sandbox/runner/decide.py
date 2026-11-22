@@ -300,12 +300,6 @@ def _targets(request: CallRequest) -> str | None:
     )
 
 
-def _top5(reply: RawReply) -> str | None:
-    if reply.action_top5 is None:
-        return None
-    return json.dumps([[a, p] for a, p in reply.action_top5])
-
-
 def decision_rows(
     attempts: Sequence[Attempt], channels: Mapping[int, Channel] | None = None
 ) -> list[DecisionRow]:
@@ -358,7 +352,6 @@ def decision_rows(
                 warnings_json=json.dumps(list(val.warnings)) if val.warnings else None,
                 memory_ids_json=json.dumps(list(req.memory_ids)) if req.memory_ids else None,
                 targets_json=_targets(req),
-                action_top5_json=_top5(rep),
                 model=rep.model or None,
                 provider_served=rep.provider_served or None,
                 output_mode=rep.output_mode or None,

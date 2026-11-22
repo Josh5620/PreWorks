@@ -74,10 +74,8 @@ Settings come from `.env` (git-ignored); a process environment variable of the s
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `OPENROUTER_API_KEY` | Key for every non-Google model | none |
-| `GEMINI_API_KEY` | Key for the judge model, on Google's own API | none |
+| `OPENROUTER_API_KEY` | Key for the AI model | none |
 | `SIM_MODEL` | Simulation model: any OpenRouter model id | none |
-| `JUDGE_MODEL` | Judge model | `google/gemini-3.1-flash-lite` |
 | `DATABASE_PATH` | The one SQLite database for all runs | `data/sandbox.db` |
 | `OPENROUTER_CONCURRENCY` | Model calls in flight at once | `8` |
 | `SPEND_CAP_USD` | A live run stops itself at this spend (U4) | `2.0` |
