@@ -387,9 +387,7 @@ def new_run_id() -> str:
 
 def _generate(cfg: dict[str, Any]) -> CityMap:
     m = cfg["map"]
-    return build_map(
-        m.get("layout", "grid"), m["seed"], m["width"], m["height"], _record_block(m)
-    )
+    return build_map(m.get("layout", "grid"), m["seed"], m["width"], m["height"], _record_block(m))
 
 
 def validate_placements(city: CityMap, disruptions: tuple[Disruption, ...]) -> None:

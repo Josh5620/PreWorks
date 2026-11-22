@@ -60,7 +60,7 @@ button.runplate[aria-expanded='true'] {
   gap: 12px;
 }
 .rundetails h2 {
-  font: 650 17px/1.25 var(--ui);
+  font: 500 17px/1.25 var(--ui);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -152,7 +152,7 @@ button.runplate[aria-expanded='true'] {
   gap: 4px;
 }
 .statcol .big b {
-  font: 700 26px/1 var(--ui);
+  font: 500 26px/1 var(--ui);
   letter-spacing: -0.01em;
 }
 .statcol .big small,
@@ -238,7 +238,7 @@ button.runplate[aria-expanded='true'] {
   gap: 6px;
 }
 .ukt {
-  font: 400 12px/1.35 var(--ui);
+  font: 400 13px/1.4 var(--ui);
   color: var(--ink-2);
 }
 .uks {
@@ -283,8 +283,7 @@ button.runplate[aria-expanded='true'] {
   border-bottom: 1px solid var(--hair);
 }
 .disruptions h2 {
-  font: 650 17px/1.25 var(--ui);
-  letter-spacing: -0.005em;
+  font: 500 17px/1.25 var(--ui);
   margin-bottom: 8px;
 }
 .disruptions ul {
@@ -364,8 +363,7 @@ button.runplate[aria-expanded='true'] {
   align-items: start;
 }
 .panel h2 {
-  font: 650 17px/1.25 var(--ui);
-  letter-spacing: -0.005em;
+  font: 500 17px/1.25 var(--ui);
 }
 .panel h2:focus {
   outline: none;
@@ -442,7 +440,7 @@ button.runplate[aria-expanded='true'] {
   gap: 8px;
 }
 .finderlist li.current {
-  font-weight: 650;
+  font-weight: 600;
 }
 .finderlist li svg {
   color: var(--action);
@@ -509,7 +507,7 @@ button.runplate[aria-expanded='true'] {
   flex-wrap: wrap;
   gap: 4px 8px;
   align-items: center;
-  font: 400 12px/1.35 var(--ui);
+  font: 400 13px/1.4 var(--ui);
   color: var(--ink-3);
 }
 .meta > span + span::before {
@@ -538,7 +536,7 @@ button.runplate[aria-expanded='true'] {
 }
 
 .panel .sub {
-  font: 650 14px/1.2 var(--ui);
+  font: 500 14px/1.2 var(--ui);
   margin: 16px 0 8px;
 }
 .panel .sub span {
@@ -620,7 +618,7 @@ button.runplate[aria-expanded='true'] {
   color: var(--action);
 }
 .more {
-  font: 400 12px/1.4 var(--ui);
+  font: 400 13px/1.4 var(--ui);
   color: var(--ink-3);
   padding-top: 10px;
 }

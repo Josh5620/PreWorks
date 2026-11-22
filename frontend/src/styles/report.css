@@ -26,7 +26,7 @@
   min-width: 0;
 }
 .rhead h1 {
-  font: 650 28px/1.15 var(--ui);
+  font: 500 28px/1.15 var(--ui);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
@@ -36,10 +36,10 @@
   color: var(--ink-2);
 }
 .rhead .headline {
-  margin-top: 18px;
+  margin-top: 16px;
   max-width: 62ch;
-  font: 600 19px/1.35 var(--ui);
-  color: var(--action);
+  font: 500 18px/1.35 var(--ui);
+  color: var(--ink);
   text-wrap: balance;
 }
 .ractions {
@@ -67,7 +67,7 @@
 }
 .tile .big {
   margin-top: 10px;
-  font: 650 34px/1 var(--ui);
+  font: 500 34px/1 var(--ui);
   letter-spacing: -0.02em;
   display: flex;
   align-items: baseline;
@@ -87,15 +87,14 @@
 
 /* sections */
 .rsec {
-  padding: 24px 32px 28px;
+  padding: 28px 32px;
   min-width: 0;
 }
 .rsec h2 {
-  font: 650 17px/1.25 var(--ui);
-  letter-spacing: -0.005em;
+  font: 500 17px/1.25 var(--ui);
 }
 .rsec h3 {
-  margin-top: 22px;
+  margin-top: 24px;
   font: 600 14px/1.3 var(--ui);
 }
 .rsec .lede {
@@ -109,8 +108,52 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   background: var(--paper);
 }
-.rcols > .rsec + .rsec {
+.rcols > * + * {
   border-left: 1px solid var(--divider);
+}
+.rside {
+  min-width: 0;
+}
+.rside > .rsec + .rsec {
+  border-top: 1px solid var(--divider);
+}
+
+/* written analysis */
+.ranalysis .ahead {
+  margin-top: 10px;
+  max-width: 62ch;
+  font: 600 19px/1.35 var(--ui);
+  color: var(--action);
+  text-wrap: balance;
+}
+.acols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+}
+.acols + .tiny {
+  margin-top: 16px;
+}
+.feaslist {
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.feaslist li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+}
+.feaslist .why {
+  grid-column: 1 / -1;
+  font: 400 13px/1.45 var(--ui);
+  color: var(--ink-2);
+}
+.feaslist + .tiny {
+  margin-top: 10px;
 }
 
 /* streets */
@@ -140,6 +183,36 @@ table.data.streets td:first-child {
 }
 .report table.data tbody tr:hover {
   background: none;
+}
+button.pick {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--hair);
+  text-underline-offset: 3px;
+}
+button.pick:hover,
+button.pick[aria-pressed='true'] {
+  color: var(--action);
+  text-decoration-color: currentColor;
+}
+.report table.data.streets tbody tr.on {
+  background: var(--ground);
+}
+.rchart {
+  margin-top: 12px;
+}
+.rchart svg {
+  display: block;
+}
+.rchart .axis {
+  font: 400 12px var(--mono);
+  fill: var(--ink-3);
 }
 .share {
   display: inline-flex;
@@ -180,7 +253,8 @@ table.data.streets td:first-child {
   max-width: 62ch;
 }
 .quote {
-  margin-top: 20px;
+  margin-top: 14px;
+  box-shadow: inset 3px 0 0 transparent;
   padding: 16px 18px;
   background: var(--ground);
   border-radius: 6px;
@@ -189,6 +263,9 @@ table.data.streets td:first-child {
   font-size: 17px;
   line-height: 1.5;
   max-width: 60ch;
+}
+.quote.on {
+  box-shadow: inset 3px 0 0 var(--action);
 }
 .quote figcaption {
   margin-top: 8px;
@@ -314,15 +391,24 @@ table.data.feas td.why {
   .tile:first-child {
     padding-left: 0;
   }
-  .rcols > .rsec + .rsec {
+  .rcols > * + * {
     padding-left: 18px;
+  }
+  .rside > .rsec {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .quote.on {
+    box-shadow: none;
   }
   .rcols > .rsec:first-child {
     padding-right: 18px;
   }
   .tiles,
-  .rcols,
+  .acols,
+  .feaslist li,
   .quote,
+  .rchart,
   tr {
     break-inside: avoid;
   }

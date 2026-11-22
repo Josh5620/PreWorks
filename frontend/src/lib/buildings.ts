@@ -63,7 +63,7 @@ export function terraceOf(map: CityMap, placeId: number): 'start' | 'mid' | 'end
 }
 
 /** One place's building (or a park's paths and trees), its front towards its main entrance. */
-export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, place: Place, terrace: 'start' | 'mid' | 'end' | null): void {
+export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, place: Place, terrace: 'start' | 'mid' | 'end' | null, roofTint?: string): void {
   const { ts } = v;
   const [fx, fy] = frontOf(map, place);
   const fp = footprint(map, v, place.building);
@@ -86,16 +86,32 @@ export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
     place.kind === 'home'
       ? token(['--roof-1', '--roof-2', '--roof-3'][hash32(run ? run.run[0] : place.place_id) % 3])
       : token(place.kind === 'work' ? '--flat-1' : place.kind === 'shop' ? '--flat-2' : '--roof-2');
-  ctx.fillStyle = fill;
-  ctx.fillRect(x, y, w, h);
+  // raised block: a shadow falling down-right, the south wall below the roof, taller for work than for homes
+  const wall = ts * (place.kind === 'home' ? 0.14 : place.kind === 'shop' ? 0.2 : 0.28);
+  const roofH = h - wall;
+  ctx.fillStyle = 'rgba(40, 40, 30, 0.22)';
+  ctx.fillRect(x + ts * 0.08, y + ts * 0.08, w, h);
+  ctx.fillStyle = token('--wall');
+  ctx.fillRect(x, y + roofH, w, wall);
+  if (place.kind !== 'home' && ts >= 14) {
+    // a row of windows along the wall
+    ctx.fillStyle = token('--window');
+    const n = 3;
+    const ww = w / (n * 2 + 1);
+    for (let i = 0; i < n; i++) ctx.fillRect(x + ww * (i * 2 + 1), y + roofH + wall * 0.25, ww, wall * 0.5);
+  }
+  ctx.fillStyle = roofTint ?? fill;
+  ctx.fillRect(x, y, w, roofH);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.fillRect(x, y, w, Math.max(1, ts * 0.06));
   if (place.kind === 'shop') {
-    // awning along the front, so shops still read apart from work
-    const a = ts * 0.16;
+    // awning on the roof's front edge, so shops still read apart from work
+    const a = ts * 0.14;
     ctx.fillStyle = token('--roof-1');
-    if (fy > 0) ctx.fillRect(x, y + h - a, w, a);
+    if (fy > 0) ctx.fillRect(x, y + roofH - a, w, a);
     else if (fy < 0) ctx.fillRect(x, y, w, a);
-    else if (fx > 0) ctx.fillRect(x + w - a, y, a, h);
-    else ctx.fillRect(x, y, a, h);
+    else if (fx > 0) ctx.fillRect(x + w - a, y, a, roofH);
+    else ctx.fillRect(x, y, a, roofH);
   }
   outline(ctx, fp);
   ctx.restore();

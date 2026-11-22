@@ -36,6 +36,9 @@
   --roof-3: #a3a99f;
   --flat-1: #c3c8c4;
   --flat-2: #d3d6d2;
+  /* raised blocks: the south wall and its windows */
+  --wall: #7d7a70;
+  --window: #e4ebef;
   --yard: #e3e7e2;
   --tree: #4e7f57;
   --car: #a3ABA5;

@@ -20,6 +20,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from sandbox.domain import burden
 from sandbox.domain.routine import TICKS_PER_DAY
 from sandbox.runner import readers
 
@@ -36,14 +37,6 @@ PLACE_KINDS = {
     "civic": "a public building",
     "park": "a park",
 }
-
-
-@dataclass(frozen=True)
-class StreetFact:
-    name: str
-    residents: int
-    upset: int
-    mean_peak: float  # the residents' average highest upset over the run, 0-1
 
 
 @dataclass(frozen=True)
@@ -68,6 +61,15 @@ class QuoteFact:
 
 
 @dataclass(frozen=True)
+class StreetFact:
+    name: str
+    residents: int
+    upset: int
+    mean_peak: float  # the residents' average highest upset over the run, 0-1
+    quote: QuoteFact | None = None  # its most upset speaker's words; None if nobody spoke
+
+
+@dataclass(frozen=True)
 class RunFacts:
     residents: int
     mean_index: float
@@ -79,6 +81,7 @@ class RunFacts:
     disrupted_days: int
     undisrupted_days: int
     streets: list[StreetFact]
+    upset_further: int  # upset residents living beyond every disruption's reach
     disruptions: list[DisruptionFact]
     quotes: list[QuoteFact]
 
@@ -129,13 +132,47 @@ def run_facts(
         for a, p in homes.items()
     }
 
+    said = _said(conn, run_id, labels)
+    quote_of = {
+        a: QuoteFact(a, street_of.get(a), tick, text, peaks.get(a, 0.0))
+        for a, (tick, text) in said.items()
+    }
+    ranked = sorted(said, key=lambda a: (-peaks.get(a, 0.0), a))
+
+    # Streets rank only the residents living near a disruption (the near reach, whatever reach
+    # the run used); the rest were upset by their work or trips, which their home street would
+    # wrongly carry.
+    reach = burden.NEAR_REACH
+    sites = [
+        (sev, json.loads(tiles) or ([buildings[place]] if place in buildings else []))
+        for sev, tiles, place in conn.execute(
+            "SELECT severity, tiles_json, place_id FROM disruptions WHERE run_id = ?", (run_id,)
+        )
+    ]
+
+    def lives_near(agent: int) -> bool:
+        h = buildings[homes[agent]]
+        return any(
+            abs(h % width - t % width) + abs(h // width - t // width)
+            <= burden.stimulus_radius(sev, reach)
+            for sev, tiles in sites
+            for t in tiles
+        )
+
+    near = {a for a in homes if lives_near(a)}
+    upset_further = sum(peaks.get(a, 0.0) >= UPSET for a in homes if a not in near)
+
     by_street: dict[str, list[float]] = {}
     for agent, name in street_of.items():
-        if name is not None:
+        if name is not None and agent in near:
             by_street.setdefault(name, []).append(peaks.get(agent, 0.0))
+    loudest = {}
+    for a in ranked:
+        if street_of.get(a) is not None:
+            loudest.setdefault(street_of[a], quote_of[a])
     street_facts = sorted(
         (
-            StreetFact(name, len(v), sum(p >= UPSET for p in v), sum(v) / len(v))
+            StreetFact(name, len(v), sum(p >= UPSET for p in v), sum(v) / len(v), loudest.get(name))
             for name, v in by_street.items()
         ),
         key=lambda s: (-s.upset, -s.upset / s.residents, -s.mean_peak, s.name),
@@ -183,7 +220,6 @@ def run_facts(
         up = any(d.start_tick <= last and d.end_tick >= first for d in disruptions)
         (hit if up else calm).append(lost / n)
 
-    quotes = _quotes(conn, run_id, peaks, street_of, labels)
     return RunFacts(
         residents=summary.n_agents,
         mean_index=index.mean,
@@ -195,22 +231,18 @@ def run_facts(
         disrupted_days=len(hit),
         undisrupted_days=len(calm),
         streets=street_facts,
+        upset_further=upset_further,
         disruptions=disruptions,
-        quotes=quotes,
+        quotes=[quote_of[a] for a in ranked[:QUOTE_SAMPLE]],
     )
 
 
-def _quotes(
-    conn: sqlite3.Connection,
-    run_id: str,
-    peaks: Mapping[int, float],
-    street_of: Mapping[int, str | None],
-    labels: Mapping[int, str],
-) -> list[QuoteFact]:
-    """What the most upset residents said aloud: each one's words at their most upset
-    reply, most upset residents first, with the model's ids written out as the viewer
-    writes them ("A12" as "Resident 12", "P301" as the place). Empty for a run whose
-    residents never spoke."""
+def _said(
+    conn: sqlite3.Connection, run_id: str, labels: Mapping[int, str]
+) -> dict[int, tuple[int, str]]:
+    """What each resident said aloud at their most upset reply, as (tick, text), with the
+    model's ids written out as the viewer writes them ("A12" as "Resident 12", "P301" as
+    the place). Empty for a run whose residents never spoke."""
     best: dict[int, tuple[int, str]] = {}
     for agent, tick, text in conn.execute(
         "SELECT agent_id, tick, utterance FROM decisions WHERE run_id = ?"
@@ -222,10 +254,7 @@ def _quotes(
         plain = AGENT_REF.sub(r"Resident \1", text.strip())
         plain = PLACE_REF.sub(lambda m: labels.get(int(m[1]), m[0]), plain)
         best.setdefault(agent, (tick, plain))
-    ranked = sorted(best, key=lambda a: (-peaks.get(a, 0.0), a))[:QUOTE_SAMPLE]
-    return [
-        QuoteFact(a, street_of.get(a), best[a][0], best[a][1], peaks.get(a, 0.0)) for a in ranked
-    ]
+    return best
 
 
 # --- The written analysis ---------------------------------------------------------------

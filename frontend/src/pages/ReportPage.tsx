@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DECIDER_LABELS,
   KIND_LABELS,
+  fetchIndex,
   fetchMapFor,
   fetchReport,
   fetchRun,
@@ -17,7 +18,7 @@ import {
   type RunStatusResponse,
 } from '../api';
 import { href } from '../router';
-import { upsetColour } from '../lib/colour';
+import { token, upsetColour } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { roadNeighbours } from '../lib/roads';
 import { drawTown, fitView, palette } from '../lib/town';
@@ -106,6 +107,71 @@ function StreetMap({ map, streets }: { map: CityMap; streets: RunReport['streets
   );
 }
 
+/** The disruption index over the whole run, with each disruption's days shaded in its kind's colour. */
+function IndexChart({ values, nTicks, disruptions }: { values: number[]; nTicks: number; disruptions: RunReport['disruptions'] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(480);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth || 480));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = 150;
+  const L = 30;
+  const R = 8;
+  const TOP = 8;
+  const BOTTOM = 22;
+  const top = Math.max(0, ...values);
+  const max = Math.max(50, Math.ceil((top + 6) / 10) * 10);
+  const x = (t: number) => L + (t / nTicks) * (w - L - R);
+  const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
+  const ink = token('--ink');
+  const shade = { construction: '--orange', road_closure: '--yellow', roadblock: '--red' } as const;
+  const days = Math.ceil(nTicks / 4);
+  const marks = [...new Set([1, Math.round((days + 1) / 2), days])];
+  const pts = values.map((v, t) => `${x(t + 0.5).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const peak = values.indexOf(top);
+  return (
+    <div className="rchart" ref={box}>
+      <svg
+        width={w}
+        height={H}
+        viewBox={`0 0 ${w} ${H}`}
+        role="img"
+        aria-label={`Disruption index over ${days} days, peaking at ${Math.round(top)} of 100 on ${tickLabel(Math.max(0, peak)).toLowerCase()}. Shaded: the days each disruption was up.`}
+      >
+        {disruptions.map((d) => (
+          <rect key={d.disruption_id} x={x(d.start_tick)} y={TOP} width={x(d.end_tick + 1) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={token(shade[d.kind])} opacity={0.16} />
+        ))}
+        {[0, max / 2, max].map((v) => (
+          <g key={v}>
+            <line x1={L} x2={w - R} y1={y(v)} y2={y(v)} stroke={ink} strokeOpacity={0.12} />
+            <text x={L - 6} y={y(v) + 3.5} textAnchor="end" className="axis">
+              {v}
+            </text>
+          </g>
+        ))}
+        {marks.map((d, i) => {
+          const last = i === marks.length - 1 && d > 1;
+          return (
+            <text key={d} x={last ? x(nTicks) : x((d - 1) * 4)} y={H - 6} textAnchor={i === 0 ? 'start' : last ? 'end' : 'middle'} className="axis">
+              Day {d}
+            </text>
+          );
+        })}
+        {values.length > 0 && (
+          <>
+            <polyline points={pts} fill="none" stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
+            <circle cx={x(peak + 0.5)} cy={y(top)} r={4} fill="#fff" stroke={ink} strokeWidth={2} />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+}
+
 function Pips({ n }: { n: number }) {
   return (
     <span className="pips" aria-hidden="true">
@@ -123,16 +189,21 @@ export default function ReportPage({ runId }: { runId: string }) {
   const [rep, setRep] = useState<RunReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
+  const [index, setIndex] = useState<number[]>([]);
+  const [picked, setPicked] = useState<number | null>(null);
 
   useEffect(() => {
     let live = true;
-    Promise.all([fetchRun(runId), fetchReport(runId)])
-      .then(async ([r, report]) => {
+    Promise.all([fetchRun(runId), fetchReport(runId), fetchIndex(runId)])
+      .then(async ([r, report, series]) => {
         const m = await fetchMapFor(r.config);
         if (!live) return;
+        const values: number[] = [];
+        for (const [t, v] of series.all) values[t] = v;
         setRun(r);
         setRep(report);
         setMap(m);
+        setIndex(values);
       })
       .catch((e: unknown) => live && setError(e instanceof Error ? plainError(e.message) : 'The report could not be loaded.'));
     return () => {
@@ -181,7 +252,11 @@ export default function ReportPage({ runId }: { runId: string }) {
 
   const a = rep.analysis;
   const streets = rep.streets.slice(0, TOP_STREETS);
-  const quote = rep.quotes[0];
+  // The top three streets' voices; a street picked lower in the table takes the third place.
+  const voiceAt = [0, 1, 2].filter((i) => i < streets.length);
+  if (picked !== null && picked > 2) voiceAt[voiceAt.length - 1] = picked;
+  const voices = voiceAt.filter((i) => streets[i].quote);
+  const byStart = [...rep.disruptions].sort((x, y) => x.start_tick - y.start_tick || x.disruption_id - y.disruption_id);
   const ratings = new Map((a?.feasibility ?? []).map((r) => [r.disruption_id, r]));
   const overall = a && a.feasibility.length ? a.feasibility.reduce((s, r) => s + r.rating, 0) / a.feasibility.length : null;
   const decider = run.decider === 'live' ? `AI model ${run.model ?? ''}`.trim() : DECIDER_LABELS[run.decider];
@@ -193,7 +268,9 @@ export default function ReportPage({ runId }: { runId: string }) {
     `seed ${run.config.seed ?? '?'}`,
     madeText(run.created_at),
   ]);
-  const plainHeadline = `${rep.upset_at_peak} of ${rep.residents} residents were upset at the worst moment, ${tickLabel(rep.peak_tick).toLowerCase()}.`;
+  // the street hit hardest, which the number cards below do not already say
+  const top = rep.streets[0];
+  const plainHeadline = top && top.upset > 0 ? `Hit hardest: ${top.name}, ${top.upset} of ${top.residents} residents living there upset` : null;
   const titleOf = (id: number) => {
     const d = configOf.get(id);
     const r = rep.disruptions.find((x) => x.disruption_id === id);
@@ -210,7 +287,7 @@ export default function ReportPage({ runId }: { runId: string }) {
         <div className="rtitle">
           <h1>{runLabel(run)}</h1>
           <p className="setup">{setup}</p>
-          <p className="headline">{a ? a.headline : plainHeadline}</p>
+          {plainHeadline && <p className="headline">{plainHeadline}</p>}
         </div>
         <div className="ractions noprint">
           <a className="btn quiet" href={href({ name: 'run', id: runId })}>
@@ -229,7 +306,7 @@ export default function ReportPage({ runId }: { runId: string }) {
           <h2>Disruption index</h2>
           <p className="big num">
             {Math.round(rep.mean_index)}
-            <small>average of 100</small>
+            <small>of 100, run average</small>
           </p>
           <p className="sub">
             Peak {Math.round(rep.peak_index)} on {tickLabel(rep.peak_tick).toLowerCase()}
@@ -250,7 +327,7 @@ export default function ReportPage({ runId }: { runId: string }) {
           ) : (
             <p className="big num">
               {one(rep.lost_disrupted)}
-              <small>steps a day each</small>
+              <small>steps lost per resident a day</small>
             </p>
           )}
           <p className="sub">
@@ -275,6 +352,73 @@ export default function ReportPage({ runId }: { runId: string }) {
         </div>
       </section>
 
+      <section className="rsec ranalysis" aria-labelledby="analysis-h">
+        <h2 id="analysis-h">Written analysis</h2>
+        {a ? (
+          <>
+            <p className="ahead">{a.headline}</p>
+            <div className="acols">
+              <div>
+                <h3>What residents thought</h3>
+                <p className="summary">{a.summary}</p>
+                <h3>Suggestions</h3>
+                <ol className="suggest">
+                  {a.suggestions.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ol>
+              </div>
+              <div>
+                <h3>Feasibility by disruption</h3>
+                <ul className="feaslist">
+                  {byStart.map((d) => {
+                    const r = ratings.get(d.disruption_id);
+                    return (
+                      <li key={d.disruption_id}>
+                        <span className="dname">
+                          <SignIcon name={SIGN[d.kind]} />
+                          <b>{titleOf(d.disruption_id)}</b>
+                        </span>
+                        {r && (
+                          <>
+                            <span className="rating" aria-label={`${r.rating} of 5`}>
+                              <Pips n={r.rating} />
+                              <span className="num">{r.rating} of 5</span>
+                            </span>
+                            <p className="why">{r.reason}</p>
+                          </>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="tiny">5 means go ahead as planned, 1 means rethink it.</p>
+              </div>
+            </div>
+            <p className="tiny">Written by {a.model} from the figures on this page and the residents’ own words.</p>
+          </>
+        ) : rep.analysis_state === 'can_write' ? (
+          <div className="write noprint">
+            <p>No written analysis yet. Writing it makes one AI call (about 1-2 cents).</p>
+            <button type="button" className={writing ? 'btn primary busy' : 'btn primary'} disabled={writing} onClick={() => void write()}>
+              {writing ? 'Writing the analysis…' : 'Write the analysis'}
+            </button>
+          </div>
+        ) : rep.analysis_state === 'failed' ? (
+          <div className="write">
+            <Note warn>
+              <ErrText what={rep.note ?? 'The written analysis could not be made.'} />
+            </Note>
+            <button type="button" className={writing ? 'btn busy noprint' : 'btn noprint'} disabled={writing} onClick={() => void write()}>
+              {writing ? 'Writing the analysis…' : 'Try again'}
+            </button>
+            <p className="tiny noprint">Writing the analysis makes one AI call (about 1-2 cents).</p>
+          </div>
+        ) : (
+          <Note>{rep.note}</Note>
+        )}
+      </section>
+
       <div className="rcols">
         <section className="rsec" aria-labelledby="streets-h">
           <h2 id="streets-h">Most impacted streets</h2>
@@ -292,10 +436,16 @@ export default function ReportPage({ runId }: { runId: string }) {
                 </thead>
                 <tbody>
                   {streets.map((s, i) => (
-                    <tr key={s.name}>
+                    <tr key={s.name} className={picked === i ? 'on' : undefined}>
                       <td className="n">{i + 1}</td>
                       <td>
-                        <b>{s.name}</b>
+                        {s.quote ? (
+                          <button type="button" className="pick" aria-pressed={picked === i} onClick={() => setPicked(picked === i ? null : i)}>
+                            {s.name}
+                          </button>
+                        ) : (
+                          <b>{s.name}</b>
+                        )}
                       </td>
                       <td>
                         <span className="share">
@@ -311,120 +461,84 @@ export default function ReportPage({ runId }: { runId: string }) {
                   ))}
                 </tbody>
               </table>
+              {rep.upset_further > 0 && (
+                <p className="subtle">
+                  Only homes within reach of a disruption are ranked. {rep.upset_further} more{' '}
+                  {rep.upset_further === 1 ? 'resident was' : 'residents were'} upset from further away, by their work or their
+                  trips.
+                </p>
+              )}
             </>
           ) : (
             <p className="subtle">This run’s town has no street names, so streets can’t be ranked.</p>
           )}
         </section>
 
-        <section className="rsec" aria-labelledby="thought-h">
-          <h2 id="thought-h">What residents thought</h2>
-          {a ? (
-            <p className="summary">{a.summary}</p>
-          ) : rep.analysis_state === 'can_write' ? (
-            <div className="write noprint">
-              <p>A short written analysis of these figures and of what residents said: a summary, three suggestions and a feasibility rating for each disruption.</p>
-              <button type="button" className={writing ? 'btn primary busy' : 'btn primary'} disabled={writing} onClick={() => void write()}>
-                {writing ? 'Writing the analysis…' : 'Write the analysis'}
-              </button>
-              <p className="tiny">Writing the analysis makes one AI call (about 1-2 cents).</p>
-            </div>
-          ) : rep.analysis_state === 'failed' ? (
-            <div className="write">
-              <Note warn>
-                <ErrText what={rep.note ?? 'The written analysis could not be made.'} />
-              </Note>
-              <button type="button" className={writing ? 'btn busy noprint' : 'btn noprint'} disabled={writing} onClick={() => void write()}>
-                {writing ? 'Writing the analysis…' : 'Try again'}
-              </button>
-              <p className="tiny noprint">Writing the analysis makes one AI call (about 1-2 cents).</p>
-            </div>
-          ) : (
-            <Note>{rep.note}</Note>
+        <div className="rside">
+          {voices.length > 0 && (
+            <section className="rsec" aria-labelledby="voices-h">
+              <h2 id="voices-h">One voice per street</h2>
+              <p className="lede">The most upset resident who spoke on each top street, at their most upset moment. Pick a street in the table to see its quote.</p>
+              {voices.map((i) => {
+                const q = streets[i].quote!;
+                return (
+                  <figure key={streets[i].name} className={picked === i ? 'quote on' : 'quote'}>
+                    <blockquote className="voice">“{plainRefs(q.text, map)}”</blockquote>
+                    <figcaption className="tiny">{facts([`${i + 1}. ${streets[i].name}`, `Resident ${q.agent_id}`, tickLabel(q.tick)])}</figcaption>
+                  </figure>
+                );
+              })}
+            </section>
           )}
-
-          {quote && (
-            <figure className="quote">
-              <blockquote className="voice">“{plainRefs(quote.text, map)}”</blockquote>
-              <figcaption className="tiny">
-                {facts([`Resident ${quote.agent_id}`, ...(quote.street ? [quote.street] : []), tickLabel(quote.tick)])}
-              </figcaption>
-            </figure>
-          )}
-
-          {a && (
-            <>
-              <h3>Suggestions</h3>
-              <ol className="suggest">
-                {a.suggestions.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ol>
-              <p className="tiny">
-                Written by {a.model} from the figures on this page and the residents’ own words.
-              </p>
-            </>
-          )}
-        </section>
+          <section className="rsec" aria-labelledby="index-h">
+            <h2 id="index-h">Index over {Math.ceil(run.n_ticks / 4)} days</h2>
+            <p className="lede">The disruption index each quarter-day, out of 100. Shaded: the days a disruption was up.</p>
+            <IndexChart values={index} nTicks={run.n_ticks} disruptions={rep.disruptions} />
+          </section>
+        </div>
       </div>
 
       <section className="rsec" aria-labelledby="feas-h">
-        <h2 id="feas-h">{a ? 'Feasibility by disruption' : 'Disruptions'}</h2>
+        <h2 id="feas-h">Disruptions</h2>
         <div className="tablewrap">
           <table className="data feas">
             <thead>
               <tr>
                 <th>Disruption</th>
                 <th>When</th>
-                <th className="n">Residents reached</th>
-                <th className="n">Upset nearby</th>
-                {a && <th>Feasibility</th>}
-                {a && <th>Why</th>}
+                <th className="n">Reached</th>
+                <th className="n">Upset</th>
               </tr>
             </thead>
             <tbody>
-              {rep.disruptions.map((d) => {
-                const r = ratings.get(d.disruption_id);
-                return (
-                  <tr key={d.disruption_id}>
-                    <td>
-                      <span className="dname">
-                        <SignIcon name={SIGN[d.kind]} />
-                        <span>
-                          <b>{titleOf(d.disruption_id)}</b>
-                          <span className="tiny">{facts([KIND_LABELS[d.kind], `strength ${d.severity}`])}</span>
-                        </span>
+              {byStart.map((d) => (
+                <tr key={d.disruption_id}>
+                  <td>
+                    <span className="dname">
+                      <SignIcon name={SIGN[d.kind]} />
+                      <span>
+                        <b>{titleOf(d.disruption_id)}</b>
+                        <span className="tiny">{facts([KIND_LABELS[d.kind], `strength ${d.severity}`])}</span>
                       </span>
-                    </td>
-                    <td className="num">
-                      {day(d.start_tick) === day(d.end_tick) ? `Day ${day(d.start_tick)}` : `Day ${day(d.start_tick)} to ${day(d.end_tick)}`}
-                    </td>
-                    <td className="n">{d.reached}</td>
-                    <td className="n">
-                      {d.upset_nearby} of {d.reached}
-                    </td>
-                    {a && (
-                      <td>
-                        {r && (
-                          <span className="rating" aria-label={`${r.rating} of 5`}>
-                            <Pips n={r.rating} />
-                            <span className="num">{r.rating} of 5</span>
-                          </span>
-                        )}
-                      </td>
-                    )}
-                    {a && <td className="why">{r?.reason}</td>}
-                  </tr>
-                );
-              })}
+                    </span>
+                  </td>
+                  <td className="num">
+                    {day(d.start_tick) === day(d.end_tick) ? `Day ${day(d.start_tick)}` : `Day ${day(d.start_tick)} to ${day(d.end_tick)}`}
+                  </td>
+                  <td className="n">{d.reached}</td>
+                  <td className="n">
+                    {d.upset_nearby} of {d.reached}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
         <p className="tiny foot">
           {facts([
             residentsLabel(run.config),
+            'Reached: home, work or usual shops within reach of the disruption',
             'upset means 5 or more out of 10',
-            ...(a ? ['feasibility: 5 means go ahead as planned, 1 means rethink it'] : []),
           ])}
         </p>
       </section>

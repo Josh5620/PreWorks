@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   ApiError,
   CURRENT_LAYOUT,
+  TOWN_ARRANGEMENTS,
   KIND_LABELS,
   createRun,
   fetchMapFor,
@@ -80,6 +81,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const [fromName, setFromName] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [map, setMap] = useState<CityMap | null>(null);
+  const town = draft?.town;
   const [tool, setTool] = useState<Tool>('select');
   const [pending, setPending] = useState<number | null>(null);
   const [moving, setMoving] = useState<number | null>(null);
@@ -133,13 +135,14 @@ export default function NewRunPage({ from }: { from: string | null }) {
 
   useEffect(() => {
     let gone = false;
-    fetchMapFor({ map: { layout: CURRENT_LAYOUT } })
+    if (!town) return;
+    fetchMapFor({ map: { layout: CURRENT_LAYOUT, seed: town } })
       .then((m) => !gone && setMap(m))
       .catch((e: Error) => !gone && setLoadError(plainError(e.message)));
     return () => {
       gone = true;
     };
-  }, []);
+  }, [town]);
 
   const places = useMemo(() => (map ? placesById(map) : new Map<number, Place>()), [map]);
   const byTile = useMemo(() => (map ? placeAtTile(map) : new Map<number, Place>()), [map]);
@@ -334,7 +337,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   done[2] &&= touched.town;
   const count = (k: Place['kind']) => map?.places.filter((p) => p.kind === k).length ?? 0;
   const townLine = map
-    ? `The same town for every run: ${map.width} × ${map.height} tiles, ${count('home')} homes, ${count('work')} workplaces, ${count('shop')} shops, ${count('park')} parks.`
+    ? `Town layout ${draft.town}: ${map.width} × ${map.height} tiles, ${count('home')} homes, ${count('work')} workplaces, ${count('shop')} shops, ${count('park')} parks.`
     : 'Loading the town…';
   const ai = decider === 'live';
   const ticks = ticksOf(draft);
@@ -553,6 +556,14 @@ export default function NewRunPage({ from }: { from: string | null }) {
                 />
               </Field>
             </div>
+            <Field label="Town layout" htmlFor="f-town" hint="The same streets with the homes, shops, workplaces and parks moved around.">
+              <Segmented
+                label="Town layout"
+                value={draft.town}
+                onChange={(v) => update({ town: v })}
+                options={Array.from({ length: TOWN_ARRANGEMENTS }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
+              />
+            </Field>
             <p className="townline">{townLine}</p>
           </li>
 

@@ -75,3 +75,6 @@ PLACE_NAMES: dict[tuple[int, int], tuple[str, str]] = {
     (33, 27): ("Riverside Park", "park"),
     (26, 6): ("Station Works", "work"),
 }
+
+# The kind each named lot must have, without its display name (names never reach the engine).
+STATED_KINDS: dict[tuple[int, int], str] = {xy: kind for xy, (_, kind) in PLACE_NAMES.items()}

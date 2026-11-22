@@ -47,11 +47,11 @@ export interface RunRequest {
   /** A name for the run list; never part of the run's configuration. */
   name?: string | null;
   seed?: number;
-  /** Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted) */
+  /** The town's arrangement, 1 to 4 (default 1) */
   map_seed?: number | null;
-  /** Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted) */
+  /** Leave out: new runs use the fixed town (only 41 and 31 are accepted) */
   map_width?: number | null;
-  /** Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted) */
+  /** Leave out: new runs use the fixed town (only 41 and 31 are accepted) */
   map_height?: number | null;
   agents?: number;
   /** Traffic-only residents: they fill the roads but have no AI, mood or decisions, and are left out of the disruption index. */
@@ -256,6 +256,8 @@ export interface ReportStreet {
   residents: number;
   /** Residents on it whose upset reached 0.5. */
   upset: number;
+  /** Its most upset speaker's words; null if nobody on it spoke. */
+  quote?: ReportQuote | null;
 }
 
 /** One disruption with who it reached and how many of them were upset while it was up. */
@@ -310,6 +312,8 @@ export interface RunReport {
   disrupted_days: number;
   undisrupted_days: number;
   streets: ReportStreet[];
+  /** Upset residents living beyond every disruption's reach (not ranked). */
+  upset_further: number;
   disruptions: ReportDisruption[];
   quotes: ReportQuote[];
   analysis: ReportAnalysis | null;

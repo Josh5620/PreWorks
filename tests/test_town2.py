@@ -4,6 +4,7 @@ import pytest
 
 from sandbox.domain.citymap import (
     TOWN2_HEIGHT,
+    TOWN2_SEEDS,
     TOWN2_WIDTH,
     CityMap,
     MapError,
@@ -103,11 +104,30 @@ def test_all_five_kinds_are_drawn_and_named_places_have_their_stated_kind():
     assert len(names) == len(set(names))
 
 
+@pytest.mark.parametrize("seed", TOWN2_SEEDS)
+def test_every_arrangement_is_a_working_town(seed):
+    """Same streets, buildings shuffled: connected, all kinds, named places kept, and every
+    home within reach of a workplace."""
+    city = build_map("town2", seed, 41, 31, None)
+    assert city.tiles == CITY.tiles
+    assert {p.kind for p in city.places} == set(PlaceKind)
+    by_tile = {p.building: p for p in city.places}
+    for (x, y), (name, kind) in PLACE_NAMES.items():
+        assert by_tile[city.tile(x, y)].kind.value == kind, name
+    works = city.places_of(PlaceKind.WORK)
+    for home in city.places_of(PlaceKind.HOME):
+        field = road_distances(city, home.entrances)
+        reach = [d for d in (distance_to(field, w) for w in works) if d >= 0]
+        assert reach and min(reach) <= WORK_RADIUS, (seed, home.place_id)
+    if seed != 1:
+        assert [p.kind for p in city.places] != [p.kind for p in CITY.places]
+
+
 def test_build_map_dispatches_and_refuses_other_town2_settings():
     assert build_map("grid", 1, 31, 21, 10) == generate_map(1, 31, 21, 10)
     assert build_map("town2", 1, 41, 31, None) == CITY
     for bad in (
-        ("town2", 2, 41, 31, None),
+        ("town2", 5, 41, 31, None),
         ("town2", 1, 31, 21, None),
         ("town2", 1, 41, 31, 10),
         ("town3", 1, 41, 31, None),

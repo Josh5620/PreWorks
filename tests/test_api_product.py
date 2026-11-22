@@ -408,7 +408,7 @@ def test_new_runs_use_the_fixed_town(client):
         assert run["config"]["map"] == {"layout": "town2", "seed": 1, "width": 41, "height": 31}
 
 
-@pytest.mark.parametrize("extra", [{"map_width": 31}, {"map_height": 21}, {"map_seed": 2}])
+@pytest.mark.parametrize("extra", [{"map_width": 31}, {"map_height": 21}, {"map_seed": 5}])
 def test_other_map_settings_are_refused_and_nothing_is_stored(client, extra):
     """New runs take no other town; expected: a 400 naming the setting, nothing created."""
     r = client.post("/api/runs", json={**SHORT, **extra})

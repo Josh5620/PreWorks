@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 
 from sandbox.domain.rng import stream
-from sandbox.domain.town2 import ROWS
+from sandbox.domain.town2 import ROWS, STATED_KINDS
 
 
 class Tile(IntEnum):
@@ -55,6 +55,9 @@ OLD_BLOCK = 5
 LAYOUTS = ("grid", "town2")
 TOWN_LAYOUT = "town2"
 TOWN2_WIDTH, TOWN2_HEIGHT, TOWN2_SEED = 41, 31, 1
+# The same streets with the buildings shuffled: map seed 1 is the original (every run before
+# 2026-11-23); 2 to 4 are further arrangements (owner's decision 2026-11-23).
+TOWN2_SEEDS = (1, 2, 3, 4)
 
 
 class MapError(ValueError):
@@ -191,15 +194,17 @@ def generate_map(
     return city
 
 
-def town2_map() -> CityMap:
-    """The hand-authored town2 street plan (town2.ROWS), with kinds from map seed 1."""
+def town2_map(seed: int = TOWN2_SEED) -> CityMap:
+    """The hand-authored town2 street plan (town2.ROWS), with kinds drawn from the map seed;
+    a named place keeps its stated kind (on seed 1 it already has it, so seed 1 is unchanged)."""
     width, height = TOWN2_WIDTH, TOWN2_HEIGHT
     tiles = [
         Tile.ROAD if ch.isupper() else Tile.BUILDING if ch == "." else Tile.EMPTY
         for row in ROWS
         for ch in row
     ]
-    rng = stream(TOWN2_SEED, "map")
+    rng = stream(seed, "map")
+    stated = {y * width + x: PlaceKind(kind) for (x, y), kind in STATED_KINDS.items()}
     places: list[Place] = []
     for tile, kind in enumerate(tiles):
         if kind != Tile.BUILDING:
@@ -209,6 +214,7 @@ def town2_map() -> CityMap:
         if not entrances:
             raise MapError(f"the lot at ({x}, {y}) has no road entrance")
         place_kind = rng.choices(list(KIND_WEIGHTS), weights=list(KIND_WEIGHTS.values()))[0]
+        place_kind = stated.get(tile, place_kind)
         places.append(Place(len(places), place_kind, tile, tuple(entrances)))
 
     city = CityMap(width, height, tuple(tiles), tuple(places))
@@ -221,9 +227,9 @@ def build_map(layout: str, seed: int, width: int, height: int, block: int | None
     if layout == "grid":
         return generate_map(seed, width=width, height=height, block=block)
     if layout == "town2":
-        if (seed, width, height, block) != (TOWN2_SEED, TOWN2_WIDTH, TOWN2_HEIGHT, None):
-            raise MapError("the town2 layout is 41 x 31 on map seed 1 with no block size")
-        return town2_map()
+        if seed not in TOWN2_SEEDS or (width, height, block) != (TOWN2_WIDTH, TOWN2_HEIGHT, None):
+            raise MapError(f"town2 is 41 x 31, map seed in {TOWN2_SEEDS}, no block size")
+        return town2_map(seed)
     raise MapError(f"unknown map layout {layout!r}; known: {LAYOUTS}")
 
 

@@ -162,7 +162,9 @@ export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w
     ctx.beginPath();
     ctx.rect(ox + (p.building % W) * ts, oy + Math.floor(p.building / W) * ts, ts, ts);
     ctx.clip(); // each drawing stays inside its own cell
-    drawPlace(ctx, map, v, p, p.kind === 'home' ? terraceOf(map, p.place_id) : null);
+    const u = opts?.homeUpset?.get(p.place_id);
+    const step = u === undefined ? 0 : upsetStep(u);
+    drawPlace(ctx, map, v, p, p.kind === 'home' ? terraceOf(map, p.place_id) : null, step ? stepColour(step) : undefined);
     ctx.restore();
   }
   ctx.save();

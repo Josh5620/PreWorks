@@ -85,7 +85,7 @@ class DisruptionRequest(_Model):
     duration: int = Field(ge=1)
 
 
-_FIXED_TOWN = "Leave out: new runs use the fixed town (only 1, 41 and 31 are accepted)"
+_FIXED_TOWN = "Leave out: new runs use the fixed town (only 41 and 31 are accepted)"
 
 
 class RunRequest(_Model):
@@ -100,7 +100,9 @@ class RunRequest(_Model):
         description="A name for the run list; never part of the run's configuration.",
     )
     seed: int = Field(default=1, ge=0)
-    map_seed: int | None = Field(default=None, ge=0, description=_FIXED_TOWN)
+    map_seed: int | None = Field(
+        default=None, ge=0, description="The town's arrangement, 1 to 4 (default 1)"
+    )
     map_width: int | None = Field(default=None, ge=11, le=101, description=_FIXED_TOWN)
     map_height: int | None = Field(default=None, ge=11, le=101, description=_FIXED_TOWN)
     agents: int = Field(default=40, ge=1, le=100)
@@ -326,15 +328,6 @@ class ModelList(_Model):
     default_traffic: int = Field(description="The traffic-only agent count a request defaults to.")
 
 
-class ReportStreet(_Model):
-    """A named street and how upset the residents living on it got (their highest upset
-    over the run); a home belongs to the nearest named street."""
-
-    name: str
-    residents: int = Field(ge=1)
-    upset: int = Field(ge=0, description="Residents on it whose upset reached 0.5.")
-
-
 class ReportDisruption(_Model):
     """One disruption with who it reached and how many of them were upset while it was up."""
 
@@ -355,6 +348,18 @@ class ReportQuote(_Model):
     street: str | None
     tick: int
     text: str
+
+
+class ReportStreet(_Model):
+    """A named street and how upset the residents living on it got (their highest upset
+    over the run); a home belongs to the nearest named street."""
+
+    name: str
+    residents: int = Field(ge=1)
+    upset: int = Field(ge=0, description="Residents on it whose upset reached 0.5.")
+    quote: ReportQuote | None = Field(
+        default=None, description="Its most upset speaker's words; null if nobody on it spoke."
+    )
 
 
 class ReportRating(_Model):
@@ -395,6 +400,9 @@ class RunReport(_Model):
     disrupted_days: int
     undisrupted_days: int
     streets: list[ReportStreet]
+    upset_further: int = Field(
+        ge=0, description="Upset residents living beyond every disruption's reach (not ranked)."
+    )
     disruptions: list[ReportDisruption]
     quotes: list[ReportQuote]
     analysis: ReportAnalysis | None

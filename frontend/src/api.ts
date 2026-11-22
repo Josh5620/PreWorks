@@ -55,6 +55,7 @@ export type Frame = FramePositions;
 
 /** The request body. Every field is sent, though the backend has defaults for each; new runs always use the current town, so no map seed or size. */
 export type RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions' | 'map_seed' | 'map_width' | 'map_height'>> & {
+  map_seed: number;
   disruptions: DisruptionRequest[];
 };
 
@@ -154,6 +155,8 @@ function gridUrl(seed: number, width: number, height: number, block: number): st
 
 /** The town new runs are made on. */
 export const CURRENT_LAYOUT: string = 'town2';
+/** Its arrangements: the same streets with the buildings shuffled (map seed 1 to 4). */
+export const TOWN_ARRANGEMENTS = 4;
 
 /** A run's town layout; runs that store none were made on the grid. */
 export function layoutOf(config: RunConfig): string {
@@ -167,7 +170,8 @@ export function isOldTown(config: RunConfig): boolean {
 
 /** The town in a run's facts: none for the current town, "old town, map N" for an older one. */
 export function townFacts(config: RunConfig): string[] {
-  return isOldTown(config) ? [`old town, map ${mapSeedOf(config)}`] : [];
+  if (isOldTown(config)) return [`old town, map ${mapSeedOf(config)}`];
+  return mapSeedOf(config) === 1 ? [] : [`town layout ${mapSeedOf(config)}`];
 }
 
 const maps = new Map<string, Promise<CityMap>>();
@@ -178,7 +182,7 @@ export function fetchMapFor(c: RunConfig): Promise<CityMap> {
   const url =
     layout === 'grid'
       ? gridUrl(mapSeedOf(c), c.map?.width ?? DEFAULT_MAP_WIDTH, c.map?.height ?? DEFAULT_MAP_HEIGHT, c.map?.block ?? OLD_MAP_BLOCK)
-      : `/api/map?layout=${encodeURIComponent(layout)}`;
+      : `/api/map?layout=${encodeURIComponent(layout)}&seed=${mapSeedOf(c)}`;
   let p = maps.get(url);
   if (!p) {
     p = request<CityMap>(url);
@@ -301,7 +305,7 @@ export function describeRun(run: { decider: Decider; config: RunConfig }): strin
   const kinds = (run.config.disruptions ?? []).map((d) => KIND_LABELS[d.kind]);
   const what = kinds.length === 0 ? 'No disruptions' : kinds.length === 1 ? kinds[0] : `${kinds.length} disruptions`;
   const who = run.decider === 'none' ? 'distance rule' : run.decider === 'live' ? 'AI model' : 'fixed rule';
-  return `${what}, ${who}, seed ${run.config.seed ?? '?'}`;
+  return `${what}, ${who}`; // the seed is in the run's facts line, not its name
 }
 
 /** The name people see: the one it was given, else what its setup comes to. */

@@ -219,6 +219,10 @@ def _analysis(stored: readers.StoredReport) -> ReportAnalysis:
     )
 
 
+def _quote(q: report.QuoteFact) -> ReportQuote:
+    return ReportQuote(agent_id=q.agent_id, street=q.street, tick=q.tick, text=q.text)
+
+
 def _report_body(
     run_id: str,
     facts: report.RunFacts,
@@ -239,13 +243,14 @@ def _report_body(
         disrupted_days=facts.disrupted_days,
         undisrupted_days=facts.undisrupted_days,
         streets=[
-            ReportStreet(name=s.name, residents=s.residents, upset=s.upset) for s in facts.streets
+            ReportStreet(
+                name=s.name, residents=s.residents, upset=s.upset, quote=s.quote and _quote(s.quote)
+            )
+            for s in facts.streets
         ],
+        upset_further=facts.upset_further,
         disruptions=[ReportDisruption(**asdict(d)) for d in facts.disruptions],
-        quotes=[
-            ReportQuote(agent_id=q.agent_id, street=q.street, tick=q.tick, text=q.text)
-            for q in facts.quotes
-        ],
+        quotes=[_quote(q) for q in facts.quotes],
         analysis=None if stored is None else _analysis(stored),
         analysis_state="ready" if stored is not None else state,
         note=None if stored is not None else note,

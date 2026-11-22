@@ -120,7 +120,7 @@ def test_the_facts_are_counted_from_the_stored_run(runs):
     assert facts.peak_index == peak.value and facts.peak_tick == peak.tick
     assert facts.mean_index == pytest.approx(sum(p.value for p in series) / len(series))
     assert facts.upset_at_peak == sum(r.burden >= 0.5 for r in at_peak)
-    assert sum(s.residents for s in facts.streets) == 40
+    assert 0 < sum(s.residents for s in facts.streets) <= 40  # only homes near a disruption
     assert {s.name for s in facts.streets} <= set(STREETS.values())
     order = [(s.upset, s.upset / s.residents) for s in facts.streets]
     assert order == sorted(order, reverse=True)
@@ -138,6 +138,35 @@ def test_quotes_are_the_most_upset_residents_own_words(runs):
     assert body["quotes"] and all(q["text"] for q in body["quotes"])
     assert not any(report.AGENT_REF.search(q["text"]) for q in body["quotes"])
     assert client.get(f"/api/runs/{rule}/report").json()["quotes"] == []
+
+
+def test_each_street_carries_its_most_upset_speakers_words(runs):
+    """A street's quote is from a resident living on it, the most upset one who spoke; a
+    rule run's streets carry none."""
+    client, db_path, run_id, rule = runs
+    with readers.open_reader(db_path) as conn:
+        summary = readers.run_summary(conn, run_id)
+        facts = report.run_facts(conn, summary, *_town2_names("town2"))
+    quoted = [s for s in facts.streets if s.quote]
+    assert quoted
+    for s in quoted:
+        assert s.quote.street == s.name and s.quote.text
+        assert s.quote.peak == max(q.peak for q in facts.quotes + [s.quote] if q.street == s.name)
+    body = client.get(f"/api/runs/{run_id}/report").json()
+    assert body["streets"][0]["quote"] is None or body["streets"][0]["quote"]["text"]
+    assert all(s["quote"] is None for s in client.get(f"/api/runs/{rule}/report").json()["streets"])
+
+
+def test_streets_rank_only_homes_within_a_disruptions_reach(runs):
+    """A resident living beyond every disruption's reach is left off the streets and counted
+    apart, so a far street cannot top the list on its commuters alone."""
+    client, db_path, run_id, _ = runs
+    with readers.open_reader(db_path) as conn:
+        summary = readers.run_summary(conn, run_id)
+        facts = report.run_facts(conn, summary, *_town2_names("town2"))
+    assert sum(s.residents for s in facts.streets) <= summary.n_agents
+    assert facts.upset_further >= 0
+    assert client.get(f"/api/runs/{run_id}/report").json()["upset_further"] == facts.upset_further
 
 
 def test_a_home_belongs_to_the_nearest_named_street():
