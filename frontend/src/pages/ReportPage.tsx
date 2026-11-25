@@ -26,7 +26,7 @@ import { disruptionTitle } from '../lib/names';
 import { roadNeighbours } from '../lib/roads';
 import { drawTown, fitView, palette, prepCanvas } from '../lib/town';
 import { useSize } from '../lib/useSize';
-import { facts, madeText } from '../lib/words';
+import { facts, madeText, strengthWord } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Note } from '../ui/kit';
 import '../styles/report.css';
@@ -112,7 +112,7 @@ function IndexChart({ values, nTicks, disruptions }: { values: number[]; nTicks:
   const max = niceMax(top);
   const x = (t: number) => L + (t / nTicks) * (w - L - R);
   const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
-  const ink = token('--ink');
+  const ink = token('--map-ink');
   const days = Math.ceil(daysOf(nTicks));
   const marks = [...new Set([1, Math.round((days + 1) / 2), days])];
   const pts = linePoints(values, x, y);
@@ -196,7 +196,7 @@ export default function ReportPage({ runId }: { runId: string }) {
   }, [runId]);
 
   useEffect(() => {
-    if (run) document.title = `Run report: ${runLabel(run)} · Agent sandbox`;
+    if (run) document.title = `Run report: ${runLabel(run)} · PreWorks`;
   }, [run]);
 
   const write = async () => {
@@ -235,7 +235,10 @@ export default function ReportPage({ runId }: { runId: string }) {
     );
 
   const a = rep.analysis;
-  const streets = rep.streets.slice(0, TOP_STREETS);
+  // A street where nobody got upset is not "impacted", so it is not ranked.
+  const streets = rep.streets.filter((s) => s.upset > 0).slice(0, TOP_STREETS);
+  // Near residents all have a home street, so the streets plus those further away are everyone ever upset.
+  const everUpset = rep.streets.length ? rep.streets.reduce((n, s) => n + s.upset, 0) + rep.upset_further : null;
   // The top three streets' voices; a street picked lower in the table takes the third place.
   const voiceAt = [0, 1, 2].filter((i) => i < streets.length);
   if (picked !== null && picked > 2) voiceAt[voiceAt.length - 1] = picked;
@@ -254,7 +257,8 @@ export default function ReportPage({ runId }: { runId: string }) {
   ]);
   // the street hit hardest, which the number cards below do not already say
   const top = rep.streets[0];
-  const plainHeadline = top && top.upset > 0 ? `Hit hardest: ${top.name}, ${top.upset} of ${top.residents} residents living there upset` : null;
+  // one upset home is not a street "hit hardest"
+  const plainHeadline = top && top.upset >= 2 ? `Hit hardest: ${top.name}, ${top.upset} of ${top.residents} residents living there upset` : null;
   const titleOf = (id: number) => {
     const d = configOf.get(id);
     const r = rep.disruptions.find((x) => x.disruption_id === id);
@@ -302,7 +306,10 @@ export default function ReportPage({ runId }: { runId: string }) {
             {rep.upset_at_peak}
             <small>of {rep.residents}</small>
           </p>
-          <p className="sub">At the worst moment, day {dayOf(rep.peak_tick)}</p>
+          <p className="sub">
+            At the worst moment, day {dayOf(rep.peak_tick)}
+            {everUpset !== null && `; ${everUpset} were upset at some point in the run`}
+          </p>
         </div>
         <div className="tile">
           <h2>Time lost in traffic</h2>
@@ -322,18 +329,16 @@ export default function ReportPage({ runId }: { runId: string }) {
                 : `On days with a disruption, against ${one(rep.lost_undisrupted)} on days without`}
           </p>
         </div>
-        <div className="tile">
-          <h2>Overall feasibility</h2>
-          {overall === null ? (
-            <p className="big num">–</p>
-          ) : (
+        {overall !== null && (
+          <div className="tile">
+            <h2>Overall feasibility</h2>
             <p className="big num">
               {one(overall)}
               <small>of 5</small>
             </p>
-          )}
-          <p className="sub">{overall === null ? 'Comes with the written analysis' : `Average over ${a!.feasibility.length} disruption${a!.feasibility.length === 1 ? '' : 's'}`}</p>
-        </div>
+            <p className="sub">{`Average over ${a!.feasibility.length} disruption${a!.feasibility.length === 1 ? '' : 's'}`}</p>
+          </div>
+        )}
       </section>
 
       <section className="rsec ranalysis" aria-labelledby="analysis-h">
@@ -453,6 +458,12 @@ export default function ReportPage({ runId }: { runId: string }) {
                 </p>
               )}
             </>
+          ) : rep.streets.length ? (
+            <p className="subtle">
+              Nobody living near a disruption got upset.
+              {rep.upset_further > 0 &&
+                ` ${rep.upset_further} ${rep.upset_further === 1 ? 'resident was' : 'residents were'} upset from further away, by their work or their trips.`}
+            </p>
           ) : (
             <p className="subtle">This run’s town has no street names, so streets can’t be ranked.</p>
           )}
@@ -502,7 +513,7 @@ export default function ReportPage({ runId }: { runId: string }) {
                       <SignIcon name={SIGN[d.kind]} />
                       <span>
                         <b>{titleOf(d.disruption_id)}</b>
-                        <span className="tiny">{facts([KIND_LABELS[d.kind], `strength ${d.severity}`])}</span>
+                        <span className="tiny">{facts([KIND_LABELS[d.kind], strengthWord(d.severity)])}</span>
                       </span>
                     </span>
                   </td>

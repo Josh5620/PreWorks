@@ -272,7 +272,10 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(tiles).toContainText('Disruption index');
     await expect(tiles).toContainText(/\d+\s*of 40/);
     await expect(page.getByRole('heading', { name: 'Most impacted streets' })).toBeVisible();
-    await expect(page.locator('table.streets tbody tr').first()).toContainText(/\d+ of \d+ upset/);
+    // streets with nobody upset are not ranked, so a calm run says so instead of a table
+    await expect(
+      page.locator('table.streets tbody tr').first().or(page.getByText('Nobody living near a disruption got upset.')),
+    ).toContainText(/[1-9]\d* of \d+ upset|Nobody living near/);
     await expect(page.locator('table.feas tbody tr')).toHaveCount(2);
     await expect(page.getByText('decided without AI')).toBeVisible();
     await expect(page.getByText('one AI call')).toHaveCount(0);

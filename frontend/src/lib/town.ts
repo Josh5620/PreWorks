@@ -54,8 +54,8 @@ export function palette() {
     cell: token('--cell-line'),
     hair: token('--hair'),
     tree: token('--tree'),
-    action: token('--action'),
-    ink: token('--ink'),
+    action: token('--map-action'),
+    ink: token('--map-ink'),
     yellow: token('--yellow'),
     red: token('--red'),
     kind: {

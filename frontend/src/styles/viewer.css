@@ -251,6 +251,8 @@ button.runplate[aria-expanded='true'] {
 .uks > span {
   display: grid;
   gap: 4px;
+  /* "8–10" stays on one line in the narrow 1024 px column */
+  white-space: nowrap;
 }
 .uks i {
   height: 8px;
@@ -406,7 +408,7 @@ button.runplate[aria-expanded='true'] {
   padding: 6px 9px 6px 11px;
   font: 500 13px/1 var(--ui);
   min-height: 32px;
-  background: #fff;
+  background: var(--raised);
 }
 .finderbtn:hover {
   border-color: var(--ink-2);
@@ -667,14 +669,14 @@ button.runplate[aria-expanded='true'] {
   height: 54px;
   border-radius: 50%;
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
   display: grid;
   place-items: center;
-  box-shadow: inset 0 0 0 3px var(--action), inset 0 0 0 5px #fff, 0 2px 6px rgba(30, 43, 36, 0.25);
+  box-shadow: inset 0 0 0 3px var(--action), inset 0 0 0 5px var(--paper), 0 2px 6px rgba(30, 43, 36, 0.25);
 }
 .play:hover {
   background: var(--ink);
-  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px #fff, 0 2px 6px rgba(30, 43, 36, 0.25);
+  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--paper), 0 2px 6px rgba(30, 43, 36, 0.25);
 }
 .play svg {
   width: 20px;
@@ -764,7 +766,7 @@ button.runplate[aria-expanded='true'] {
 }
 .timebar .tab {
   font: 600 12px var(--mono);
-  fill: #fff;
+  fill: var(--on-action);
 }
 .days {
   position: relative;
@@ -801,7 +803,7 @@ button.runplate[aria-expanded='true'] {
   font: 500 12px/1 var(--ui);
   padding: 5px 9px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--paper);
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--ink);
   white-space: nowrap;
@@ -812,7 +814,7 @@ button.runplate[aria-expanded='true'] {
 }
 .statusrow .pill.failed {
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
   box-shadow: none;
 }
 
@@ -820,7 +822,7 @@ button.runplate[aria-expanded='true'] {
 /* live run */
 .statusrow .pill.now {
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
   box-shadow: none;
 }
 .statusrow .progress.small {
@@ -846,7 +848,7 @@ button.runplate[aria-expanded='true'] {
   align-items: center;
   min-height: 30px;
   white-space: nowrap;
-  background: #fff;
+  background: var(--raised);
 }
 .statusrow .stop:hover {
   background: var(--ground);

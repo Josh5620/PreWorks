@@ -10,7 +10,7 @@ import {
   type ResidentDetail,
 } from '../api';
 import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
-import { MEMORY_KINDS, decisionText, quoteOf, replyBadges, triggerText, upsetOutOf10 } from '../lib/words';
+import { memoryLabel, decisionText, quoteOf, replyBadges, triggerText, upsetOutOf10 } from '../lib/words';
 import { Icon } from '../ui/Icons';
 
 const SHOWN = 8;
@@ -385,7 +385,7 @@ function ResidentsPanel(p: Props) {
           {mems.length ? (
             mems.map((m) => (
               <div className="mem" key={m.memory_id}>
-                <b className="mono">{MEMORY_KINDS[m.kind] ?? m.kind}</b>
+                <b className="mono">{memoryLabel(m.kind, m.content)}</b>
                 <span>{plainRefs(m.content, p.map)}</span>
               </div>
             ))

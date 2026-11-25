@@ -27,7 +27,7 @@ function frontOf(map: CityMap, p: Place): [number, number] {
 function outline(ctx: CanvasRenderingContext2D, [x, y, w, h]: Rect): void {
   ctx.save();
   ctx.globalAlpha = 0.35;
-  ctx.strokeStyle = token('--ink');
+  ctx.strokeStyle = token('--map-ink');
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   ctx.restore();

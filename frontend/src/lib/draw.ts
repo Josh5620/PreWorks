@@ -22,7 +22,7 @@ function plateShadow(ctx: CanvasRenderingContext2D, on: boolean) {
 
 /** Construction: an orange works diamond with a double ink edge and "!". */
 export function diamond(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, state: SignState) {
-  const ink = token('--ink');
+  const ink = token('--map-ink');
   ctx.save();
   ctx.globalAlpha = state === 'soon' ? 0.45 : 1;
   ctx.translate(cx, cy);
@@ -77,7 +77,7 @@ export function roundel(ctx: CanvasRenderingContext2D, cx: number, cy: number, r
   ctx.fillStyle = c;
   ctx.fillRect(cx - r * 0.5, cy - r * 0.14, r, r * 0.28);
   if (state === 'ended') {
-    ctx.strokeStyle = token('--ink');
+    ctx.strokeStyle = token('--map-ink');
     ctx.lineWidth = r * 0.2;
     ctx.beginPath();
     ctx.moveTo(cx - r * 0.7, cy + r * 0.7);
@@ -121,7 +121,7 @@ export function board(
   }
   ctx.restore();
   ctx.lineWidth = Math.max(1, m * 0.1);
-  ctx.strokeStyle = token('--ink');
+  ctx.strokeStyle = token('--map-ink');
   rr(ctx, cx - w / 2, cy - h / 2, w, h, m * 0.18);
   ctx.stroke();
   if (state === 'ended') {
@@ -139,7 +139,7 @@ export function numberTag(ctx: CanvasRenderingContext2D, cx: number, cy: number,
   const s = 15;
   plateShadow(ctx, true);
   rr(ctx, cx - s / 2, cy - s / 2, s, s, 4);
-  ctx.fillStyle = token('--action');
+  ctx.fillStyle = token('--map-action');
   ctx.fill();
   plateShadow(ctx, false);
   ctx.fillStyle = '#fff';
@@ -233,7 +233,7 @@ export function callout(
   const y = Math.max(4, Math.min(bounds.h - h - 4, anchor[1] - h / 2));
   const ex = right ? x : x + w;
   const ey = Math.max(y + 6, Math.min(y + h - 6, anchor[1]));
-  const action = token('--action');
+  const action = token('--map-action');
   ctx.strokeStyle = action;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -248,14 +248,14 @@ export function callout(
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = token('--ink');
+  ctx.fillStyle = token('--map-ink');
   ctx.fillText(title, x + pad, y + pad + 8);
   if (quote) {
     ctx.font = `400 13px ${token('--voice')}`;
     lines.forEach((l, k) => ctx.fillText(l, x + pad, y + pad + 18 + 9 + k * 18));
   } else {
     ctx.font = `400 12px ${ui}`;
-    ctx.fillStyle = token('--ink-3');
+    ctx.fillStyle = token('--map-ink-3');
     ctx.fillText(empty, x + pad, y + pad + 18 + 8);
   }
   ctx.restore();

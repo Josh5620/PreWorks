@@ -472,7 +472,8 @@ export default function NewRunPage({ from }: { from: string | null }) {
             />
             {server?.field === 'who' && <p className="err" role="alert"><Icon name="alert" small /><span>{server.text}</span></p>}
             {draft.who === 'ai' && (
-              <div className="row2">
+              // stacked, not side by side, so a long model id is not cut off
+              <>
                 <Field label="Model" htmlFor="nr-model">
                   {/* any OpenRouter id (provider/name) can be typed; the list only suggests known ones */}
                   <input
@@ -504,7 +505,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
                     onChange={(v) => update({ limit: v })}
                   />
                 </Field>
-              </div>
+              </>
             )}
           </li>
 

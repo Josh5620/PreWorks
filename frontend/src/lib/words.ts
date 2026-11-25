@@ -71,6 +71,12 @@ export const MEMORY_KINDS: Record<string, string> = {
   reflection: 'Concluded',
 };
 
+/** A memory's label; the teller's own copy of passed-on news (core/apply.py) says so. */
+export function memoryLabel(kind: string, content: string): string {
+  if (kind === 'news' && content.includes(': you passed news to ')) return 'Passed on';
+  return MEMORY_KINDS[kind] ?? kind;
+}
+
 /** Short facts joined by middle dots, kept whole so a line only breaks between facts. */
 export function facts(parts: string[]): string {
   return parts.map((p) => p.replace(/ /g, ' ')).join(' · ');

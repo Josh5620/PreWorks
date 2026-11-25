@@ -15,7 +15,7 @@ export default function App() {
   const route = useRoute();
   const [extra, setExtra] = useState<ReactNode>(null);
   useEffect(() => {
-    document.title = `${TITLES[route.name]} · Agent sandbox`;
+    document.title = `${TITLES[route.name]} · PreWorks`;
   }, [route.name]);
   let page: ReactNode;
   switch (route.name) {

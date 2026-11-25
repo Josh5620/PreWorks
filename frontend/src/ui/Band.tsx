@@ -27,7 +27,7 @@ export function Band({ route, extra }: { route: Route; extra: ReactNode }) {
           <path d="M10 1.5 18.5 10 10 18.5 1.5 10Z" fill="var(--orange)" stroke="#1e2b24" strokeWidth="1.2" strokeLinejoin="round" />
           <path d="M10 6v5M10 13.4v.1" stroke="#1e2b24" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
-        Agent sandbox
+        PreWorks
       </a>
       <nav aria-label="Main">
         <a href={href({ name: 'runs' })} aria-current={route.name === 'runs' ? 'page' : undefined}>

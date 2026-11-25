@@ -28,7 +28,7 @@ address {
 }
 ::selection {
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
 }
 button,
 select,

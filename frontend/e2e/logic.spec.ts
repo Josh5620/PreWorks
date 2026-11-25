@@ -114,8 +114,9 @@ const runWith = (config: RunConfig): RunStatusResponse => ({
 const rb: ConfigDisruption = { kind: 'roadblock', severity: 0.8, start_tick: 1, duration: 4, tiles: [5] };
 const cl: ConfigDisruption = { kind: 'road_closure', severity: 0.8, start_tick: 1, duration: 4, tiles: [5, 6] };
 
-test('toRequest sends no map seed or size', () => {
-  expect(Object.keys(toRequest({ ...blankDraft(2), traffic: 30 })).filter((k) => k.startsWith('map_'))).toEqual([]);
+// map_seed carries the town layout (1 to 4); the size is fixed, so it is never sent
+test('toRequest sends the town layout as map seed, and no size', () => {
+  expect(Object.keys(toRequest({ ...blankDraft(2), traffic: 30 })).filter((k) => k.startsWith('map_'))).toEqual(['map_seed']);
 });
 test('reusing an old-town run drops its disruptions and says how many', () => {
   const old = draftFromRun(runWith({ map: { seed: 1, width: 31, height: 21 }, disruptions: [rb, cl] }), 2);

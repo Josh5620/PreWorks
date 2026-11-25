@@ -23,7 +23,7 @@ import { useHealth } from '../lib/health';
 import { useWorstMoment } from '../lib/peek';
 import { Icon } from '../ui/Icons';
 import MiniTown from '../ui/MiniTown';
-import { ErrText, Note } from '../ui/kit';
+import { ErrText, Note, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import CompareChart from '../compare/CompareChart';
 import '../styles/compare.css';
@@ -86,6 +86,9 @@ function TownCard({ c, slot }: { c: CompareRun; slot: number }) {
   );
 }
 
+/** The gap between two averages as shown to one decimal, so the sentence and the table agree. */
+const gapShown = (a: number, b: number) => Number(a.toFixed(1)) - Number(b.toFixed(1));
+
 /** One sentence: which run was worse, by its average index. */
 function verdict(runs: CompareRun[]): string {
   const order = [...runs].sort((a, b) => b.summary.all.mean - a.summary.all.mean);
@@ -93,7 +96,7 @@ function verdict(runs: CompareRun[]): string {
   const lo = order[order.length - 1];
   const m = (c: CompareRun) => c.summary.all.mean.toFixed(1);
   // Judge the gap on the averages as shown, so the sentence never says "worse by 0.0 points".
-  const d = Number(m(hi)) - Number(m(lo));
+  const d = gapShown(hi.summary.all.mean, lo.summary.all.mean);
   if (d < TIE) return `Overall, ${runs.length === 2 ? 'the two runs were' : 'the runs were all'} about the same, ${runs.length === 2 ? 'both ' : ''}averaging ${m(hi)}.`;
   if (runs.length === 2) return `Overall, ${runLabel(asRun(hi))} was worse by ${d.toFixed(1)} points, averaging ${m(hi)} against ${m(lo)}.`;
   return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}, ${d.toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
@@ -109,7 +112,7 @@ function differences(runs: CompareRun[]): string[] {
   if (uniq((r) => `${layoutOf(r.config)}:${mapSeedOf(r.config)}:${r.config.map?.width}x${r.config.map?.height}`).length > 1) out.push('different towns');
   if (uniq((r) => r.n_ticks).length > 1) out.push('different lengths');
   if (uniq((r) => residentsLabel(r.config)).length > 1) out.push('residents from different sources');
-  if (uniq((r) => r.decider).length > 1) out.push(`different deciders (${uniq(deciderWord).join(' and ').toLowerCase()})`);
+  if (uniq((r) => r.decider).length > 1) out.push(`different deciders (${uniq(deciderWord).join(' and ')})`);
   return out;
 }
 
@@ -130,6 +133,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
   const [result, setResult] = useState<CompareRun[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [showOld, setShowOld] = useState(false);
 
   useEffect(() => {
     let gone = false;
@@ -220,7 +224,14 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
-              {runs.filter((r) => picked.includes(r.run_id) || runLabel(r).toLowerCase().includes(q.trim().toLowerCase())).map((r) => {
+              {runs.some((r) => isOldTown(r.config)) && <Switch on={showOld} onChange={setShowOld} label="Show older runs" />}
+              {runs
+                .filter(
+                  (r) =>
+                    picked.includes(r.run_id) ||
+                    ((showOld || !isOldTown(r.config)) && runLabel(r).toLowerCase().includes(q.trim().toLowerCase())),
+                )
+                .map((r) => {
                 const why = whyNot(r);
                 const slot = picked.indexOf(r.run_id);
                 return (
@@ -360,7 +371,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                             <td className="n num">{Math.round(s.peak)}</td>
                             <td className="mono small">{tickLabel(s.peak_tick)}</td>
                             {other !== null && (
-                              <td className="n num">{s.mean - other >= TIE ? `+${(s.mean - other).toFixed(1)}` : '–'}</td>
+                              <td className="n num">{gapShown(s.mean, other) >= TIE ? `+${gapShown(s.mean, other).toFixed(1)}` : '–'}</td>
                             )}
                             <td>{deciderWord(r)}</td>
                             <td className="mono small">{r.config.seed ?? '?'}</td>

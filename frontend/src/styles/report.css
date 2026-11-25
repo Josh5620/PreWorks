@@ -49,10 +49,11 @@
   flex: none;
 }
 
-/* four numbers */
+/* three numbers, four once the written analysis adds feasibility */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 .tile {
   padding: 20px 24px 22px;
@@ -292,7 +293,7 @@ button.pick[aria-pressed='true'] {
   height: 24px;
   border-radius: 50%;
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
   font: 600 12px/24px var(--ui);
   text-align: center;
   font-variant-numeric: tabular-nums;

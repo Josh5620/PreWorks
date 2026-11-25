@@ -88,8 +88,8 @@
 }
 /* Export: the bar's one filled button */
 .onnavy {
-  background: var(--action-on-bar);
-  color: var(--ink);
+  background: var(--action);
+  color: var(--on-action);
   font: 600 14px/1 var(--ui);
   border-radius: 6px;
   padding: 10px 12px;
@@ -212,7 +212,7 @@
 .btn.primary {
   background: var(--action);
   border-color: var(--action);
-  color: #fff;
+  color: var(--on-action);
   padding: 0 16px;
   min-height: 40px;
 }
@@ -295,7 +295,7 @@ fieldset > legend {
   border: 1px solid var(--field);
   border-radius: 6px;
   padding: 0 10px;
-  background: #fff;
+  background: var(--raised);
   font: 400 15px/1 var(--ui);
   color: var(--ink);
   width: 100%;
@@ -317,7 +317,7 @@ fieldset > legend {
 .select {
   appearance: none;
   padding-right: 30px;
-  background: #fff
+  background: var(--raised)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234F5E55' stroke-width='1.6'/%3E%3C/svg%3E")
     no-repeat right 11px center;
 }
@@ -328,7 +328,7 @@ fieldset > legend {
   border: 1px solid var(--field);
   border-radius: 6px;
   overflow: hidden;
-  background: #fff;
+  background: var(--raised);
 }
 .stepper:focus-within {
   outline: 2px solid var(--action);
@@ -422,8 +422,8 @@ input[type='range']::-webkit-slider-thumb {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: inset 0 0 0 2px var(--action), 0 1px 3px rgba(30, 43, 36, 0.3);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--action), 0 1px 3px rgba(0, 0, 0, 0.5);
   margin-top: -7px;
 }
 input[type='range']::-moz-range-thumb {
@@ -431,8 +431,8 @@ input[type='range']::-moz-range-thumb {
   height: 20px;
   border: 0;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: inset 0 0 0 2px var(--action), 0 1px 3px rgba(30, 43, 36, 0.3);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--action), 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 .rangeval {
   font: 400 13px/1 var(--mono);
@@ -444,7 +444,7 @@ input[type='range']::-moz-range-thumb {
   border: 1.5px solid var(--ink);
   border-radius: 6px;
   overflow: hidden;
-  background: #fff;
+  background: var(--raised);
 }
 .seg button {
   font: 500 13px/1 var(--ui);
@@ -458,7 +458,7 @@ input[type='range']::-moz-range-thumb {
 }
 .seg button[aria-pressed='true'] {
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
 }
 .seg button small {
   font: 400 12px var(--mono);
@@ -483,7 +483,7 @@ input[type='range']::-moz-range-thumb {
   padding: 12px 14px;
   border-radius: 6px;
   box-shadow: inset 0 0 0 1px var(--field);
-  background: #fff;
+  background: var(--raised);
   width: 100%;
 }
 .choice:hover {
@@ -563,7 +563,7 @@ input[type='range']::-moz-range-thumb {
   height: 18px;
   border-radius: 4px;
   box-shadow: inset 0 0 0 1.5px var(--ink);
-  background: #fff;
+  background: var(--raised);
   display: grid;
   place-items: center;
   margin: 0;
@@ -578,8 +578,8 @@ input[type='range']::-moz-range-thumb {
   content: '';
   width: 9px;
   height: 5px;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-left: 2px solid var(--on-action);
+  border-bottom: 2px solid var(--on-action);
   transform: translateY(-1px) rotate(-45deg);
 }
 .check input:disabled {
@@ -698,7 +698,7 @@ fieldset {
 }
 .note.warn {
   box-shadow: inset 0 0 0 1.5px var(--ink);
-  background: #fff;
+  background: var(--paper);
 }
 .note b {
   font-weight: 600;
@@ -720,7 +720,7 @@ table.data th {
   padding: 10px 12px;
   border-bottom: 1px solid var(--hair);
   white-space: nowrap;
-  background: #fff;
+  background: var(--paper);
 }
 table.data th button {
   font: inherit;
@@ -761,7 +761,7 @@ table.data th.n {
   white-space: nowrap;
   box-shadow: inset 0 0 0 1px var(--ink-3);
   color: var(--ink-2);
-  background: #fff;
+  background: var(--paper);
 }
 .status svg {
   width: 12px;
@@ -774,11 +774,11 @@ table.data th.n {
 }
 .status.running {
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
   box-shadow: none;
 }
 .status.pending {
-  background: repeating-linear-gradient(-45deg, #fff 0 5px, var(--divider) 5px 10px);
+  background: repeating-linear-gradient(-45deg, var(--paper) 0 5px, var(--divider) 5px 10px);
 }
 .status.stopped {
   box-shadow: inset 0 0 0 1.5px var(--ink);
@@ -786,13 +786,13 @@ table.data th.n {
 }
 .status.failed {
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
   box-shadow: none;
 }
 .status.invalid {
   box-shadow: inset 0 0 0 1.5px var(--ink);
   color: var(--ink);
-  background: repeating-linear-gradient(-45deg, #fff 0 4px, var(--divider) 4px 8px);
+  background: repeating-linear-gradient(-45deg, var(--paper) 0 4px, var(--divider) 4px 8px);
 }
 .status .mono {
   font-size: 12px;
@@ -847,7 +847,7 @@ table.data th.n {
   align-items: center;
   gap: 12px;
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
   border-radius: 6px;
   padding: 12px 16px;
   font: 600 16px/1.1 var(--ui);
@@ -926,7 +926,7 @@ a.guidesign:hover {
 .popover {
   position: absolute;
   z-index: 30;
-  background: #fff;
+  background: var(--raised);
   border-radius: 6px;
   box-shadow: var(--edge), var(--lift);
 }

@@ -55,12 +55,12 @@
 }
 .toolseg button[aria-pressed='true'] {
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
 }
 .hintsign {
   font: 400 13px/1.4 var(--ui);
   color: var(--ink-2);
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--raised);
   border-radius: 6px;
   padding: 9px 12px;
   box-shadow: var(--edge);
@@ -73,7 +73,7 @@
 }
 .hintsign.bad {
   box-shadow: inset 0 0 0 1.5px var(--ink);
-  background: #fff;
+  background: var(--raised);
   color: var(--ink);
 }
 .tip.wide {
@@ -82,7 +82,7 @@
 
 /* the checklist */
 .side {
-  background: #fff;
+  background: var(--paper);
   border-right: 1px solid var(--hair);
   display: flex;
   flex-direction: column;
@@ -146,7 +146,7 @@ ol.steps {
 .step[data-done='true'] .badge {
   background: var(--action);
   box-shadow: none;
-  color: #fff;
+  color: var(--on-action);
 }
 .townline {
   font: 400 13px/1.4 var(--ui);
@@ -160,7 +160,7 @@ ol.steps {
   padding: 12px 18px 16px;
   display: grid;
   gap: 10px;
-  background: #fff;
+  background: var(--paper);
 }
 .side .summary {
   font: 400 12px/1.4 var(--mono);
@@ -214,7 +214,7 @@ ol.steps {
   height: 22px;
   border-radius: 6px;
   background: var(--action);
-  color: #fff;
+  color: var(--on-action);
   font: 500 12px/22px var(--mono);
   text-align: center;
 }

@@ -1,45 +1,54 @@
-/* Design tokens: the Planning green system. Light only, laptop only.
+/* Design tokens: the Planning green system, dark. Laptop only.
+   Neutral charcoal chrome round a muted light plan: the town map keeps its paper colours (the --map-* and town tokens),
+   so upset and disruption colours read the same as on a printed plan.
    Orange, yellow and red are for disruption signs only; warm colours on the map ground mean upset only. */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
   /* bar, ink, paper, hairlines */
-  --bar: #1e2b24;
-  --ink: #1e2b24;
-  --ink-2: #4f5e55;
-  --ink-3: #56635b;
-  --paper: #ffffff;
-  --ground: #eef1ec;
-  --hair: #d7ded8;
-  --field: #a9b4ac;
-  --row-selected: #e6efe9;
-  --divider: #e4e9e5;
-  --skeleton: #e4e9e5;
+  --bar: #0c0d0e;
+  --ink: #e8e9ea;
+  --ink-2: #b6b9bc;
+  --ink-3: #979b9f;
+  --paper: #18191b;
+  --raised: #1f2123;
+  --ground: #111213;
+  --hair: #2c2e31;
+  --field: #4a4e52;
+  --row-selected: #1f2a24;
+  --divider: #242629;
+  --skeleton: #242629;
 
-  /* actions: green on paper, light green on the dark bar */
-  --action: #2e6b4f;
+  /* actions: a light green that reads on the dark panels, with dark text when filled */
+  --action: #74c69e;
+  --on-action: #0b1912;
   --action-on-bar: #7fb89a;
+
+  /* drawing on the light map (and the printable report sheet) */
+  --map-ink: #1e2b24;
+  --map-ink-3: #56635b;
+  --map-action: #2e6b4f;
 
   /* the town */
   /* one calm grey family: a slight tint per kind of building, plain ground, white roads drawn within their cells, a line round every cell */
-  --road: #ffffff;
-  --cell-ground: #dfe7d6;
-  --cell-line: #b9c2b1;
-  --k-home: #d9d2c3;
-  --k-shop: #cbd1d6;
-  --k-work: #cfcbd3;
-  --k-civic: #d6cccb;
-  --k-park: #d2dcc8;
+  --road: #e4e6e1;
+  --cell-ground: #c6ccc1;
+  --cell-line: #a6ad9f;
+  --k-home: #c2bcaf;
+  --k-shop: #b6bbc0;
+  --k-work: #bab6bf;
+  --k-civic: #c0b7b5;
+  --k-park: #bcc5b2;
   /* the drawings on the cells: muted neutral roofs, so warm colours still mean upset only */
   --roof-1: #8f978d;
   --roof-2: #6b7461;
   --roof-3: #a3a99f;
-  --flat-1: #c3c8c4;
-  --flat-2: #d3d6d2;
+  --flat-1: #adb2ae;
+  --flat-2: #bbbebb;
   /* raised blocks: the south wall and its windows */
   --wall: #7d7a70;
-  --window: #e4ebef;
-  --yard: #e3e7e2;
+  --window: #cdd4d8;
+  --yard: #c9cdc8;
   --tree: #4e7f57;
   --car: #a3ABA5;
   /* street heat: cool, so it never reads as upset */
@@ -58,10 +67,10 @@
   --ended: #9aa3af;
 
   /* run identity on Compare, always with a line style */
-  --run-1: #1e2b24;
-  --run-2: #2e6b4f;
-  --run-3: #9b7b5c;
-  --run-4: #6b7461;
+  --run-1: #e6ebe8;
+  --run-2: #74c69e;
+  --run-3: #d4a978;
+  --run-4: #8fa6c4;
 
   /* type */
   --ui: 'Public Sans', 'Segoe UI', system-ui, sans-serif;
@@ -73,10 +82,29 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* depth: popovers only */
-  --lift: 0 4px 16px rgba(30, 43, 36, 0.14);
+  --lift: 0 6px 20px rgba(0, 0, 0, 0.45);
   --edge: inset 0 0 0 1px var(--hair);
 
   /* layout */
   --band-h: 56px;
   --side-w: clamp(360px, 28vw, 420px);
+}
+
+/* The run report is a document: a light sheet on the dark desk, and light again when printed. */
+.report .sheet {
+  color-scheme: light;
+  --ink: #1e2b24;
+  --ink-2: #4f5e55;
+  --ink-3: #56635b;
+  --paper: #ffffff;
+  --raised: #ffffff;
+  --ground: #eef1ec;
+  --hair: #d7ded8;
+  --field: #a9b4ac;
+  --row-selected: #e6efe9;
+  --divider: #e4e9e5;
+  --skeleton: #e4e9e5;
+  --action: #2e6b4f;
+  --on-action: #ffffff;
+  color: var(--ink);
 }
