@@ -24,13 +24,13 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from analysis import mean_index  # noqa: E402
 from town2_checks import WINDOWS, late_shares  # noqa: E402
-from town2_rules import stage3_pins  # noqa: E402
 
 from sandbox.domain.citymap import build_map  # noqa: E402
 from sandbox.domain.disruptions import Disruption, DisruptionType  # noqa: E402
 from sandbox.domain.town_plans import PLANS  # noqa: E402
 from sandbox.runner import readers  # noqa: E402
 from sandbox.runner.run import RunConfig, start_run  # noqa: E402
+from town2_rules import stage3_pins  # noqa: E402
 
 OUT = ROOT / "docs" / "town-plans-checks.json"
 
@@ -59,7 +59,11 @@ def main() -> int:
                 for seed in SEEDS:
                     run_id = f"{layout}-{mix}-{seed}"
                     config = RunConfig(
-                        seed=seed, n_traffic=30, n_ticks=120, map_layout=layout, map_seed=mix,
+                        seed=seed,
+                        n_traffic=30,
+                        n_ticks=120,
+                        map_layout=layout,
+                        map_seed=mix,
                         disruptions=stage3_on(layout, mix),
                     )
                     start_run(path, config, run_id=run_id)
@@ -78,7 +82,10 @@ def main() -> int:
     print("| Plan | Before | Closure | Day | Index |\n|---|---:|---:|---:|---:|")
     for layout, r in out.items():
         m = r["mean"]
-        print(f"| {layout} | {m['before']:.1%} | {m['closure']:.1%} | {m['day']:.1%} | {m['index']:.1f} |")
+        print(
+            f"| {layout} | {m['before']:.1%} | {m['closure']:.1%} | {m['day']:.1%}"
+            f" | {m['index']:.1f} |"
+        )
     return 0
 
 

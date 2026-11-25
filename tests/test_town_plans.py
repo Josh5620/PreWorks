@@ -29,7 +29,7 @@ def test_rows_are_41_by_31_and_share_town2s_ring_road(layout):
     rows = PLANS[layout]
     assert len(rows) == 31 and all(len(r) == 41 for r in rows)
     assert set("".join(rows)) <= set(NAMES) | {".", " "}
-    for y, (mine, town2) in enumerate(zip(rows, TOWN2_ROWS)):
+    for y, (mine, town2) in enumerate(zip(rows, TOWN2_ROWS, strict=True)):
         for x, ch in enumerate(town2):
             if ch in "RWEB" and (x <= 5 or x >= 35 or y <= 3 or y >= 27):
                 assert mine[x] == ch, (layout, x, y)
@@ -44,7 +44,10 @@ def test_any_map_seed_gives_a_working_town(layout, seed):
     assert city.is_connected()
     assert {p.kind for p in city.places} == set(PlaceKind)
     assert city.tiles == build_map(layout, 1, 41, 31, None).tiles
-    assert all(t != Tile.BUILDING or i in {p.building for p in city.places} for i, t in enumerate(city.tiles))
+    assert all(
+        t != Tile.BUILDING or i in {p.building for p in city.places}
+        for i, t in enumerate(city.tiles)
+    )
     works = city.places_of(PlaceKind.WORK)
     for home in city.places_of(PlaceKind.HOME):
         field = road_distances(city, home.entrances)

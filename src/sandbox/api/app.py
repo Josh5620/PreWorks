@@ -58,6 +58,7 @@ from sandbox.api.schemas import (
     RunStats,
     ScopeSummary,
 )
+from sandbox.domain import town_plans
 from sandbox.domain.citymap import (
     GRID_BLOCK,
     GRID_HEIGHT,
@@ -68,7 +69,6 @@ from sandbox.domain.citymap import (
     MapError,
 )
 from sandbox.domain.persona import TRAITS, decode
-from sandbox.domain import town_plans
 from sandbox.domain.town2 import PLACE_TILES, STREET_TILES, STREETS
 from sandbox.providers.errors import ProviderError
 from sandbox.providers.models import CAPABILITIES

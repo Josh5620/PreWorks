@@ -10,7 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field
 RunStatus = Literal["pending", "running", "complete", "failed", "stopped"]
 DisruptionKind = Literal["roadblock", "road_closure", "construction"]
 PlaceKind = Literal["home", "work", "shop", "civic", "park"]
-Layout = Literal["grid", "town2", "roundabout", "highstreet", "innerloop", "staggered"]  # tests/test_api.py checks it matches citymap.LAYOUTS
+Layout = Literal[
+    "grid", "town2", "roundabout", "highstreet", "innerloop", "staggered"
+]  # tests/test_api.py checks it matches citymap.LAYOUTS
 # Stage 3. These mirror the enums in sandbox.domain (tests/test_api.py checks they match).
 Decider = Literal["none", "rule", "scripted", "live", "replay"]
 RequestDecider = Literal["none", "rule", "scripted", "live"]
@@ -100,7 +102,9 @@ class RunRequest(_Model):
         description="A name for the run list; never part of the run's configuration.",
     )
     seed: int = Field(default=1, ge=0)
-    map_layout: Layout = Field(default="town2", description="The street plan (grid is old runs only)")
+    map_layout: Layout = Field(
+        default="town2", description="The street plan (grid is old runs only)"
+    )
     map_seed: int | None = Field(
         default=None, ge=1, description="Shuffles the buildings on the street plan (default 1)"
     )

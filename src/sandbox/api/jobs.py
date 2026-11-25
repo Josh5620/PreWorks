@@ -89,7 +89,9 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
             + ", ".join(wrong)
         )
     if body.map_layout == "grid":
-        raise RequestError("setup: map_layout grid is the old town, kept for old runs; pick a street plan")
+        raise RequestError(
+            "setup: map_layout grid is the old town, kept for old runs; pick a street plan"
+        )
     live = body.decider == "live"
     if body.model is not None and not live:
         raise RequestError("setup: a model is named only for an AI model (live) run")
