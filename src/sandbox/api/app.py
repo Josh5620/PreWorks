@@ -26,6 +26,10 @@ from sandbox import __version__
 from sandbox.api import jobs
 from sandbox.api.schemas import (
     AgentState,
+    CompareAnalysis,
+    ComparedRun,
+    CompareRating,
+    CompareReport,
     CompareResult,
     CompareRun,
     DecisionEntry,
@@ -68,10 +72,11 @@ from sandbox.domain.town2 import PLACE_TILES, STREET_TILES, STREETS
 from sandbox.providers.errors import ProviderError
 from sandbox.providers.models import CAPABILITIES
 from sandbox.providers.openrouter import ClientConfig, OpenRouterProvider
-from sandbox.runner import export, readers, report
+from sandbox.runner import db, export, readers, report
 from sandbox.runner.db import (
     connect_writer,
     resolve_db_path,
+    save_compare_report,
     save_report,
     set_run_name,
     stop_interrupted_runs,
@@ -94,6 +99,7 @@ def _street_views() -> list[MapStreet]:
 
 
 MAX_COMPARED = 6
+MAX_REPORTED = 4  # runs in one comparison report
 
 
 class Health(BaseModel):
@@ -201,6 +207,25 @@ NO_KEY_NOTE = (
     "The written analysis needs an OpenRouter key: add OPENROUTER_API_KEY to .env and"
     " restart the server. The figures here are counted from the run itself."
 )
+
+
+COMPARE_NO_AI_NOTE = (
+    "At least one of these runs was decided without AI, so its residents gave no reasons of"
+    " their own and there is no written comparison. Compare runs made with an AI model to get"
+    " one. The figures here are counted from the runs themselves."
+)
+
+
+def _compare_analysis(stored: readers.StoredReport) -> CompareAnalysis:
+    data = json.loads(stored.analysis_json)
+    return CompareAnalysis(
+        headline=data["headline"],
+        what_differed=data["what_differed"],
+        suggestions=data["suggestions"],
+        ratings=[CompareRating(**r) for r in data["ratings"]],
+        model=stored.model,
+        created_at=stored.created_at,
+    )
 
 
 def _analysis(stored: readers.StoredReport) -> ReportAnalysis:
@@ -378,6 +403,16 @@ def create_app() -> FastAPI:
                 set_run_name(writer, run_id, body.name)
         with _reader(settings) as conn:
             return find_run(conn, run_id)
+
+    @app.delete("/api/runs/{run_id}", status_code=204)
+    def delete_run(run_id: str, settings: SettingsDep) -> None:
+        """Remove a finished, stopped or failed run for good; a live one must be stopped first."""
+        with _reader(settings) as conn:
+            info = find_run(conn, run_id)
+        if info.status in ACTIVE_STATUSES:
+            raise HTTPException(409, f"run {run_id} is {info.status}; stop it before deleting")
+        with closing(connect_writer(_db_path(settings))) as writer:
+            db.delete_run(writer, run_id)
 
     @app.post("/api/runs/{run_id}/stop", response_model=RunInfo, status_code=202)
     def stop_run(run_id: str, settings: SettingsDep) -> RunInfo:
@@ -582,6 +617,104 @@ def create_app() -> FastAPI:
             with _reader(settings) as conn:
                 stored = readers.stored_report(conn, run_id)
             return _report_body(run_id, facts, stored, "ready")
+
+    def compare_facts(
+        runs: str, settings: Settings
+    ) -> tuple[str, list[tuple[RunInfo, report.RunFacts, ComparedRun]], list[str]]:
+        """The sorted key, each run's info, facts and served body, and the counted reasons;
+        400 unless 2 to 4 distinct finished, valid runs."""
+        ids = [r.strip() for r in runs.split(",") if r.strip()]
+        if not 2 <= len(ids) <= MAX_REPORTED:
+            raise HTTPException(400, f"a comparison report takes 2 to {MAX_REPORTED} runs")
+        if len(set(ids)) != len(ids):
+            raise HTTPException(400, "a run is listed twice")
+        out = []
+        for run_id in ids:
+            info, facts, stored = report_facts(run_id, settings)
+            if info.invalid:
+                raise HTTPException(400, f"run {run_id} is invalid: too many lost decisions")
+            with _reader(settings) as conn:
+                series = readers.index_series(conn, run_id)
+            body = ComparedRun(
+                run=info,
+                index=IndexSeries(all=[(p.tick, p.value) for p in series]),
+                summary=IndexSummaries(all=ScopeSummary(**asdict(readers.summarise_index(series)))),
+                report=_report_body(run_id, facts, stored, *report_state(info, settings)),
+                upset_ever=facts.upset_ever,
+            )
+            out.append((info, facts, body))
+        reasons = report.compare_reasons([(i.name or i.run_id, f) for i, f, _ in out])
+        return ",".join(sorted(ids)), out, reasons
+
+    def compare_state(infos: list[RunInfo], settings: Settings) -> tuple[str, str | None]:
+        if any(i.decider != "live" or not i.model for i in infos):
+            return "no_ai", COMPARE_NO_AI_NOTE
+        if not jobs.live_key_set(settings):
+            return "no_key", NO_KEY_NOTE
+        return "can_write", None
+
+    def compare_body(
+        key: str, out: list, reasons: list[str], state: str, note: str | None, settings: Settings
+    ) -> CompareReport:
+        with _reader(settings) as conn:
+            stored = readers.stored_compare_report(conn, key)
+        return CompareReport(
+            runs=[body for _, _, body in out],
+            reasons=reasons,
+            analysis=None if stored is None else _compare_analysis(stored),
+            analysis_state="ready" if stored is not None else state,
+            note=None if stored is not None else note,
+        )
+
+    @app.get("/api/compare/report", response_model=CompareReport)
+    def get_compare_report(runs: str, settings: SettingsDep) -> CompareReport:
+        """2 to 4 finished runs' facts side by side (`runs=a,b`), with the written comparison
+        if one was made. No AI call."""
+        key, out, reasons = compare_facts(runs, settings)
+        state = compare_state([i for i, _, _ in out], settings)
+        return compare_body(key, out, reasons, *state, settings)
+
+    @app.post("/api/compare/report/analysis", response_model=CompareReport)
+    def write_compare_report(runs: str, settings: SettingsDep) -> CompareReport:
+        """Write the comparison with one call to the first run's model, keep it under the
+        sorted run ids and return the report; a kept one comes back with no call. Runs
+        without AI, a missing key or a failed call return the facts with a note."""
+        with report_lock:
+            key, out, reasons = compare_facts(runs, settings)
+            infos = [i for i, _, _ in out]
+            state, note = compare_state(infos, settings)
+            served = compare_body(key, out, reasons, state, note, settings)
+            if served.analysis is not None or state != "can_write":
+                return served
+            api_key, model = settings.openrouter_api_key, infos[0].model
+            assert api_key is not None and model is not None
+            plans = [(i.run_id, i.name or i.run_id, f) for i, f, _ in out]
+            try:
+                with OpenRouterProvider(
+                    api_key.get_secret_value(),
+                    model,
+                    config=ClientConfig.from_settings(settings),
+                    transport=app.state.report_transport,
+                ) as provider:
+                    analysis, cost = report.write_comparison(
+                        plans,
+                        reasons,
+                        lambda messages, name, schema: provider.complete_json(
+                            messages,
+                            name,
+                            schema,
+                            max_tokens=report.COMPARE_MAX_TOKENS,
+                            temperature=report.ANALYSIS_TEMPERATURE,
+                        ),
+                    )
+            except (ProviderError, report.AnalysisError) as e:
+                why = (
+                    f"The written comparison could not be made ({e}). Nothing was kept; try again."
+                )
+                return compare_body(key, out, reasons, "failed", why, settings)
+            with closing(connect_writer(_db_path(settings))) as writer:
+                save_compare_report(writer, key, model, analysis.model_dump_json(), cost)
+            return compare_body(key, out, reasons, "ready", None, settings)
 
     return app
 

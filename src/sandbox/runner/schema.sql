@@ -274,3 +274,13 @@ CREATE TABLE IF NOT EXISTS run_reports (
     analysis_json TEXT NOT NULL,
     cost          REAL
 );
+
+-- The comparison report's written analysis, kept like run_reports and keyed by the compared
+-- run ids, sorted and joined with commas. Added 2026-11-25, also without a version bump.
+CREATE TABLE IF NOT EXISTS compare_reports (
+    run_ids       TEXT PRIMARY KEY,
+    created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    model         TEXT NOT NULL,
+    analysis_json TEXT NOT NULL,
+    cost          REAL
+);

@@ -106,6 +106,16 @@ def test_a_stored_run_can_be_renamed_and_cleared(two_runs):
     assert client.patch(f"/api/runs/{second}", json={"name": ""}).status_code == 422
 
 
+def test_a_finished_run_can_be_deleted_with_all_its_rows(client):
+    """DELETE removes the run and everything stored with it; a second delete is 404."""
+    run_id = start(client, ticks=4)
+    assert wait_for(client, run_id)["status"] == "complete"
+    assert client.delete(f"/api/runs/{run_id}").status_code == 204
+    assert client.get(f"/api/runs/{run_id}").status_code == 404
+    assert all(r["run_id"] != run_id for r in client.get("/api/runs").json())
+    assert client.delete(f"/api/runs/{run_id}").status_code == 404
+
+
 def test_a_name_cleared_during_the_run_stays_cleared(client):
     """A run named at the start, cleared while it runs (after the name was saved), then
     stopped; expected: the stored run has no name."""

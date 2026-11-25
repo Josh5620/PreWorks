@@ -84,9 +84,14 @@ class RunFacts:
     upset_further: int  # upset residents living beyond every disruption's reach
     disruptions: list[DisruptionFact]
     quotes: list[QuoteFact]
+    upset_ever: int = 0  # residents upset at some point in the run
 
 
 # --- Facts ------------------------------------------------------------------------------
+
+
+def _manhattan(a: int, b: int, width: int) -> int:
+    return abs(a % width - b % width) + abs(a // width - b // width)
 
 
 def _nearest_street(tile: int, width: int, streets: Mapping[int, str]) -> str | None:
@@ -153,8 +158,7 @@ def run_facts(
     def lives_near(agent: int) -> bool:
         h = buildings[homes[agent]]
         return any(
-            abs(h % width - t % width) + abs(h // width - t // width)
-            <= burden.stimulus_radius(sev, reach)
+            _manhattan(h, t, width) <= burden.stimulus_radius(sev, reach)
             for sev, tiles in sites
             for t in tiles
         )
@@ -178,6 +182,14 @@ def run_facts(
         key=lambda s: (-s.upset, -s.upset / s.residents, -s.mean_peak, s.name),
     )
 
+    reach_record = summary.config.get("reach")
+    run_reach = burden.Reach(**reach_record) if reach_record else burden.WIDE_REACH
+    anchors_of = {
+        a: (buildings[h], buildings[w])
+        for a, h, w in conn.execute(
+            "SELECT agent_id, home_place, work_place FROM agents WHERE run_id = ?", (run_id,)
+        )
+    }
     disruptions = []
     rows = conn.execute(
         "SELECT disruption_id, kind, severity, start_tick, duration, tiles_json, place_id"
@@ -195,15 +207,25 @@ def run_facts(
             where = streets.get(tiles[len(tiles) // 2]) or _nearest_street(
                 tiles[len(tiles) // 2], width, streets
             )
-        reached, upset = conn.execute(
-            "SELECT COUNT(*), COALESCE(SUM(m >= ?), 0) FROM (SELECT MAX(burden) AS m"
-            " FROM agent_ticks WHERE run_id = ? AND tick BETWEEN ? AND ? AND agent_id IN"
-            " (SELECT agent_id FROM stimuli WHERE run_id = ? AND disruption_id = ?)"
-            " GROUP BY agent_id)",
-            (UPSET, run_id, start, end, run_id, d_id),
-        ).fetchone()
+        # Reached by distance from home or work, as the engine measures it; the stimuli table
+        # keeps only each resident's strongest disruption, which hides overlapping ones.
+        site = tiles or ([buildings[place_id]] if place_id in buildings else [])
+        radius = burden.stimulus_radius(severity, run_reach)
+        reached = {
+            a
+            for a, anchors in anchors_of.items()
+            if any(_manhattan(x, t, width) <= radius for x in anchors for t in site)
+        }
+        window = dict(
+            conn.execute(
+                "SELECT agent_id, MAX(burden) FROM agent_ticks WHERE run_id = ?"
+                " AND tick BETWEEN ? AND ? GROUP BY agent_id",
+                (run_id, start, end),
+            )
+        )
+        upset = sum(window.get(a, 0.0) >= UPSET for a in reached)
         disruptions.append(
-            DisruptionFact(d_id, kind, severity, where, start, end, reached, int(upset))
+            DisruptionFact(d_id, kind, severity, where, start, end, len(reached), upset)
         )
 
     # Time lost in traffic, per resident per day, on days with a disruption up and without.
@@ -234,6 +256,7 @@ def run_facts(
         upset_further=upset_further,
         disruptions=disruptions,
         quotes=[quote_of[a] for a in ranked[:QUOTE_SAMPLE]],
+        upset_ever=sum(p >= UPSET for p in peaks.values()),
     )
 
 
@@ -398,3 +421,171 @@ def write_analysis(facts: RunFacts, ask: Ask) -> tuple[Analysis, float | None]:
     """One call through `ask(messages, schema_name, schema)`, checked."""
     text, cost = ask(messages_for(facts), "run_report", ANALYSIS_SCHEMA)
     return parse_analysis(text, facts), cost
+
+
+# --- Comparing runs ---------------------------------------------------------------------
+
+COMPARE_MAX_TOKENS = 900
+
+
+def overlap_ticks(disruptions: Sequence[DisruptionFact]) -> list[int]:
+    """The ticks at which two or more of a run's disruptions were up at once."""
+    if len(disruptions) < 2:
+        return []
+    ticks = range(min(d.start_tick for d in disruptions), max(d.end_tick for d in disruptions) + 1)
+    return [t for t in ticks if sum(d.start_tick <= t <= d.end_tick for d in disruptions) >= 2]
+
+
+def _days(ticks: Sequence[int]) -> str:
+    a, b = day_of(ticks[0]), day_of(ticks[-1])
+    return f"day {a}" if a == b else f"days {a} to {b}"
+
+
+def compare_reasons(runs: Sequence[tuple[str, RunFacts]]) -> list[str]:
+    """Plain sentences counted from the runs' facts, no AI: the highest run against the lowest
+    on each measure, whether each run's disruptions overlapped, and whom they reached."""
+    out = []
+
+    def gap(what: str, value: Callable[[RunFacts], float | None], fmt: str) -> None:
+        known = [(n, value(f)) for n, f in runs if value(f) is not None]
+        if len(known) < 2:
+            return
+        (hi, a), (lo, b) = max(known, key=lambda x: x[1]), min(known, key=lambda x: x[1])
+        if f"{a:{fmt}}" == f"{b:{fmt}}":
+            out.append(f"{what}: {a:{fmt}} in every run.")
+        else:
+            out.append(
+                f"{what}: {a:{fmt}} in “{hi}” against {b:{fmt}} in “{lo}”, {a - b:{fmt}} more."
+            )
+
+    gap("Peak index (of 100)", lambda f: f.peak_index, ".0f")
+    gap("Average index (of 100)", lambda f: f.mean_index, ".1f")
+    gap("Residents upset at the worst moment", lambda f: f.upset_at_peak, "d")
+    gap("Residents upset at some point", lambda f: f.upset_ever, "d")
+    gap("Time lost on disrupted days (steps per resident a day)", lambda f: f.lost_disrupted, ".1f")
+    for name, f in runs:
+        both = overlap_ticks(f.disruptions)
+        if both:
+            out.append(
+                f"In “{name}”, disruptions were up at the same time for {len(both)}"
+                f" quarter-days ({_days(both)})."
+            )
+        elif len(f.disruptions) > 1:
+            out.append(f"In “{name}”, the disruptions never overlapped in time.")
+    for name, f in runs:
+        if f.disruptions:
+            each = [str(d.reached) for d in f.disruptions]
+            each_text = each[0] if len(each) == 1 else ", ".join(each[:-1]) + " and " + each[-1]
+            s = "" if len(each) == 1 else "s"
+            out.append(f"In “{name}”, {len(each)} disruption{s} reached {each_text} residents.")
+    return out
+
+
+class PlanRating(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    run_id: str
+    rating: int = Field(ge=1, le=5)
+    reason: str = Field(min_length=1, max_length=300)
+
+
+class CompareAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    headline: str = Field(min_length=1, max_length=250)
+    what_differed: str = Field(min_length=1, max_length=1500)
+    suggestions: list[str] = Field(min_length=3)
+    ratings: list[PlanRating]
+
+
+COMPARE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["headline", "what_differed", "suggestions", "ratings"],
+    "properties": {
+        "headline": {"type": "string"},
+        "what_differed": {"type": "string"},
+        "suggestions": {"type": "array", "items": {"type": "string"}},
+        "ratings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["run_id", "rating", "reason"],
+                "properties": {
+                    "run_id": {"type": "string"},
+                    "rating": {"type": "integer"},
+                    "reason": {"type": "string"},
+                },
+            },
+        },
+    },
+}
+
+COMPARE_SYSTEM = (
+    "You write the short written part of a planning report that compares plans of road"
+    " disruptions, each tried out on a simulated town of residents. You are given facts"
+    " counted from each simulation and a few things residents actually said. Use only these"
+    " facts and quotes: never invent a number, a street, a place or a person. Write plain,"
+    " everyday English for a town planner. Reply with JSON only."
+)
+
+COMPARE_TASK = (
+    "Write:\n"
+    "- headline: one sentence naming the plan that did better and by how much, from the"
+    " numbers.\n"
+    "- what_differed: 2 to 4 sentences on why the plans differed, from the facts: where the"
+    " disruptions were and how many residents they reached, whether they overlapped in time,"
+    " time lost in traffic, and what residents said.\n"
+    "- suggestions: exactly 3 short, concrete things the planner could do, one sentence each.\n"
+    "- ratings: one entry per plan's run_id: rating 1 to 5 for how acceptable the plan is to"
+    " residents (5 = residents would accept it, 1 = residents would not), and a reason under"
+    " 20 words.\n"
+    "Call each plan by its name."
+)
+
+
+def compare_prompt(runs: Sequence[tuple[str, str, RunFacts]], reasons: Sequence[str]) -> dict:
+    """The runs' facts as the model is shown them: each plan's report facts, plus the
+    counted differences."""
+    return {
+        "plans": [
+            {
+                "run_id": run_id,
+                "name": name,
+                **prompt_facts(f),
+                "residents_upset_at_some_point": f.upset_ever,
+                "what_the_most_upset_residents_said": [
+                    {"street": q.street, "upset_out_of_10": round(q.peak * 10), "said": q.text}
+                    for q in f.quotes[:4]
+                ],
+            }
+            for run_id, name, f in runs
+        ],
+        "differences_counted": list(reasons),
+    }
+
+
+def write_comparison(
+    runs: Sequence[tuple[str, str, RunFacts]], reasons: Sequence[str], ask: Ask
+) -> tuple[CompareAnalysis, float | None]:
+    """One call through `ask(messages, schema_name, schema)`, checked: 3 suggestions and one
+    rating per run, in the runs' order; else AnalysisError."""
+    body = json.dumps(compare_prompt(runs, reasons), ensure_ascii=False, separators=(",", ":"))
+    messages = [
+        {"role": "system", "content": COMPARE_SYSTEM},
+        {"role": "user", "content": f"Facts:\n{body}\n\n{COMPARE_TASK}"},
+    ]
+    text, cost = ask(messages, "compare_report", COMPARE_SCHEMA)
+    try:
+        analysis = CompareAnalysis.model_validate_json(text)
+    except ValidationError as e:
+        raise AnalysisError(f"the reply did not fit the report ({e.error_count()} problems)") from e
+    want = [run_id for run_id, _, _ in runs]
+    by_id = {r.run_id: r for r in analysis.ratings}
+    if sorted(by_id) != sorted(want) or len(analysis.ratings) != len(want):
+        raise AnalysisError("the reply did not rate each plan once")
+    return analysis.model_copy(
+        update={
+            "suggestions": [s.strip() for s in analysis.suggestions[:3]],
+            "ratings": [by_id[i] for i in want],
+        }
+    ), cost

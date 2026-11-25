@@ -7,8 +7,9 @@ import NewRunPage from './pages/NewRunPage';
 import ViewerPage from './pages/ViewerPage';
 import ComparePage from './pages/ComparePage';
 import ReportPage from './pages/ReportPage';
+import ComparisonReportPage from './pages/ComparisonReportPage';
 
-const TITLES = { runs: 'Runs', new: 'New run', run: 'Viewer', compare: 'Compare runs', report: 'Run report' } as const;
+const TITLES = { runs: 'Runs', new: 'New run', run: 'Viewer', compare: 'Compare runs', report: 'Run report', compareReport: 'Comparison report' } as const;
 
 /** The app shell: the dark top bar and one screen, chosen by the URL hash. */
 export default function App() {
@@ -33,6 +34,9 @@ export default function App() {
       break;
     case 'compare':
       page = <ComparePage initial={route.runs} />;
+      break;
+    case 'compareReport':
+      page = <ComparisonReportPage key={route.runs.join(',')} runIds={route.runs} />;
       break;
   }
   return (

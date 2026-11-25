@@ -32,10 +32,10 @@ ERD_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "gen_erd.py"
 TABLES = {
     "schema_meta", "runs", "agents", "places", "disruptions", "agent_ticks", "stimuli",
     "index_series", "frames", "checkpoints", "decisions", "memories", "triggers",
-    "run_reports",
+    "run_reports", "compare_reports",
 }  # fmt: skip
 # Tables a run writes rows to; a report is written later, on request.
-RUN_TABLES = sorted(TABLES - {"schema_meta", "runs", "run_reports"})
+RUN_TABLES = sorted(TABLES - {"schema_meta", "runs", "run_reports", "compare_reports"})
 
 
 @pytest.fixture

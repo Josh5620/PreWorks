@@ -30,7 +30,7 @@
 /* ---------- band: run plate and its details ---------- */
 .platewrap {
   position: relative;
-  min-width: 0;
+  min-width: 180px; /* never collapse to an empty box on a narrow screen */
 }
 button.runplate {
   color: #fff;

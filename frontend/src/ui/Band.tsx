@@ -41,7 +41,7 @@ export function Band({ route, extra }: { route: Route; extra: ReactNode }) {
             Viewer
           </a>
         )}
-        <a href={href({ name: 'compare', runs: [] })} aria-current={route.name === 'compare' ? 'page' : undefined}>
+        <a href={href({ name: 'compare', runs: [] })} aria-current={route.name === 'compare' || route.name === 'compareReport' ? 'page' : undefined}>
           Compare
         </a>
       </nav>

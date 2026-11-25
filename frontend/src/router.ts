@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 /** The screens, addressed by the URL hash so reload, back and links all work. */
 export type Route =
@@ -6,7 +7,8 @@ export type Route =
   | { name: 'new'; from: string | null }
   | { name: 'run'; id: string }
   | { name: 'report'; id: string }
-  | { name: 'compare'; runs: string[] };
+  | { name: 'compare'; runs: string[] }
+  | { name: 'compareReport'; runs: string[] };
 
 export function parseRoute(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?');
@@ -17,7 +19,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'runs' && parts[1]) return { name: 'run', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'compare') {
     const runs = (params.get('runs') ?? '').split(',').filter(Boolean);
-    return { name: 'compare', runs };
+    return parts[1] === 'report' ? { name: 'compareReport', runs } : { name: 'compare', runs };
   }
   return { name: 'runs' };
 }
@@ -34,6 +36,8 @@ export function href(route: Route): string {
       return `#/runs/${encodeURIComponent(route.id)}/report`;
     case 'compare':
       return route.runs.length ? `#/compare?runs=${route.runs.map(encodeURIComponent).join(',')}` : '#/compare';
+    case 'compareReport':
+      return `#/compare/report?runs=${route.runs.map(encodeURIComponent).join(',')}`;
   }
 }
 
@@ -44,7 +48,13 @@ export function go(route: Route): void {
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const on = () => setRoute(parseRoute(window.location.hash));
+    const on = () => {
+      const next = parseRoute(window.location.hash);
+      // a short cross-fade between screens where the browser supports view transitions
+      // a quick second click skips the first fade; that is expected, not an error
+      if (document.startViewTransition) document.startViewTransition(() => flushSync(() => setRoute(next))).ready.catch(() => {});
+      else setRoute(next);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);

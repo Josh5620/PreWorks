@@ -1,6 +1,7 @@
 // Typed client for the sandbox API. Vite proxies /api to the backend on port 8000.
 import type {
   AgentState,
+  CompareReport,
   CompareResult,
   CompareRun,
   DecisionEntry,
@@ -22,6 +23,7 @@ import type {
 
 export type {
   AgentState,
+  CompareReport,
   CompareResult,
   CompareRun,
   DecisionEntry,
@@ -141,6 +143,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(response.status, message);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
@@ -261,6 +264,10 @@ export function renameRun(runId: string, name: string | null): Promise<RunStatus
   });
 }
 
+export function deleteRun(runId: string): Promise<void> {
+  return request<void>(`/api/runs/${encodeURIComponent(runId)}`, { method: 'DELETE' });
+}
+
 export function fetchResident(runId: string, agentId: number): Promise<ResidentDetail> {
   return request<ResidentDetail>(`/api/runs/${encodeURIComponent(runId)}/residents/${agentId}`);
 }
@@ -268,6 +275,16 @@ export function fetchResident(runId: string, agentId: number): Promise<ResidentD
 export function compareRuns(runIds: string[]): Promise<CompareResult> {
   const query = runIds.map((id) => `runs=${encodeURIComponent(id)}`).join('&');
   return request<CompareResult>(`/api/compare?${query}`);
+}
+
+/** 2 to 4 finished runs side by side: counted facts, and the written comparison once made. */
+export function fetchCompareReport(runIds: string[]): Promise<CompareReport> {
+  return request<CompareReport>(`/api/compare/report?runs=${runIds.map(encodeURIComponent).join(',')}`);
+}
+
+/** Write the comparison (one AI call), or return the one already kept. */
+export function writeCompareReport(runIds: string[]): Promise<CompareReport> {
+  return request<CompareReport>(`/api/compare/report/analysis?runs=${runIds.map(encodeURIComponent).join(',')}`, { method: 'POST' });
 }
 
 /** Where the browser downloads a run's data from. */

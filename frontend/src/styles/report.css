@@ -356,6 +356,82 @@ table.data.feas td.why {
   size: A4;
   margin: 12mm;
 }
+/* comparison report */
+.sheet {
+  min-width: 0;
+}
+table.data.cmpnum thead th {
+  white-space: normal;
+}
+.chartkey {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.ckey {
+  width: 28px;
+  height: 12px;
+  flex: none;
+}
+table.data.cmpnum {
+  margin-top: 12px;
+}
+table.data.cmpnum th[scope='row'] {
+  font-weight: 600;
+  text-align: left;
+}
+table.data.cmpnum td,
+table.data.cmpnum th {
+  padding: 9px 12px;
+  vertical-align: top;
+}
+table.data.cmpnum td .tiny {
+  display: block;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.runhead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+td.best {
+  font-weight: 700;
+}
+.besttag {
+  font: 400 12px var(--ui);
+  color: var(--ink-3);
+}
+.reasons {
+  margin-top: 12px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font: 400 14px/1.5 var(--ui);
+  max-width: 80ch;
+}
+.cmpruns {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 24px 32px;
+}
+.cmprun {
+  min-width: 0;
+}
+.cmprun h3 {
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.cmprun .quote > .tiny {
+  margin-bottom: 6px;
+}
+
 @media print {
   .band,
   .noprint {

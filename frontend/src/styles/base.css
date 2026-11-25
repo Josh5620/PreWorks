@@ -1,3 +1,14 @@
+/* page switch: a short cross-fade (view transitions), off for reduced motion */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
 * {
   box-sizing: border-box;
   margin: 0;

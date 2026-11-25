@@ -410,6 +410,46 @@ class RunReport(_Model):
     note: str | None
 
 
+class CompareRating(_Model):
+    run_id: str
+    rating: int = Field(ge=1, le=5, description="5 = residents would accept it, 1 = would not.")
+    reason: str
+
+
+class CompareAnalysis(_Model):
+    """The AI's written comparison, made once per set of runs and kept."""
+
+    headline: str
+    what_differed: str
+    suggestions: list[str]
+    ratings: list[CompareRating]
+    model: str
+    created_at: str
+
+
+class ComparedRun(_Model):
+    """One compared run: its identity and index (as in `CompareRun`), its report facts, and
+    how many residents were upset at some point."""
+
+    run: RunInfo
+    index: IndexSeries
+    summary: IndexSummaries
+    report: RunReport
+    upset_ever: int = Field(ge=0, description="Residents whose upset reached 0.5 at any tick.")
+
+
+class CompareReport(_Model):
+    """`GET /api/compare/report?runs=a,b`: 2 to 4 finished runs' facts side by side, plain
+    counted differences, and the written comparison once made (`POST .../analysis`), with
+    the same `analysis_state` values as `RunReport`."""
+
+    runs: list[ComparedRun]
+    reasons: list[str] = Field(description="Differences counted from the facts, no AI.")
+    analysis: CompareAnalysis | None
+    analysis_state: ReportState
+    note: str | None
+
+
 # The models the TypeScript types are generated from, in output order.
 EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     MapPlace,
@@ -440,4 +480,8 @@ EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     ReportRating,
     ReportAnalysis,
     RunReport,
+    CompareRating,
+    CompareAnalysis,
+    ComparedRun,
+    CompareReport,
 )

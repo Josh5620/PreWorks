@@ -51,7 +51,7 @@ function TimeBar(p: Props) {
   const { w } = useSize(() => wrap.current, 700);
   const [hover, setHover] = useState<{ x: number; y: number; t: number } | null>(null);
 
-  const span = w - X0 - PAD_R;
+  const span = Math.max(0, w - X0 - PAD_R); // the box can measure 0 wide mid-layout
   const cx = (t: number) => X0 + (t / p.nTicks) * span;
   const max = useMemo(() => {
     const top = Math.max(0, ...p.index);

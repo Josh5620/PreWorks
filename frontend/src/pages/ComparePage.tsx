@@ -300,6 +300,12 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                 <span className="lab">Disruption index, averaged over the run</span>
                 <p>{verdict(shown)}</p>
                 <span className="sub">The index is how upset the whole town is, from 0 to 100.</span>
+                <span>
+                  <a className="btn" href={href({ name: 'compareReport', runs: picked })}>
+                    <Icon name="report" small />
+                    Comparison report
+                  </a>
+                </span>
               </section>
               {diffs.length > 0 && (
                 <Note warn>

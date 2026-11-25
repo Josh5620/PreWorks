@@ -260,3 +260,101 @@ def test_a_file_from_before_the_report_still_opens(runs, tmp_path):
         assert readers.run_summary(conn, run_id) is not None
     with closing(db.connect_writer(old)) as conn:
         assert db.has_table(conn, "run_reports") and db.schema_version(conn) == db.SCHEMA_VERSION
+
+
+# --- The comparison report ----------------------------------------------------------------
+
+
+def compare_reply(*run_ids):
+    analysis = {
+        "headline": "The second plan upset fewer residents",
+        "what_differed": "The first plan's roadblock sat on a busy street.",
+        "suggestions": ["Warn residents.", "Open a detour.", "Shorten it.", "Extra"],
+        "ratings": [{"run_id": r, "rating": 3, "reason": "Mixed."} for r in run_ids],
+    }
+    return {
+        "model": MODEL,
+        "choices": [{"message": {"content": json.dumps(analysis)}}],
+        "usage": {"cost": 0.015},
+    }
+
+
+def test_the_comparison_counts_each_runs_facts_and_the_differences(runs):
+    """Each run's facts are its own report's; upset at some point is counted from its rows;
+    the reasons name the higher peak. A run without AI means no written comparison and no
+    call."""
+    client, db_path, scripted, rule = runs
+    fake = FakeModel()
+    client.app.state.report_transport = httpx.MockTransport(fake)
+    body = client.get(f"/api/compare/report?runs={scripted},{rule}").json()
+    assert [r["run"]["run_id"] for r in body["runs"]] == [scripted, rule]
+    for r in body["runs"]:
+        alone = client.get(f"/api/runs/{r['run']['run_id']}/report").json()
+        assert r["report"]["mean_index"] == alone["mean_index"]
+        assert r["report"]["disruptions"] == alone["disruptions"]
+        with readers.open_reader(db_path) as conn:
+            (ever,) = conn.execute(
+                "SELECT COUNT(*) FROM (SELECT MAX(burden) AS m FROM agent_ticks WHERE run_id = ?"
+                " GROUP BY agent_id) WHERE m >= 0.5",
+                (r["run"]["run_id"],),
+            ).fetchone()
+        assert r["upset_ever"] == ever
+    assert any(x.startswith("Peak index") for x in body["reasons"])
+    assert body["analysis_state"] == "no_ai" and "without AI" in body["note"]
+    again = client.post(f"/api/compare/report/analysis?runs={scripted},{rule}").json()
+    assert again["analysis_state"] == "no_ai" and fake.sent == []
+
+
+def test_overlap_counts_the_ticks_two_disruptions_share():
+    d = report.DisruptionFact
+    assert report.overlap_ticks([d(0, "roadblock", 1, None, 2, 5, 0, 0)]) == []
+    both = [d(0, "roadblock", 1, None, 2, 5, 0, 0), d(1, "roadblock", 1, None, 4, 9, 0, 0)]
+    assert report.overlap_ticks(both) == [4, 5]
+
+
+def test_the_comparison_is_written_once_kept_and_served_again(tmp_path):
+    """One call, kept under the sorted run ids: asking again, in either order, makes no
+    call. A reply that does not rate each plan keeps nothing."""
+    db_path = tmp_path / "sandbox.db"
+    with make_client(db_path) as client:
+        a = finished(client, decider="scripted")
+        b = finished(client, decider="scripted", seed=2)
+        as_live(db_path, a)
+        as_live(db_path, b)
+        url = f"/api/compare/report?runs={a},{b}"
+        assert client.get(url).json()["analysis_state"] == "can_write"
+
+        fake = FakeModel(compare_reply(a), compare_reply(b, a))
+        client.app.state.report_transport = httpx.MockTransport(fake)
+        failed = client.post(f"/api/compare/report/analysis?runs={a},{b}").json()
+        assert failed["analysis_state"] == "failed" and "Nothing was kept" in failed["note"]
+
+        body = client.post(f"/api/compare/report/analysis?runs={a},{b}").json()
+        assert body["analysis_state"] == "ready" and len(fake.sent) == 2
+        analysis = body["analysis"]
+        assert [r["run_id"] for r in analysis["ratings"]] == [a, b]
+        assert len(analysis["suggestions"]) == 3 and analysis["model"] == MODEL
+        prompt = fake.sent[-1]["messages"][1]["content"]
+        assert a in prompt and b in prompt and body["reasons"][0] in prompt
+
+        assert client.post(f"/api/compare/report/analysis?runs={b},{a}").json()["analysis"] == (
+            analysis
+        )
+        assert client.get(f"/api/compare/report?runs={b},{a}").json()["analysis"] == analysis
+        assert len(fake.sent) == 2
+    with make_client(db_path) as client:  # kept across a restart
+        assert client.get(url).json()["analysis"] == analysis
+
+
+def test_a_comparison_needs_two_to_four_finished_runs(runs, tmp_path):
+    client, db_path, scripted, rule = runs
+    assert client.get(f"/api/compare/report?runs={scripted}").status_code == 400
+    assert client.get(f"/api/compare/report?runs={scripted},{scripted}").status_code == 400
+    assert client.get(f"/api/compare/report?runs={scripted},run-nope").status_code == 404
+    copy = tmp_path / "copy.db"
+    with closing(sqlite3.connect(db_path)) as src, closing(sqlite3.connect(copy)) as dst:
+        src.backup(dst)
+        dst.execute("UPDATE runs SET status = 'stopped' WHERE run_id = ?", (rule,))
+        dst.commit()
+    with make_client(copy) as other:
+        assert other.get(f"/api/compare/report?runs={scripted},{rule}").status_code == 409

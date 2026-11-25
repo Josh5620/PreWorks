@@ -320,3 +320,40 @@ export interface RunReport {
   analysis_state: "ready" | "can_write" | "no_ai" | "no_key" | "failed";
   note: string | null;
 }
+
+export interface CompareRating {
+  run_id: string;
+  /** 5 = residents would accept it, 1 = would not. */
+  rating: number;
+  reason: string;
+}
+
+/** The AI's written comparison, made once per set of runs and kept. */
+export interface CompareAnalysis {
+  headline: string;
+  what_differed: string;
+  suggestions: string[];
+  ratings: CompareRating[];
+  model: string;
+  created_at: string;
+}
+
+/** One compared run: its identity and index (as in `CompareRun`), its report facts, and how many residents were upset at some point. */
+export interface ComparedRun {
+  run: RunInfo;
+  index: IndexSeries;
+  summary: IndexSummaries;
+  report: RunReport;
+  /** Residents whose upset reached 0.5 at any tick. */
+  upset_ever: number;
+}
+
+/** `GET /api/compare/report?runs=a,b`: 2 to 4 finished runs' facts side by side, plain counted differences, and the written comparison once made (`POST .../analysis`), with the same `analysis_state` values as `RunReport`. */
+export interface CompareReport {
+  runs: ComparedRun[];
+  /** Differences counted from the facts, no AI. */
+  reasons: string[];
+  analysis: CompareAnalysis | null;
+  analysis_state: "ready" | "can_write" | "no_ai" | "no_key" | "failed";
+  note: string | null;
+}

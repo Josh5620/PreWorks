@@ -449,6 +449,10 @@ export default function ViewerPage({ runId }: { runId: string }) {
   useBandExtra(
     run ? (
       <>
+        <a className="onnavy line" href={href({ name: 'runs' })}>
+          <Icon name="back" small />
+          All runs
+        </a>
         <div className="platewrap">
           <button
             ref={details.button}

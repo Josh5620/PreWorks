@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchIndex, isOldTown, listRuns, plainError, renameRun, runLabel, type RunListItem } from '../api';
+import { deleteRun, fetchIndex, isOldTown, listRuns, plainError, renameRun, runLabel, type RunListItem } from '../api';
 import { useHealth } from '../lib/health';
 import { href } from '../router';
 import RunPreview, { RunFacts } from '../runs/RunPreview';
@@ -141,6 +141,17 @@ export default function RunsPage() {
       setRuns((rs) => rs?.map((r) => (r.run_id === updated.run_id ? updated : r)) ?? rs);
       say(name ? `Renamed to “${name}”.` : 'Name cleared.');
       setRenaming(null);
+    } catch (e) {
+      say(plainError((e as Error).message));
+    }
+  };
+  const remove = async (r: RunListItem, label: string) => {
+    if (!window.confirm(`Delete “${label}” for good? This can’t be undone.`)) return;
+    try {
+      await deleteRun(r.run_id);
+      setRuns((rs) => rs?.filter((x) => x.run_id !== r.run_id) ?? rs);
+      setPicked((p) => p.filter((x) => x !== r.run_id));
+      say(`Deleted “${label}”.`);
     } catch (e) {
       say(plainError((e as Error).message));
     }
@@ -434,6 +445,11 @@ export default function RunsPage() {
                             <a className="iconbtn" href={href({ name: 'new', from: r.run_id })} aria-label={`Reuse the settings of ${label}`} title="Reuse these settings">
                               <Icon small name="copy" />
                             </a>
+                            {!live && (
+                              <button type="button" className="iconbtn" aria-label={`Delete ${label}`} title="Delete" onClick={() => void remove(r, label)}>
+                                <Icon small name="trash" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

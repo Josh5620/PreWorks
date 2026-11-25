@@ -429,3 +429,15 @@ def stored_report(conn: sqlite3.Connection, run_id: str) -> StoredReport | None:
         "SELECT model, created_at, analysis_json FROM run_reports WHERE run_id = ?", (run_id,)
     ).fetchone()
     return None if row is None else StoredReport(*row)
+
+
+def stored_compare_report(conn: sqlite3.Connection, run_ids: str) -> StoredReport | None:
+    """A comparison's kept written analysis by its sorted run ids, or None (also for a file
+    from before the table)."""
+    if not db.has_table(_read_only(conn), "compare_reports"):
+        return None
+    row = conn.execute(
+        "SELECT model, created_at, analysis_json FROM compare_reports WHERE run_ids = ?",
+        (run_ids,),
+    ).fetchone()
+    return None if row is None else StoredReport(*row)

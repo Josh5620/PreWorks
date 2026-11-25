@@ -346,8 +346,8 @@ def connect_writer(path: Path) -> sqlite3.Connection:
             apply_schema(conn)
         _upgrade(conn, path)
         _check_version(conn, path)
-        if not has_table(conn, "run_reports"):
-            apply_schema(conn)  # a version 6 file from before the run report
+        if not all(has_table(conn, t) for t in ("run_reports", "compare_reports")):
+            apply_schema(conn)  # a version 6 file from before the run or comparison report
     except BaseException:
         conn.close()
         raise
@@ -451,6 +451,25 @@ def set_run_name(conn: sqlite3.Connection, run_id: str, name: str | None) -> Non
         raise KeyError(run_id)
 
 
+def delete_run(conn: sqlite3.Connection, run_id: str) -> None:
+    """Remove a stored run and every row that belongs to it, in one transaction."""
+    tables = [
+        t
+        for (t,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        if any(col[1] == "run_id" for col in conn.execute(f"PRAGMA table_info({t})"))
+    ]
+    with conn:
+        if conn.execute("DELETE FROM runs WHERE run_id = ?", (run_id,)).rowcount != 1:
+            raise KeyError(run_id)
+        for t in tables:
+            conn.execute(f"DELETE FROM {t} WHERE run_id = ?", (run_id,))
+        if has_table(conn, "compare_reports"):  # keyed by comma-joined run ids
+            conn.execute(
+                "DELETE FROM compare_reports WHERE ',' || run_ids || ',' LIKE '%,' || ? || ',%'",
+                (run_id,),
+            )
+
+
 def set_run_stats(
     conn: sqlite3.Connection,
     run_id: str,
@@ -513,6 +532,17 @@ def write_tick(
         _insert(conn, "memories", memory_rows, scope)
         _insert(conn, "checkpoints", [checkpoint], scope)
         conn.execute("DELETE FROM checkpoints WHERE run_id = ? AND tick < ?", (run_id, tick))
+
+
+def save_compare_report(
+    conn: sqlite3.Connection, run_ids: str, model: str, analysis_json: str, cost: float | None
+) -> None:
+    """Keep a comparison's written analysis under its sorted run ids; the first one stays."""
+    conn.execute(
+        "INSERT OR IGNORE INTO compare_reports (run_ids, model, analysis_json, cost)"
+        " VALUES (?, ?, ?, ?)",
+        (run_ids, model, analysis_json, cost),
+    )
 
 
 def save_report(
