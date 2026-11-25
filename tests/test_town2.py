@@ -4,7 +4,6 @@ import pytest
 
 from sandbox.domain.citymap import (
     TOWN2_HEIGHT,
-    TOWN2_SEEDS,
     TOWN2_WIDTH,
     CityMap,
     MapError,
@@ -104,7 +103,7 @@ def test_all_five_kinds_are_drawn_and_named_places_have_their_stated_kind():
     assert len(names) == len(set(names))
 
 
-@pytest.mark.parametrize("seed", TOWN2_SEEDS)
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 97, 123457])
 def test_every_arrangement_is_a_working_town(seed):
     """Same streets, buildings shuffled: connected, all kinds, named places kept, and every
     home within reach of a workplace."""
@@ -127,7 +126,7 @@ def test_build_map_dispatches_and_refuses_other_town2_settings():
     assert build_map("grid", 1, 31, 21, 10) == generate_map(1, 31, 21, 10)
     assert build_map("town2", 1, 41, 31, None) == CITY
     for bad in (
-        ("town2", 5, 41, 31, None),
+        ("town2", 0, 41, 31, None),
         ("town2", 1, 31, 21, None),
         ("town2", 1, 41, 31, 10),
         ("town3", 1, 41, 31, None),

@@ -4,7 +4,9 @@ import {
   describeRun,
   isOldTown,
   mapSeedOf,
-  TOWN_ARRANGEMENTS,
+  STREET_PLANS,
+  layoutOf,
+  randomMix,
   type Activation,
   type DisruptionKind,
   type DisruptionRequest,
@@ -40,7 +42,9 @@ export interface Draft {
   traffic: number | null;
   days: string;
   seed: string;
-  /** Which arrangement of the town's buildings, 1 to 4 (same streets). */
+  /** The street plan (map.layout). */
+  layout: string;
+  /** The building mix on that plan (map seed), random for each new run. */
   town: number;
   disruptions: DraftDisruption[];
   /** Disruptions left out because the copied run was on the old town. */
@@ -63,7 +67,8 @@ export function blankDraft(limit: number | null): Draft {
     traffic: null,
     days: '30',
     seed: String(Math.floor(Math.random() * 1_000_000)), // new people each run unless the user types a seed
-    town: 1 + Math.floor(Math.random() * TOWN_ARRANGEMENTS), // and the buildings shuffled
+    layout: STREET_PLANS[Math.floor(Math.random() * STREET_PLANS.length)].id, // a random street plan
+    town: randomMix(), // and a random building mix on it
     disruptions: [],
     dropped: 0,
     test: 'none',
@@ -89,7 +94,8 @@ export function draftFromRun(run: RunStatusResponse, limit: number | null): Draf
     traffic: old ? d.traffic : (c.n_traffic ?? 0),
     days: String(daysOf(c.n_ticks ?? run.n_ticks)),
     seed: String(c.seed ?? 1),
-    town: old ? 1 : mapSeedOf(c),
+    layout: old ? d.layout : layoutOf(c),
+    town: old ? d.town : mapSeedOf(c),
     dropped: old ? (c.disruptions ?? []).length : 0,
     disruptions: (old ? [] : (c.disruptions ?? [])).map((x, i) => ({
       key: i + 1,
@@ -161,6 +167,7 @@ export function toRequest(d: Draft): RunRequest {
   return {
     name: d.name.trim() || null,
     seed: num(d.seed),
+    map_layout: d.layout as RunRequest['map_layout'],
     map_seed: d.town,
     agents: num(d.agents),
     traffic: d.traffic,

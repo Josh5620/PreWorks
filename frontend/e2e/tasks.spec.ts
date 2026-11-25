@@ -20,8 +20,12 @@ const ROAD = 1;
 const SCREENS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'screens');
 
 /** The town new runs are made on. */
-async function mapFor(request: APIRequestContext): Promise<MapView> {
-  return (await request.get(`${API}/map`)).json();
+/** The map New Run shows: its street plan and the building mix its town line names. */
+async function mapFor(request: APIRequestContext, page: Page, layout: string): Promise<MapView> {
+  const line = (await page.locator('.townline').textContent()) ?? '';
+  const mix = /buildings mix (\d+)/.exec(line)?.[1];
+  if (!mix) throw new Error(`no building mix in "${line}"`);
+  return (await request.get(`${API}/map?layout=${layout}&seed=${mix}`)).json();
 }
 
 /** The road tile nearest a point (x, y) on the map. */
@@ -131,7 +135,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   page.on('pageerror', (e) => errors.push(e.message));
   const preview = page.getByRole('region', { name: 'Run preview' });
 
-  const firstMap = await mapFor(request);
+  // the scenarios below go straight to the API, which defaults to the original town, mix 1
+  const firstMap: MapView = await (await request.get(`${API}/map`)).json();
   await startScenario(request, 'Scenario A', centreRoad(firstMap));
   await startScenario(request, 'Scenario B', cornerRoad(firstMap));
   await expect
@@ -159,7 +164,13 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
   });
 
-  const map = await mapFor(request);
+  await test.step('1b. Pick the original street plan from the list of five', async () => {
+    const plan = page.getByLabel('Street plan');
+    await expect(plan.locator('option')).toHaveCount(5);
+    await plan.selectOption('town2');
+    await expect(page.locator('.townline')).toContainText(/^Original town, buildings mix \d+: 41 × 31 tiles/);
+  });
+  const map = await mapFor(request, page, 'town2');
 
   await test.step('2. Set the residents seed and keep 40 residents', async () => {
     await expect(page.locator('ol.steps > li')).toHaveCount(4);

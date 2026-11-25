@@ -408,7 +408,14 @@ def test_new_runs_use_the_fixed_town(client):
         assert run["config"]["map"] == {"layout": "town2", "seed": 1, "width": 41, "height": 31}
 
 
-@pytest.mark.parametrize("extra", [{"map_width": 31}, {"map_height": 21}, {"map_seed": 5}])
+def test_a_run_can_pick_a_street_plan_and_any_building_mix(client):
+    """A run on another street plan with a large map seed completes and records both."""
+    run = wait_for(client, start(client, disruptions=[], ticks=4, map_layout="staggered", map_seed=424242))
+    assert run["status"] == "complete"
+    assert run["config"]["map"] == {"layout": "staggered", "seed": 424242, "width": 41, "height": 31}
+
+
+@pytest.mark.parametrize("extra", [{"map_width": 31}, {"map_height": 21}, {"map_layout": "grid"}])
 def test_other_map_settings_are_refused_and_nothing_is_stored(client, extra):
     """New runs take no other town; expected: a 400 naming the setting, nothing created."""
     r = client.post("/api/runs", json={**SHORT, **extra})

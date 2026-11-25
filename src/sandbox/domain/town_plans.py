@@ -1,0 +1,188 @@
+"""The street plans a run can pick besides town2 (owner's picks, 2026-11-25).
+
+Same size and grammar as town2 (sandbox/domain/town2.py): 'A'-'Z' is a road tile of the street
+with that letter, '.' a building lot whose kind comes from the run's map seed, ' ' open ground.
+Every plan shares town2's ring road and its rounded corners; only the streets inside differ.
+The rows were drawn once by a script (lines, bends and roundabouts) and are kept as data.
+Street names are display data: only the API reads them and they never enter a prompt.
+
+Never edit a plan's rows once a run on it is stored (NFR-01); fingerprints are pinned in
+tests/test_town_plans.py.
+"""
+
+ROUNDABOUT_ROWS: tuple[str, ...] = (
+    "                                         ",
+    "                                         ",
+    "     RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRE    ",
+    "    WW.CC...........S.........A.....EE   ",
+    "   WW. .CC.        .S.       .A.    .EE  ",
+    "  WW.   .CC.       .S.       .A.     .E  ",
+    "  W.     .CC.      .S.       .A.     .E  ",
+    "  W........C........S.........A.     .E  ",
+    "  WMMMMMMMMMMMMMMMMMSOOOOOOOOOA.     .E  ",
+    "  W.........CC......S.........A.     .E  ",
+    "  W.        .CC.   .S.       .A.     .E  ",
+    "  W.         .CC.  .S.       .A.     .E  ",
+    "  W.          .CC. .S.       .A.     .E  ",
+    "  W.           .CC..S.       .A.     .E  ",
+    "  W..............C.KKK........A.......E  ",
+    "  WHHHHHHHHHHHHHHHHK KHHHHHHHHHHHHHHHHE  ",
+    "  W.......G........KKK......T.........E  ",
+    "  W.     .G.       .S.     .T.       .E  ",
+    "  W.     .G.       .S.     .T.       .E  ",
+    "  W.     .G.       .S.     .T.       .E  ",
+    "  W.     .G.       .S.     .T.       .E  ",
+    "  W.     .G.       .S.......T.........E  ",
+    "  W.     .G.       .SVVVVVVVTVVVVVVVVVE  ",
+    "  W.     .G.       .S.......T.........E  ",
+    "  W.     .G.       .S.     .T.       .E  ",
+    "  W.     .G.       .S.     .T.       .E  ",
+    "  WW.    .G.       .S.     .T.      .EE  ",
+    "   WW.....G.........S.......T.......EE   ",
+    "    WWBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEE    ",
+    "                                         ",
+    "                                         ",
+)
+
+HIGH_STREET_ROWS: tuple[str, ...] = (
+    "                                         ",
+    "                                         ",
+    "     RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRE    ",
+    "    WW.......S.............A........EE   ",
+    "   WW.      .S.           .A.       .EE  ",
+    "  WW.       .S.           .A.        .E  ",
+    "  W.        .S.           .A..........E  ",
+    "  W.        .S.           .APPPPPPPPPPE  ",
+    "  W.        .S.           .A..........E  ",
+    "  W.     ....S.....       .A.        .E  ",
+    "  W.   ..HHHHHHHHHH.      .A.        .E  ",
+    "  W. ..HHG........HH.     .A.        .E  ",
+    "  W..HHH.G.       .HH.    .A.       ..E  ",
+    "  WHHH...G.        .HH.   .A.     ..HHE  ",
+    "  WH..  .G.        .THH.  .A......HHH.E  ",
+    "  W.    .G.        .T.HH...A.QQQHHH...E  ",
+    "  W.    .G.        .T..HHHHHHQ QH..  .E  ",
+    "  W.    .G.        .T. ......QQQ.X.  .E  ",
+    "  W.    .G.        .T.       ....X.  .E  ",
+    "  W.    .G.        .T.          .X.  .E  ",
+    "  W......G.        .T.          .X.  .E  ",
+    "  WMMMMMMG.        .T............X.  .E  ",
+    "  W......G.        .TVVVVVVVVVVVVX.  .E  ",
+    "  W.    .G.        .T............X.  .E  ",
+    "  W.    .G.        .T.          .X.  .E  ",
+    "  W.    .G.        .T.          .X.  .E  ",
+    "  WW.   .G.        .T.          .X. .EE  ",
+    "   WW....G..........T............X..EE   ",
+    "    WWBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEE    ",
+    "                                         ",
+    "                                         ",
+)
+
+INNER_LOOP_ROWS: tuple[str, ...] = (
+    "                                         ",
+    "                                         ",
+    "     RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRE    ",
+    "    WW.C............S...............EE   ",
+    "   WW..CC.         .S.              .EE  ",
+    "  WW.  .C.         .S.               .E  ",
+    "  W.   .CC.        .S.               .E  ",
+    "  W.    .C.        .S.               .E  ",
+    "  W.    .CC. .......S........        .E  ",
+    "  W.     .C..LLLLLLLSLLLLLLLL.       .E  ",
+    "  W.     .CCLL..............LL.      .E  ",
+    "  W.      .CL.              .L.      .E  ",
+    "  W.      .L.               .L.      .E  ",
+    "  W.      .L.               .L.      .E  ",
+    "  W........L.................L........E  ",
+    "  WUUUUUUUUUZZZZZZZZZZZZZZZZZYYYYYYYYYE  ",
+    "  W........L.................L........E  ",
+    "  W.      .L.               .L.      .E  ",
+    "  W.      .L.               .L.      .E  ",
+    "  W.      .LL.             .LDD.     .E  ",
+    "  W.       .LL.............LL.D.     .E  ",
+    "  W.        .LLLLLLLTLLLLLLL..DD.    .E  ",
+    "  W.         .......T.......  .D.    .E  ",
+    "  W.               .T.        .DD.   .E  ",
+    "  W.               .T.         .D.   .E  ",
+    "  W.               .T.         .DD.  .E  ",
+    "  WW.              .T.          .D. .EE  ",
+    "   WW...............T............DD.EE   ",
+    "    WWBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEE    ",
+    "                                         ",
+    "                                         ",
+)
+
+STAGGERED_ROWS: tuple[str, ...] = (
+    "                                         ",
+    "                                         ",
+    "     RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRE    ",
+    "    WW.....A...............C........EE   ",
+    "   WW.    .A.             .C.       .EE  ",
+    "  WW.     .A.             .C.        .E  ",
+    "  W.      .A.             .C.        .E  ",
+    "  W........A...............C..........E  ",
+    "  WNNNNNNNNANNNNNNSNNNNNNNNCNNNNXNNNNNE  ",
+    "  W...............S.............X.....E  ",
+    "  W.             .S.           .X.   .E  ",
+    "  W.             .S.           .X.   .E  ",
+    "  W.             .S.           .X.   .E  ",
+    "  W.             .S.           .X.   .E  ",
+    "  W...............S.............X.....E  ",
+    "  WHHHHHGHHHHHHHHHSHHHHHTHHHHHHHXJJHHHE  ",
+    "  W.....G...............T.........JJ..E  ",
+    "  W.   .G.             .T.        .JJ.E  ",
+    "  W.   .G.             .T.         .JJE  ",
+    "  W.   .G.             .T.          .JE  ",
+    "  W.   .G.             .T.           .E  ",
+    "  W.....G...............T.............E  ",
+    "  WVVVVVGVVVVVVOVVVVVVVVTVVVVVVYVVVVVVE  ",
+    "  W............O...............Y......E  ",
+    "  W.          .O.             .Y.    .E  ",
+    "  W.          .O.             .Y.    .E  ",
+    "  WW.         .O.             .Y.   .EE  ",
+    "   WW..........O...............Y....EE   ",
+    "    WWBBBBBBBBBBBBBBBBBBBBBBBBBBBBBEE    ",
+    "                                         ",
+    "                                         ",
+)
+
+# Street names by letter, shared by every plan (each plan uses its own subset).
+NAMES: dict[str, str] = {
+    "A": "Alder Street",
+    "B": "Brook Road",
+    "C": "Church Lane",
+    "D": "Dale Road",
+    "E": "East Road",
+    "G": "Green Lane",
+    "H": "High Street",
+    "J": "Juniper Way",
+    "K": "Kings Circle",
+    "L": "Linden Avenue",
+    "M": "Mill Lane",
+    "N": "North Road",
+    "O": "Orchard Close",
+    "P": "Park Road",
+    "Q": "Queens Circle",
+    "R": "Ridge Road",
+    "S": "Station Road",
+    "T": "Tanners Way",
+    "U": "Union Street",
+    "V": "Vale Road",
+    "W": "West Lane",
+    "X": "Weir Lane",
+    "Y": "Yew Street",
+    "Z": "Market Street",
+}
+
+# Layout id (stored in a run's map.layout) to its rows.
+PLANS: dict[str, tuple[str, ...]] = {
+    "roundabout": ROUNDABOUT_ROWS,
+    "highstreet": HIGH_STREET_ROWS,
+    "innerloop": INNER_LOOP_ROWS,
+    "staggered": STAGGERED_ROWS,
+}
+
+
+def street_tiles(layout: str) -> dict[int, str]:
+    """Road tile to street name, for the API."""
+    return {i: NAMES[ch] for i, ch in enumerate("".join(PLANS[layout])) if ch in NAMES}

@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from sandbox.api.schemas import RunRequest
-from sandbox.domain.citymap import TOWN2_HEIGHT, TOWN2_SEEDS, TOWN2_WIDTH, CityMap, build_map
+from sandbox.domain.citymap import TOWN2_HEIGHT, TOWN2_WIDTH, CityMap, build_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
 from sandbox.runner import readers
@@ -88,8 +88,8 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
             f"setup: new runs use the fixed {TOWN2_WIDTH} x {TOWN2_HEIGHT} town; leave out "
             + ", ".join(wrong)
         )
-    if body.map_seed is not None and body.map_seed not in TOWN2_SEEDS:
-        raise RequestError(f"setup: the town's arrangement (map_seed) is one of {TOWN2_SEEDS}")
+    if body.map_layout == "grid":
+        raise RequestError("setup: map_layout grid is the old town, kept for old runs; pick a street plan")
     live = body.decider == "live"
     if body.model is not None and not live:
         raise RequestError("setup: a model is named only for an AI model (live) run")
@@ -103,6 +103,7 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
         return RunConfig(
             seed=body.seed,
             map_seed=body.map_seed or 1,
+            map_layout=body.map_layout,
             n_agents=body.agents,
             n_traffic=body.traffic,
             n_ticks=body.ticks,

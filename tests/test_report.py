@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from sandbox.api.app import _town2_names, create_app
+from sandbox.api.app import _town_names, create_app
 from sandbox.domain.town2 import STREETS
 from sandbox.runner import db, readers, report
 from sandbox.runner.scenarios import ROADBLOCK_TILE
@@ -113,7 +113,7 @@ def test_the_facts_are_counted_from_the_stored_run(runs):
     client, db_path, run_id, _ = runs
     with readers.open_reader(db_path) as conn:
         summary = readers.run_summary(conn, run_id)
-        facts = report.run_facts(conn, summary, *_town2_names("town2"))
+        facts = report.run_facts(conn, summary, *_town_names("town2"))
         series = readers.index_series(conn, run_id)
         peak = max(series, key=lambda p: p.value)
         at_peak = readers.agent_rows(conn, run_id, peak.tick)
@@ -146,7 +146,7 @@ def test_each_street_carries_its_most_upset_speakers_words(runs):
     client, db_path, run_id, rule = runs
     with readers.open_reader(db_path) as conn:
         summary = readers.run_summary(conn, run_id)
-        facts = report.run_facts(conn, summary, *_town2_names("town2"))
+        facts = report.run_facts(conn, summary, *_town_names("town2"))
     quoted = [s for s in facts.streets if s.quote]
     assert quoted
     for s in quoted:
@@ -163,7 +163,7 @@ def test_streets_rank_only_homes_within_a_disruptions_reach(runs):
     client, db_path, run_id, _ = runs
     with readers.open_reader(db_path) as conn:
         summary = readers.run_summary(conn, run_id)
-        facts = report.run_facts(conn, summary, *_town2_names("town2"))
+        facts = report.run_facts(conn, summary, *_town_names("town2"))
     assert sum(s.residents for s in facts.streets) <= summary.n_agents
     assert facts.upset_further >= 0
     assert client.get(f"/api/runs/{run_id}/report").json()["upset_further"] == facts.upset_further
