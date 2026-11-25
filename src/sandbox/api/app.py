@@ -68,6 +68,7 @@ from sandbox.domain.citymap import (
     MapError,
 )
 from sandbox.domain.persona import TRAITS, decode
+from sandbox.domain import town_plans
 from sandbox.domain.town2 import PLACE_TILES, STREET_TILES, STREETS
 from sandbox.providers.errors import ProviderError
 from sandbox.providers.models import CAPABILITIES
@@ -91,11 +92,20 @@ NO_STATS = readers.DecisionStats(0, 0, 0.0, 0, 0, 0, 0.0)  # a run not stored ye
 ACTIVE_STATUSES = ("pending", "running")
 
 
-def _street_views() -> list[MapStreet]:
-    roads: dict[str, list[int]] = {name: [] for name in STREETS.values()}
-    for tile, name in STREET_TILES.items():
+def _street_tiles(layout: str | None) -> dict[int, str]:
+    """Road tile to street name on a street plan; none on the grid town."""
+    if layout == "town2":
+        return STREET_TILES
+    return town_plans.street_tiles(layout) if layout in town_plans.PLANS else {}
+
+
+def _street_views(layout: str) -> list[MapStreet]:
+    # streets in letter order, as town2 always listed them
+    letters = STREETS if layout == "town2" else town_plans.NAMES
+    roads: dict[str, list[int]] = {name: [] for name in letters.values()}
+    for tile, name in _street_tiles(layout).items():
         roads[name].append(tile)
-    return [MapStreet(name=k, tiles=v) for k, v in roads.items()]
+    return [MapStreet(name=k, tiles=v) for k, v in roads.items() if v]
 
 
 MAX_COMPARED = 6
@@ -191,11 +201,10 @@ def _position(p: Position) -> int:
     raise TypeError(f"not a position: {p!r}")
 
 
-def _town2_names(layout: str | None) -> tuple[dict[int, str], dict[int, str]]:
-    """The report's display names: road tile to street, building tile to place name."""
-    if layout != "town2":
-        return {}, {}
-    return STREET_TILES, PLACE_TILES
+def _town_names(layout: str | None) -> tuple[dict[int, str], dict[int, str]]:
+    """The report's display names: road tile to street, building tile to place name (only
+    town2 names its places)."""
+    return _street_tiles(layout), PLACE_TILES if layout == "town2" else {}
 
 
 NO_AI_NOTE = (
@@ -327,7 +336,7 @@ def create_app() -> FastAPI:
         block: Annotated[int | None, Query(ge=3, le=50)] = None,
         layout: Layout = TOWN_LAYOUT,
     ) -> MapView:
-        town = layout == "town2"
+        town = layout != "grid"
         if town:
             width, height = width or TOWN2_WIDTH, height or TOWN2_HEIGHT
         else:
@@ -336,7 +345,7 @@ def create_app() -> FastAPI:
             city = jobs.city_for(layout, seed, width, height, block)
         except MapError as e:
             raise HTTPException(400, f"setup: {e}") from e
-        names = PLACE_TILES if town else {}
+        names = PLACE_TILES if layout == "town2" else {}
         return MapView(
             width=city.width,
             height=city.height,
@@ -352,7 +361,7 @@ def create_app() -> FastAPI:
                 )
                 for p in city.places
             ],
-            streets=_street_views() if town else None,
+            streets=_street_views(layout) if town else None,
         )
 
     @app.get("/api/models", response_model=ModelList)
@@ -563,7 +572,7 @@ def create_app() -> FastAPI:
                 raise HTTPException(
                     409, f"run {run_id} is {info.status}; reports are for finished runs"
                 )
-            names = _town2_names((summary.config.get("map") or {}).get("layout"))
+            names = _town_names((summary.config.get("map") or {}).get("layout"))
             facts = report.run_facts(conn, summary, *names)
             return info, facts, readers.stored_report(conn, run_id)
 

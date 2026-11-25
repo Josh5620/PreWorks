@@ -47,7 +47,9 @@ export interface RunRequest {
   /** A name for the run list; never part of the run's configuration. */
   name?: string | null;
   seed?: number;
-  /** The town's arrangement, 1 to 4 (default 1) */
+  /** The street plan (grid is old runs only) */
+  map_layout?: "grid" | "town2" | "roundabout" | "highstreet" | "innerloop" | "staggered";
+  /** Shuffles the buildings on the street plan (default 1) */
   map_seed?: number | null;
   /** Leave out: new runs use the fixed town (only 41 and 31 are accepted) */
   map_width?: number | null;

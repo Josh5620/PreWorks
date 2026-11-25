@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ApiError,
-  CURRENT_LAYOUT,
-  TOWN_ARRANGEMENTS,
+  STREET_PLANS,
+  planLabel,
+  randomMix,
   KIND_LABELS,
   createRun,
   fetchMapFor,
@@ -82,6 +83,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [map, setMap] = useState<CityMap | null>(null);
   const town = draft?.town;
+  const layout = draft?.layout;
   const [tool, setTool] = useState<Tool>('select');
   const [pending, setPending] = useState<number | null>(null);
   const [moving, setMoving] = useState<number | null>(null);
@@ -135,14 +137,14 @@ export default function NewRunPage({ from }: { from: string | null }) {
 
   useEffect(() => {
     let gone = false;
-    if (!town) return;
-    fetchMapFor({ map: { layout: CURRENT_LAYOUT, seed: town } })
+    if (!town || !layout) return;
+    fetchMapFor({ map: { layout, seed: town } })
       .then((m) => !gone && setMap(m))
       .catch((e: Error) => !gone && setLoadError(plainError(e.message)));
     return () => {
       gone = true;
     };
-  }, [town]);
+  }, [town, layout]);
 
   const places = useMemo(() => (map ? placesById(map) : new Map<number, Place>()), [map]);
   const byTile = useMemo(() => (map ? placeAtTile(map) : new Map<number, Place>()), [map]);
@@ -337,7 +339,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   done[2] &&= touched.town;
   const count = (k: Place['kind']) => map?.places.filter((p) => p.kind === k).length ?? 0;
   const townLine = map
-    ? `Town layout ${draft.town}: ${map.width} × ${map.height} tiles, ${count('home')} homes, ${count('work')} workplaces, ${count('shop')} shops, ${count('park')} parks.`
+    ? `${planLabel(draft.layout)}, buildings mix ${draft.town}: ${map.width} × ${map.height} tiles, ${count('home')} homes, ${count('work')} workplaces, ${count('shop')} shops, ${count('park')} parks.`
     : 'Loading the town…';
   const ai = decider === 'live';
   const ticks = ticksOf(draft);
@@ -387,8 +389,8 @@ export default function NewRunPage({ from }: { from: string | null }) {
             {draft.dropped > 0 && (
               <Note>
                 {draft.dropped === 1
-                  ? 'This run was on the old town, so its 1 disruption was left out. Place it again on this town.'
-                  : `This run was on the old town, so its ${draft.dropped} disruptions were left out. Place them again on this town.`}
+                  ? 'The 1 disruption was left out because it sat on other streets. Place it again on this town.'
+                  : `${draft.dropped} disruptions were left out because they sat on other streets. Place them again on this town.`}
               </Note>
             )}
             {server?.field === 'dis' && (
@@ -557,13 +559,26 @@ export default function NewRunPage({ from }: { from: string | null }) {
                 />
               </Field>
             </div>
-            <Field label="Town layout" htmlFor="f-town" hint="The same streets with the homes, shops, workplaces and parks moved around.">
-              <Segmented
-                label="Town layout"
-                value={draft.town}
-                onChange={(v) => update({ town: v })}
-                options={Array.from({ length: TOWN_ARRANGEMENTS }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
-              />
+            <Field
+              label="Street plan"
+              htmlFor="f-town"
+              hint={`${STREET_PLANS.find((p) => p.id === draft.layout)?.text ?? ''} The buildings are mixed differently for every run.`}
+            >
+              <select
+                id="f-town"
+                className="select"
+                value={draft.layout}
+                // other streets: disruptions placed on the old ones cannot carry over
+                onChange={(e) =>
+                  update({ layout: e.target.value, town: randomMix(), disruptions: [], dropped: draft.disruptions.length })
+                }
+              >
+                {STREET_PLANS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
             </Field>
             <p className="townline">{townLine}</p>
           </li>

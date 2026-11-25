@@ -135,7 +135,7 @@ def test_an_old_run_gets_its_grid_map_exactly_as_before(params, city):
     assert all(set(p) == {"place_id", "kind", "building", "entrances"} for p in body["places"])
 
 
-@pytest.mark.parametrize("params", [{"seed": 5}, {"width": 31}, {"block": 5}])
+@pytest.mark.parametrize("params", [{"seed": 0}, {"width": 31}, {"block": 5}])
 def test_town2_map_refuses_other_settings(params):
     r = TestClient(create_app()).get("/api/map", params={"layout": "town2", **params})
     assert r.status_code == 400 and r.json()["detail"].startswith("setup: ")

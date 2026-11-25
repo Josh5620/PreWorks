@@ -16,6 +16,7 @@ from enum import IntEnum, StrEnum
 
 from sandbox.domain.rng import stream
 from sandbox.domain.town2 import ROWS, STATED_KINDS
+from sandbox.domain.town_plans import PLANS
 
 
 class Tile(IntEnum):
@@ -52,12 +53,14 @@ OLD_BLOCK = 5
 
 # Map layouts a run's config can name (map.layout; absent means "grid"). New runs use the
 # hand-authored town2 (decided 2026-11-18); every run stored before it keeps the grid.
-LAYOUTS = ("grid", "town2")
+# Since 2026-11-25 a run can also pick one of four further street plans (town_plans.PLANS),
+# same size and ring road as town2.
+LAYOUTS = ("grid", "town2", *PLANS)
 TOWN_LAYOUT = "town2"
 TOWN2_WIDTH, TOWN2_HEIGHT, TOWN2_SEED = 41, 31, 1
-# The same streets with the buildings shuffled: map seed 1 is the original (every run before
-# 2026-11-23); 2 to 4 are further arrangements (owner's decision 2026-11-23).
-TOWN2_SEEDS = (1, 2, 3, 4)
+# The map seed shuffles the buildings on a fixed street plan. On town2, seed 1 is the original
+# (every run before 2026-11-23); since 2026-11-25 New Run draws a random seed for every run
+# (owner's decision), so any positive seed is allowed.
 
 
 class MapError(ValueError):
@@ -197,14 +200,21 @@ def generate_map(
 def town2_map(seed: int = TOWN2_SEED) -> CityMap:
     """The hand-authored town2 street plan (town2.ROWS), with kinds drawn from the map seed;
     a named place keeps its stated kind (on seed 1 it already has it, so seed 1 is unchanged)."""
+    return plan_map(ROWS, seed, STATED_KINDS)
+
+
+def plan_map(
+    rows: tuple[str, ...], seed: int, stated_kinds: dict[tuple[int, int], str] | None = None
+) -> CityMap:
+    """A fixed street plan (rows in the town2 grammar) with kinds drawn from the map seed."""
     width, height = TOWN2_WIDTH, TOWN2_HEIGHT
     tiles = [
         Tile.ROAD if ch.isupper() else Tile.BUILDING if ch == "." else Tile.EMPTY
-        for row in ROWS
+        for row in rows
         for ch in row
     ]
     rng = stream(seed, "map")
-    stated = {y * width + x: PlaceKind(kind) for (x, y), kind in STATED_KINDS.items()}
+    stated = {y * width + x: PlaceKind(kind) for (x, y), kind in (stated_kinds or {}).items()}
     places: list[Place] = []
     for tile, kind in enumerate(tiles):
         if kind != Tile.BUILDING:
@@ -223,14 +233,14 @@ def town2_map(seed: int = TOWN2_SEED) -> CityMap:
 
 
 def build_map(layout: str, seed: int, width: int, height: int, block: int | None) -> CityMap:
-    """The town a run's map settings name: the seeded grid, or the fixed town2."""
+    """The town a run's map settings name: the seeded grid, or a fixed street plan."""
     if layout == "grid":
         return generate_map(seed, width=width, height=height, block=block)
-    if layout == "town2":
-        if seed not in TOWN2_SEEDS or (width, height, block) != (TOWN2_WIDTH, TOWN2_HEIGHT, None):
-            raise MapError(f"town2 is 41 x 31, map seed in {TOWN2_SEEDS}, no block size")
-        return town2_map(seed)
-    raise MapError(f"unknown map layout {layout!r}; known: {LAYOUTS}")
+    if layout not in LAYOUTS:
+        raise MapError(f"unknown map layout {layout!r}; known: {LAYOUTS}")
+    if seed < 1 or (width, height, block) != (TOWN2_WIDTH, TOWN2_HEIGHT, None):
+        raise MapError(f"{layout} is 41 x 31, a map seed of 1 or more, no block size")
+    return town2_map(seed) if layout == "town2" else plan_map(PLANS[layout], seed)
 
 
 def _orthogonal(x: int, y: int, width: int, height: int) -> list[int]:

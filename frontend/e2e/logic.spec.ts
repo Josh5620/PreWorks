@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { API, town } from './helpers';
-import { isOldTown, layoutOf, TILE_ROAD, type CityMap } from '../src/api';
+import { isOldTown, layoutOf, STREET_PLANS, TILE_ROAD, type CityMap } from '../src/api';
 import { disruptionTitle, nearName, stretchesOf } from '../src/lib/names';
 import { roadChains, roundabouts } from '../src/lib/roads';
 import { lotsOf, terraceRuns, variantOf } from '../src/lib/lots';
@@ -114,9 +114,19 @@ const runWith = (config: RunConfig): RunStatusResponse => ({
 const rb: ConfigDisruption = { kind: 'roadblock', severity: 0.8, start_tick: 1, duration: 4, tiles: [5] };
 const cl: ConfigDisruption = { kind: 'road_closure', severity: 0.8, start_tick: 1, duration: 4, tiles: [5, 6] };
 
-// map_seed carries the town layout (1 to 4); the size is fixed, so it is never sent
-test('toRequest sends the town layout as map seed, and no size', () => {
-  expect(Object.keys(toRequest({ ...blankDraft(2), traffic: 30 })).filter((k) => k.startsWith('map_'))).toEqual(['map_seed']);
+// the street plan and its building mix are sent; the size is fixed, so it never is
+test('toRequest sends the street plan and building mix, and no size', () => {
+  const d = blankDraft(2);
+  const body = toRequest({ ...d, traffic: 30 });
+  expect(Object.keys(body).filter((k) => k.startsWith('map_')).sort()).toEqual(['map_layout', 'map_seed']);
+  expect(STREET_PLANS.map((p) => p.id)).toContain(body.map_layout);
+  expect(body.map_seed).toBeGreaterThanOrEqual(1);
+});
+test('reusing a run keeps its street plan and building mix; an old-town run gets a fresh one', () => {
+  const kept = draftFromRun(runWith({ map: { layout: 'innerloop', seed: 4242 } }), 2);
+  expect([kept.layout, kept.town]).toEqual(['innerloop', 4242]);
+  const old = draftFromRun(runWith({ map: { seed: 1, width: 31, height: 21 } }), 2);
+  expect(STREET_PLANS.map((p) => p.id)).toContain(old.layout);
 });
 test('reusing an old-town run drops its disruptions and says how many', () => {
   const old = draftFromRun(runWith({ map: { seed: 1, width: 31, height: 21 }, disruptions: [rb, cl] }), 2);

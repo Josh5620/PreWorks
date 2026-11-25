@@ -155,25 +155,39 @@ function gridUrl(seed: number, width: number, height: number, block: number): st
   return `/api/map?seed=${encodeURIComponent(seed)}&width=${width}&height=${height}&block=${block}&layout=grid`;
 }
 
-/** The town new runs are made on. */
-export const CURRENT_LAYOUT: string = 'town2';
-/** Its arrangements: the same streets with the buildings shuffled (map seed 1 to 4). */
-export const TOWN_ARRANGEMENTS = 4;
+/** The street plans new runs can use (map.layout), in the order New Run lists them. */
+export const STREET_PLANS: { id: string; label: string; text: string }[] = [
+  { id: 'town2', label: 'Original town', text: 'The first town: bends, three roundabouts and a dead end.' },
+  { id: 'roundabout', label: 'Central roundabout', text: 'Two main roads cross at one roundabout in the middle.' },
+  { id: 'highstreet', label: 'Winding high street', text: 'One long high street bends across the town.' },
+  { id: 'innerloop', label: 'Inner loop', text: 'A loop road rings the centre, with spokes out to the ring road.' },
+  { id: 'staggered', label: 'Staggered streets', text: 'Offset side streets, so most junctions are T-junctions.' },
+];
 
 /** A run's town layout; runs that store none were made on the grid. */
 export function layoutOf(config: RunConfig): string {
   return config.map?.layout ?? 'grid';
 }
 
-/** A run made on a town that is no longer the one new runs use. */
+/** A run made on the old grid town, which new runs no longer use. */
 export function isOldTown(config: RunConfig): boolean {
-  return layoutOf(config) !== CURRENT_LAYOUT;
+  return !STREET_PLANS.some((p) => p.id === layoutOf(config));
 }
 
-/** The town in a run's facts: none for the current town, "old town, map N" for an older one. */
+/** A street plan's name. */
+export function planLabel(layout: string): string {
+  return STREET_PLANS.find((p) => p.id === layout)?.label ?? 'old town';
+}
+
+/** A new random building mix: the map seed that shuffles the buildings on a street plan. */
+export function randomMix(): number {
+  return 1 + Math.floor(Math.random() * 999_999);
+}
+
+/** The town in a run's facts: "old town, map N", or the street plan and its building mix. */
 export function townFacts(config: RunConfig): string[] {
   if (isOldTown(config)) return [`old town, map ${mapSeedOf(config)}`];
-  return mapSeedOf(config) === 1 ? [] : [`town layout ${mapSeedOf(config)}`];
+  return [`${planLabel(layoutOf(config))}, buildings mix ${mapSeedOf(config)}`];
 }
 
 const maps = new Map<string, Promise<CityMap>>();
