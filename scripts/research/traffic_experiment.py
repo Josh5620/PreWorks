@@ -1,5 +1,5 @@
 """The Stage 2 traffic experiment, exactly as pre-registered in
-docs/stage2-traffic-preregistration.md (2026-10-21). Change nothing here without changing
+docs/research/stage2-traffic-preregistration.md (2026-10-21). Change nothing here without changing
 that document first, and say so in the results.
 
 Map seed 1; seeds 1-10; 40 synthetic agents; 120 ticks through core.step. Arms paired by
@@ -46,12 +46,12 @@ from sandbox.domain.routine import assign_destinations
 from sandbox.runner.run import CODE_VERSION
 from sandbox.tables import load_respondents
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 # A full run refuses unless these match the commit (pre-registration, Design).
-FROZEN_PATHS = ("src", "scripts", "docs/stage2-traffic-preregistration.md")
+FROZEN_PATHS = ("src", "scripts", "docs/research/stage2-traffic-preregistration.md")
 FULL_OUT = (
-    ROOT / "docs" / "stage2-traffic-results.json",
-    ROOT / "docs" / "stage2-traffic-results.md",
+    ROOT / "docs" / "research" / "stage2-traffic-results.json",
+    ROOT / "docs" / "research" / "stage2-traffic-results.md",
 )
 SMOKE_OUT = (
     ROOT / "reports" / "stage2-traffic-smoke.json",
@@ -401,7 +401,7 @@ def run_experiment(
     h2 = bin_table(per_seed, "diff_off")
     h2["decision"] = h2_verdict(h2)
     return {
-        "preregistration": "docs/stage2-traffic-preregistration.md (2026-10-21)",
+        "preregistration": "docs/research/stage2-traffic-preregistration.md (2026-10-21)",
         "design": {
             "map_seed": MAP_SEED,
             "seeds": list(seeds),

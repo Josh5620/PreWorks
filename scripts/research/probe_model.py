@@ -12,7 +12,7 @@ What it checks for the model (default: the D1 working default):
 The prompts are real: a 40-agent `stage3-dev` world on town2 (seed 101, synthetic respondents) is
 run offline with the rule-based provider up to its first onset tick, and the requests the
 decision loop builds there (plus one reflection) are sent to the model. Writes
-docs/stage3-probe.json; the capability flags in src/sandbox/providers/models.py are then
+docs/research/stage3-probe.json; the capability flags in src/sandbox/providers/models.py are then
 set from it by hand.
 
     .venv/Scripts/python.exe scripts/probe_model.py --yes [--model deepseek/deepseek-v4.1-flash]
@@ -42,7 +42,7 @@ from sandbox.runner.scenarios import scenario
 from sandbox.settings import get_settings
 from sandbox.tables import SYNTHETIC_PATH, load_respondents
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SEED = 101
 DECISIONS = 8
 
@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
         "wrong_key": wrong_key,
         "details": calls,
     }
-    out = ROOT / "docs" / "stage3-probe.json"
+    out = ROOT / "docs" / "research" / "stage3-probe.json"
     out.write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
     summary = {k: v for k, v in result.items() if k != "details"}
     print(json.dumps(summary, indent=2, default=str))

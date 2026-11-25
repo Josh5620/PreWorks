@@ -10,7 +10,7 @@ mix 1 is one of its busiest). Measured as in town2_checks.py: the share of resid
 or more steps late before the disruptions (ticks 0-7), during the closure (ticks 60-89) and
 over the day (ticks 8-119), and the mean index (ticks 8-119). town2 is the reference.
 
-Usage: python scripts/research/plan_checks.py   (writes docs/town-plans-checks.json)
+Usage: python scripts/research/plan_checks.py   (writes docs/research/town-plans-checks.json)
 """
 
 import json
@@ -32,7 +32,7 @@ from sandbox.runner import readers  # noqa: E402
 from sandbox.runner.run import RunConfig, start_run  # noqa: E402
 from town2_rules import stage3_pins  # noqa: E402
 
-OUT = ROOT / "docs" / "town-plans-checks.json"
+OUT = ROOT / "docs" / "research" / "town-plans-checks.json"
 
 
 MIXES = (2, 222, 3333, 44444)

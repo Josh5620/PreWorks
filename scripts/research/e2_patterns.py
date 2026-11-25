@@ -3,8 +3,8 @@
     .venv/Scripts/python.exe scripts/e2_patterns.py --runs RUN1 ... RUN5 [--memory-off OFF1 ...]
     .venv/Scripts/python.exe scripts/e2_patterns.py --runs RUN ... --exploratory
 
-Runs that are not the pre-registered data (docs/e2-patterns-preregistration.md) are refused
-unless --exploratory is given. Results go to docs/e2-results.md and .json; exploratory ones
+Runs that are not the pre-registered data (docs/research/e2-patterns-preregistration.md) are refused
+unless --exploratory is given. Results go to docs/research/e2-results.md and .json; exploratory ones
 go to the git-ignored reports/ folder and say so. P7 needs the memory-off arm, paired with
 --runs by order.
 """
@@ -23,7 +23,7 @@ from e2 import data_problems, load_patterns, p7
 from sandbox.runner import db
 from sandbox.settings import get_settings
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 KIND_WORDS = {"model": "model test", "persona": "persona fidelity"}
 
 
@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         "memory_off": args.memory_off,
         "patterns": found,
     }
-    out = ROOT / ("reports" if problems else "docs")
+    out = ROOT / ("reports" if problems else "docs/research")
     name = "e2-exploratory" if problems else "e2-results"
     (out / f"{name}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     text = report(result)

@@ -1,7 +1,8 @@
 """The pinned scenarios (council verdict 2026-10-28: the live gate's scenario is fixed in its
 pre-registration before the mock count; trigger counts swing two to three times with
-placement). Documented in docs/stage3-scenario.md. All are for town2 (map.layout "town2", map
-seed 1, 41 x 31), the town every new run uses, and were pinned by the rules in
+placement). Documented in docs/research/stage3-scenario.md. All are for town2
+(map.layout "town2", map seed 1, 41 x 31), the town every new run uses, and were pinned by the
+rules in
 tests/town2_rules.py (centre c = (20, 15); "nearest" is Manhattan distance):
 
 `stage3`: 120 ticks with three disruptions so leaders change and memory matters:

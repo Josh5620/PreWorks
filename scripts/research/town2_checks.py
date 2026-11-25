@@ -6,7 +6,7 @@ on, synthetic respondents, a temporary database).
 the share of resident trips 4 or more steps late before the disruptions (ticks 0-7) and
 during the closure (ticks 60-89). The selection rule was fixed before any measurement: of
 the candidates, the one with the smallest round(|before - ref| + |closure - ref|, 4), ties to
-the smaller number. Results go to the "tune" key of docs/town2-checks.json.
+the smaller number. Results go to the "tune" key of docs/research/town2-checks.json.
 
 `scenarios` runs town2 at the default traffic-only number with no model call: scenario-a,
 scenario-b and no disruption (seed 1, mean index over the closure, ticks 8-47), and stage3
@@ -32,12 +32,12 @@ from sandbox.runner import readers
 from sandbox.runner.run import RunConfig, start_run
 from sandbox.runner.scenarios import scenario
 
-OUT = Path(__file__).resolve().parents[1] / "docs" / "town2-checks.json"
+OUT = Path(__file__).resolve().parents[2] / "docs" / "research" / "town2-checks.json"
 SEEDS = (1, 2, 3)
 CANDIDATES = (30, 40, 50, 60, 70, 80, 90, 100)
 WINDOWS = {"before": (0, 7), "day": (8, 119), "closure": (60, 89)}
 TICKS = 120  # run length of the scenario checks
-UAT_WINDOW = (8, 47)  # the Scenario A/B window, as docs/town-31x21-runs.md
+UAT_WINDOW = (8, 47)  # the Scenario A/B window, as docs/research/town-31x21-runs.md
 LATE = 4  # steps lost on a trip for it to count as late
 
 # stage3 as pinned on the 31 x 21 grid town (2026-11-06 to 2026-11-18).

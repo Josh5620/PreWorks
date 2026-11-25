@@ -3,7 +3,7 @@
 PAID. The full-activation arm is about 4,800 decision calls a seed (about $5-8 for three
 seeds); the memory-off arm about $1-1.5. Each needs the user's go at its own stop, the
 live gate's commit (refuses on a dirty tree) and, for D18, the margin m written into
-docs/d18-memory-off-preregistration.md first.
+docs/research/d18-memory-off-preregistration.md first.
 
     .venv/Scripts/python.exe scripts/d18_gating.py run --arm full --gated RUN_A RUN_B RUN_C --yes
     .venv/Scripts/python.exe scripts/d18_gating.py run --arm memory-off --gated ... --yes
@@ -11,7 +11,7 @@ docs/d18-memory-off-preregistration.md first.
         [--memory-off ...]
 
 The arms copy each gated run's configuration (seed, model, population, scenario) and change
-only activation or memory. Writes docs/stage3-d18.md and .json.
+only activation or memory. Writes docs/research/stage3-d18.md and .json.
 """
 
 import argparse
@@ -37,7 +37,7 @@ from sandbox.runner import db
 from sandbox.runner.run import new_run_id, run_config_from_record, start_run
 from sandbox.settings import get_settings
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 UPSET_MARGIN = 0.05
 
 
@@ -66,7 +66,7 @@ def run_arm(
         raise SystemExit("error: commit or stash every change first (untracked files too)")
     gate_commit = live_gate_commit()
     if gate_commit is None:
-        raise SystemExit("error: no docs/stage3-live-gate.json; run the live gate first")
+        raise SystemExit("error: no docs/research/stage3-live-gate.json; run the live gate first")
     changed = git("diff", "--name-only", gate_commit, "HEAD", "--", "src")
     if changed:
         raise SystemExit(
@@ -108,7 +108,7 @@ def e2_agreement(conn: sqlite3.Connection, gated: list[str], full: list[str]) ->
 
 
 def live_gate_commit() -> str | None:
-    path = ROOT / "docs" / "stage3-live-gate.json"
+    path = ROOT / "docs" / "research" / "stage3-live-gate.json"
     if not path.is_file():
         return None
     return json.loads(path.read_text(encoding="utf-8")).get("commit")
@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.full and args.margin is None:
         parser.error("D18 needs --margin (the addendum's m)")
     result = analyse(path, args)
-    out = ROOT / "docs"
+    out = ROOT / "docs" / "research"
     (out / "stage3-d18.json").write_text(
         json.dumps(result, indent=2, sort_keys=True), encoding="utf-8"
     )

@@ -1,7 +1,7 @@
 """The E2 pattern checks and D18's descriptive measures: known answers on hand-made calls,
 then a free scripted run read through the real tables.
 
-The pre-registered rules these pin are in docs/e2-patterns-preregistration.md.
+The pre-registered rules these pin are in docs/research/e2-patterns-preregistration.md.
 """
 
 import json

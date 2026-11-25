@@ -160,7 +160,7 @@ class RunConfig:
     # Traffic-only agents (decided 2026-11-06): they fill the roads so disruptions cause
     # queues, without the cost of more AI residents. No mood, no decisions, not in the index.
     # 60 until 2026-11-11; 30 since, so everyday jams no longer push residents to the ceiling.
-    # Tuned on town2 on 2026-11-18: 30 stays (docs/town2-runs.md).
+    # Tuned on town2 on 2026-11-18: 30 stays (docs/research/town2-runs.md).
     n_traffic: int = 30
     n_ticks: int = 120
     # New runs are on town2 (decided 2026-11-18); a grid run names its layout and block.

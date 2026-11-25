@@ -1,4 +1,5 @@
-"""The rules the grid pins were made by (docs/stage3-scenario.md, docs/town-31x21-runs.md),
+"""The rules the grid pins were made by (docs/research/stage3-scenario.md,
+docs/research/town-31x21-runs.md),
 written once so the town2 scenarios are pinned by rule. Centre c = (width // 2, height // 2);
 "nearest" is Manhattan distance, ties to the lower tile or place id. Each rule checks its
 placement with validate_placements and raises AssertionError when nothing fits.

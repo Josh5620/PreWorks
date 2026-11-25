@@ -27,7 +27,7 @@ def test_design_matches_the_preregistration():
     assert te.H1_WINDOW == (8, 80) and te.H2_WINDOW == (20, 80)
     assert te.BINS == (("street", 0, 4), ("near", 5, 10), ("mid", 11, 19), ("far", 20, None))
     assert (te.MIN_BIN_PAIRS, te.RESAMPLES, te.BOOT_SEED) == (10, 10_000, 2026)
-    assert te.FULL_OUT[0].parent.name == "docs" and te.SMOKE_OUT[0].parent.name == "reports"
+    assert te.FULL_OUT[0].parent.name == "research" and te.SMOKE_OUT[0].parent.name == "reports"
 
 
 @pytest.mark.expected("expected")

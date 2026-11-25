@@ -40,7 +40,7 @@ DEFAULT_CAPABILITIES = ModelCapabilities()
 # (FYPTesting/tools/run_pinned.py), fallbacks off so every reply comes from a known host.
 DEEPSEEK_V41_FLASH = "deepseek/deepseek-v4.1-flash"
 
-# Probe of 2026-10-29 (docs/stage3-probe.json): strict json_schema, reasoning off and the
+# Probe of 2026-10-29 (docs/research/stage3-probe.json): strict json_schema, reasoning off and the
 # seed are all accepted on DeepInfra (9 of 9 replies valid). Neither DeepInfra nor CoreWeave
 # returns token probabilities for this model, so the product does not ask for them
 # (dropped 2026-11-23); `decisions.action_top5_json` stays NULL for stored databases.

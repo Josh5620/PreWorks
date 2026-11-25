@@ -96,7 +96,7 @@ Settings come from `.env` (git-ignored); a process environment variable of the s
 .\.venv\Scripts\python.exe -m sandbox.runner replay RUN_ID
 ```
 
-The pinned scenarios are described in `docs/stage3-scenario.md`. A run with decisions exits 2 when more than 2% of its decisions were lost (D7); such a run is flagged invalid.
+The pinned scenarios are described in `docs/research/stage3-scenario.md`. A run with decisions exits 2 when more than 2% of its decisions were lost (D7); such a run is flagged invalid.
 
 ## Project layout
 

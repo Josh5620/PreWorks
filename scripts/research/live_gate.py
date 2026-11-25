@@ -4,11 +4,11 @@ PAID (about $1-1.5, about 10 minutes a run). Needs OPENROUTER_API_KEY, refuses w
 --yes and refuses on a working tree with uncommitted changes to tracked files, so the
 results are tied to a commit.
 
-Runs the pinned `stage3` scenario (docs/stage3-scenario.md) on seeds 1-3, 40 agents, the
+Runs the pinned `stage3` scenario (docs/research/stage3-scenario.md) on seeds 1-3, 40 agents, the
 real respondents (U3), with the model deciding, each run capped at the configured spend
 (U4: $2), then the same seeds with the rule-based provider (free; their mean index fixes
-the D18 margin, docs/d18-memory-off-preregistration.md). Computes the checks in
-`gate_checks` (alongside) and writes docs/stage3-live-gate.md and .json.
+the D18 margin, docs/research/d18-memory-off-preregistration.md). Computes the checks in
+`gate_checks` (alongside) and writes docs/research/stage3-live-gate.md and .json.
 
     .venv/Scripts/python.exe scripts/live_gate.py --yes
     .venv/Scripts/python.exe scripts/live_gate.py --analyse RUN_A RUN_B RUN_C --rule R1 R2 R3
@@ -32,7 +32,7 @@ from sandbox.runner.scenarios import scenario
 from sandbox.settings import get_settings
 from sandbox.tables import REAL_PATH
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SEEDS = (1, 2, 3)
 
 
@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     if gaps:
         mean_gap = sum(gaps) / len(gaps)
         result["d18_margin"] = {"mean_index_gap": mean_gap, "m": max(1.0, mean_gap / 3)}
-    out = ROOT / "docs"
+    out = ROOT / "docs" / "research"
     (out / "stage3-live-gate.json").write_text(
         json.dumps(result, indent=2, sort_keys=True, default=str), encoding="utf-8"
     )

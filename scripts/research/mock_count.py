@@ -1,6 +1,6 @@
 """The Stage 3 mock count: how many model calls the pinned scenario makes, for free.
 
-Runs the pinned `stage3` scenario (docs/stage3-scenario.md) on seeds 1-3, 40 agents and
+Runs the pinned `stage3` scenario (docs/research/stage3-scenario.md) on seeds 1-3, 40 agents and
 120 ticks, on the synthetic respondents, with two offline deciders:
 
 - `rule`: the rule-based provider, which never talks; the lower bound on calls. Its runs
@@ -13,7 +13,7 @@ Reports calls by kind and trigger, calls per agent-tick against the 40% budget (
 reflection included), the per-tick peak of capped triggers against the cap, how often the
 cap bound (the council's rule: add a one-tick carry-over only if it binds on more than 5%
 of ticks), triggers dropped by reason, and the onset/change decisions per distance band
-(E2's street cells need at least 20). Writes docs/stage3-mock-count.md and .json.
+(E2's street cells need at least 20). Writes docs/research/stage3-mock-count.md and .json.
 
 It runs on town2 since 2026-11-18; the recorded docs/stage3-mock-count.* are from the grid
 town (see git history).
@@ -38,7 +38,7 @@ from sandbox.runner.scenarios import scenario
 from sandbox.settings import Settings
 from sandbox.tables import SYNTHETIC_PATH
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SEEDS = (1, 2, 3)
 AGENTS = 40
 BUDGET = 0.40
@@ -185,7 +185,7 @@ def main() -> int:
         "street_cell_reaches_20": summary["rule"]["street_onset_change_total"] >= STREET_CELL_MIN,
     }
 
-    out = ROOT / "docs"
+    out = ROOT / "docs" / "research"
     (out / "stage3-mock-count.json").write_text(
         json.dumps(results, indent=2, sort_keys=True), encoding="utf-8"
     )

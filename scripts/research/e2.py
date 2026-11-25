@@ -1,5 +1,5 @@
 """The E2 behaviour patterns P1-P7, read from stored runs (pre-registered in
-docs/e2-patterns-preregistration.md, with its addendum).
+docs/research/e2-patterns-preregistration.md, with its addendum).
 
 Every pattern is measured on what the model produced: its raw `upset` and its chosen action,
 never burden or clamped values, which carry the engine's own rules. P1, P5, P6 and P7 are
