@@ -13,6 +13,7 @@ import {
   runLabel,
   type CityMap,
   type DisruptionKind,
+  type MapEdit,
   type ModelList,
   type Place,
 } from '../api';
@@ -37,17 +38,19 @@ import {
   type Draft,
   type DraftDisruption,
 } from '../newrun/draft';
-import { closureFrom, spotProblem } from '../newrun/rules';
+import { carryOver, closureFrom, spotProblem } from '../newrun/rules';
 import { tilesOf } from '../lib/town';
 import '../styles/newrun.css';
 
-type Tool = 'select' | DisruptionKind;
+type Tool = 'select' | 'edit' | DisruptionKind;
 const TOOLS: { value: Tool; label: string }[] = [
   { value: 'select', label: 'Select' },
   { value: 'roadblock', label: 'Roadblock' },
   { value: 'road_closure', label: 'Road closure' },
   { value: 'construction', label: 'Construction' },
+  { value: 'edit', label: 'Edit map' },
 ];
+const MAX_EDITS = 200;
 
 const NO_SETTINGS = 'Couldn’t load the town’s settings. Check the simulator is running, then reload.';
 
@@ -78,18 +81,23 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const { down } = useHealth();
   const [models, setModels] = useState<ModelList | null>(null);
   const [modelsFailed, setModelsFailed] = useState(false);
+  const [retired, setRetired] = useState(''); // a reused run's model that is no longer offered
   const [draft, setDraft] = useState<Draft | null>(from ? null : blankDraft(null));
   const [fromName, setFromName] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [map, setMap] = useState<CityMap | null>(null);
   const town = draft?.town;
   const layout = draft?.layout;
+  const editsKey = draft?.edits.length ? JSON.stringify(draft.edits.map((e) => [e.tile, e.kind])) : '';
   const [tool, setTool] = useState<Tool>('select');
   const [pending, setPending] = useState<number | null>(null);
   const [moving, setMoving] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The block lifted in the map editor, with its picker open.
+  const [lifted, setLifted] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
   // Steps 2 and 3 have working defaults, so they tick only once the user has acted on them (or copied a run).
   const [touched, setTouched] = useState({ who: !!from, town: !!from });
   const [server, setServer] = useState<ServerError | null>(null);
@@ -120,14 +128,17 @@ export default function NewRunPage({ from }: { from: string | null }) {
     };
   }, [from]);
   useEffect(() => {
-    if (models && draft && !draft.limit)
+    if (models && draft && !draft.limit) {
+      const offered = !draft.model || models.models.includes(draft.model);
+      if (!offered) setRetired(draft.model);
       setDraft({
         ...draft,
         limit: `$${models.spend_cap_usd.toFixed(2)}`,
-        model: draft.model || models.default_model,
+        model: offered ? draft.model || models.default_model : models.models[0],
         // a fresh run defaults to the AI when a key is set; a copied run keeps its own choice
         who: !from && models.live_key_set ? 'ai' : draft.who,
       });
+    }
   }, [models, draft]);
   // Its own fill, so a limit typed before the models arrive cannot leave it unset.
   useEffect(() => {
@@ -138,13 +149,13 @@ export default function NewRunPage({ from }: { from: string | null }) {
   useEffect(() => {
     let gone = false;
     if (!town || !layout) return;
-    fetchMapFor({ map: { layout, seed: town } })
+    fetchMapFor({ map: { layout, seed: town, edits: editsKey ? (JSON.parse(editsKey) as [number, MapEdit['kind']][]) : [] } })
       .then((m) => !gone && setMap(m))
       .catch((e: Error) => !gone && setLoadError(plainError(e.message)));
     return () => {
       gone = true;
     };
-  }, [town, layout]);
+  }, [town, layout, editsKey]);
 
   const places = useMemo(() => (map ? placesById(map) : new Map<number, Place>()), [map]);
   const byTile = useMemo(() => (map ? placeAtTile(map) : new Map<number, Place>()), [map]);
@@ -157,7 +168,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const setList = (next: DraftDisruption[]) => update({ disruptions: next });
 
   // ---- placing on the map ----
-  const kindNow: DisruptionKind | null = moving !== null ? (list[moving]?.kind ?? null) : tool === 'select' ? null : tool;
+  const kindNow: DisruptionKind | null = moving !== null ? (list[moving]?.kind ?? null) : tool === 'select' || tool === 'edit' ? null : tool;
   const why = useCallback(
     (tile: number): string | null => {
       if (!map || !kindNow) return null;
@@ -194,9 +205,39 @@ export default function NewRunPage({ from }: { from: string | null }) {
     setSelected(list.length);
     say(`${KIND_LABELS[kind]} ${list.length + 1} placed. Set its strength and timing in the list on the left.`);
   };
+  /** Change the map's edits to `next`, if the town stays valid; otherwise say why and keep the old map. */
+  const applyEdits = async (next: MapEdit[], done: string) => {
+    if (!map || !draft || editing) return;
+    setEditing(true);
+    try {
+      const m = await fetchMapFor({ map: { layout: draft.layout, seed: draft.town, edits: next.map((e) => [e.tile, e.kind]) } });
+      const { kept, dropped } = carryOver(map, m, list);
+      setMap(m);
+      update({ edits: next, disruptions: kept });
+      setTouched((t) => ({ ...t, town: true }));
+      setLifted(null);
+      setSelected(null);
+      setRefusal(null);
+      say(dropped ? `${done} ${dropped} disruption${dropped === 1 ? ' was' : 's were'} left out because its spot changed.` : done);
+    } catch (e) {
+      setRefusal(plainError((e as Error).message));
+    } finally {
+      setEditing(false);
+    }
+  };
+  const pickKind = (kind: MapEdit['kind']) => {
+    if (lifted === null || !draft) return;
+    if (draft.edits.length >= MAX_EDITS) return setRefusal(`A town takes at most ${MAX_EDITS} edits. Reset the map or undo some.`);
+    void applyEdits([...draft.edits, { tile: lifted, kind }], 'Tile changed.');
+  };
   const act = (tile: number) => {
     if (!map || !draft) return;
     setRefusal(null);
+    if (tool === 'edit' && moving === null) {
+      const i = list.findIndex((d) => tilesOf(d, places).includes(tile));
+      if (i >= 0) return setRefusal(`${KIND_LABELS[list[i].kind]} ${i + 1} is on this tile. Move or remove it first, then edit the tile.`);
+      return setLifted(tile === lifted ? null : tile);
+    }
     if (moving !== null) {
       const d = list[moving];
       let patch: Partial<DraftDisruption>;
@@ -221,6 +262,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
       setTool('select');
       return say(`${KIND_LABELS[d.kind]} ${moving + 1} moved.`);
     }
+    if (tool === 'edit') return;
     if (tool === 'select') {
       const i = list.findIndex((d) => tilesOf(d, places).includes(tile));
       setSelected(i >= 0 ? i : null);
@@ -247,6 +289,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
     setPending(null);
     setMoving(null);
     setRefusal(null);
+    setLifted(null);
     if (t !== 'select') setSelected(null);
   };
 
@@ -254,7 +297,8 @@ export default function NewRunPage({ from }: { from: string | null }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (pending !== null || moving !== null) {
+      if (lifted !== null) setLifted(null);
+      else if (pending !== null || moving !== null) {
         setPending(null);
         setMoving(null);
         setRefusal('Cancelled.');
@@ -270,6 +314,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
       const step = d.kind === 'road_closure' ? (pending === null ? 'Click where it should start.' : 'Now click where it ends.') : 'Click its new spot.';
       return { lead: `Moving ${KIND_LABELS[d.kind].toLowerCase()} ${moving + 1}.`, text: `${step} Esc to cancel.` };
     }
+    if (tool === 'edit') return { lead: 'Edit map:', text: 'click a tile to lift it, then pick what it becomes. Esc to close.' };
     if (tool === 'select') return { lead: 'Pick a sign above', text: 'to place it, or click a sign on the map to edit it.' };
     if (tool === 'roadblock') return { lead: 'Roadblock:', text: 'click one road tile.' };
     if (tool === 'construction') return { lead: 'Construction:', text: 'click a building. It closes it and slows the roads around it.' };
@@ -339,7 +384,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   done[2] &&= touched.town;
   const count = (k: Place['kind']) => map?.places.filter((p) => p.kind === k).length ?? 0;
   const townLine = map
-    ? `${planLabel(draft.layout)}, buildings mix ${draft.town}: ${map.width} × ${map.height} tiles, ${count('home')} homes, ${count('work')} workplaces, ${count('shop')} shops, ${count('park')} parks.`
+    ? `${planLabel(draft.layout)}, buildings mix ${draft.town}: ${map.width} × ${map.height} tiles, ${count('home')} homes, ${count('work')} workplaces, ${count('shop')} shops, ${count('civic')} public buildings, ${count('park')} parks.${draft.edits.length ? ` ${draft.edits.length} hand edit${draft.edits.length === 1 ? '' : 's'}.` : ''}`
     : 'Loading the town…';
   const ai = decider === 'live';
   const ticks = ticksOf(draft);
@@ -477,21 +522,23 @@ export default function NewRunPage({ from }: { from: string | null }) {
               // stacked, not side by side, so a long model id is not cut off
               <>
                 <Field label="Model" htmlFor="nr-model">
-                  {/* any OpenRouter id (provider/name) can be typed; the list only suggests known ones */}
-                  <input
+                  <select
                     id="nr-model"
                     className="select"
-                    list="nr-model-list"
                     value={draft.model}
-                    placeholder="provider/model-name"
-                    spellCheck={false}
-                    onChange={(e) => update({ model: e.target.value.trim() })}
-                  />
-                  <datalist id="nr-model-list">
-                    {(models?.models ?? []).map((m) => (
-                      <option key={m} value={m} />
+                    onChange={(e) => update({ model: e.target.value })}
+                  >
+                    {retired && (
+                      <option value={retired} disabled>
+                        {retired} (no longer offered)
+                      </option>
+                    )}
+                    {(models?.models ?? []).map((m, i) => (
+                      <option key={m} value={m}>
+                        {models?.model_labels[i] ?? m}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </Field>
                 <Field label="Stop if it costs more than" htmlFor="f-limit" hint="The run stops itself at this amount." error={bad.limit && <ErrText {...bad.limit} />}>
                   <Stepper
@@ -548,15 +595,12 @@ export default function NewRunPage({ from }: { from: string | null }) {
             </div>
             <div className="row2">
               <Field label="Residents seed" htmlFor="f-seed" hint="Picks who lives in town and where they live and work. A new number gives new people." error={bad.seed && <ErrText {...bad.seed} />}>
-                <Stepper
-                  id="f-seed"
-                  value={draft.seed}
-                  min={0}
-                  describedBy="f-seed-msg"
-                  labelLess="Previous seed"
-                  labelMore="Next seed"
-                  onChange={(v) => update({ seed: v })}
-                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input id="f-seed" className="select" readOnly value={draft.seed} aria-describedby="f-seed-msg" />
+                  <button type="button" className="btn" onClick={() => update({ seed: String(randomMix()) })}>
+                    Randomize
+                  </button>
+                </div>
               </Field>
             </div>
             <Field
@@ -570,7 +614,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
                 value={draft.layout}
                 // other streets: disruptions placed on the old ones cannot carry over
                 onChange={(e) =>
-                  update({ layout: e.target.value, town: randomMix(), disruptions: [], dropped: draft.disruptions.length })
+                  update({ layout: e.target.value, town: randomMix(), edits: [], disruptions: [], dropped: draft.disruptions.length })
                 }
               >
                 {STREET_PLANS.map((p) => (
@@ -677,6 +721,10 @@ export default function NewRunPage({ from }: { from: string | null }) {
             why={why}
             preview={preview}
             onAct={act}
+            editing={tool === 'edit' && moving === null}
+            lifted={lifted}
+            onPick={pickKind}
+            onClosePicker={() => setLifted(null)}
             onCursor={(t) => setRefusal(kindNow ? why(t) : null)}
             label="Town map. Pick a sign, then click a spot, or use the arrow keys and Enter."
             describedBy="nr-hint"
@@ -689,12 +737,22 @@ export default function NewRunPage({ from }: { from: string | null }) {
             <div className="toolseg" role="group" aria-label="Tool">
               {TOOLS.map((t) => (
                 <button key={t.value} type="button" aria-pressed={tool === t.value && moving === null} onClick={() => pickTool(t.value)}>
-                  {t.value === 'select' ? <Icon name="pointer" /> : <SignIcon name={SIGN[t.value]} />}
+                  {t.value === 'select' ? <Icon name="pointer" /> : t.value === 'edit' ? <Icon name="move" /> : <SignIcon name={SIGN[t.value]} />}
                   {t.label}
                 </button>
               ))}
             </div>
           </section>
+          {(tool === 'edit' || draft.edits.length > 0) && (
+            <section className="sign white editbar" aria-label="Map edits">
+              <button type="button" disabled={editing || draft.edits.length === 0} onClick={() => void applyEdits(draft.edits.slice(0, -1), 'Last edit undone.')}>
+                Undo
+              </button>
+              <button type="button" disabled={editing || draft.edits.length === 0} onClick={() => void applyEdits([], 'Map reset to the street plan.')}>
+                Reset map
+              </button>
+            </section>
+          )}
           <p id="nr-hint" className={refusal && refusal !== 'Cancelled.' ? 'hintsign bad' : 'hintsign'} aria-live="polite">
             {refusal && refusal !== 'Cancelled.' ? (
               refusal

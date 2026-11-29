@@ -44,9 +44,26 @@ DEEPSEEK_V41_FLASH = "deepseek/deepseek-v4.1-flash"
 # seed are all accepted on DeepInfra (9 of 9 replies valid). Neither DeepInfra nor CoreWeave
 # returns token probabilities for this model, so the product does not ask for them
 # (dropped 2026-11-23); `decisions.action_top5_json` stays NULL for stored databases.
+# The other three flags come from OpenRouter's listed supported parameters (2026-11-28) and
+# are provisional until the probe runs.
+QWEN_FLASH = "qwen/qwen3.8-flash"
+GPT_LUNA = "openai/gpt-6-luna"
+GEMINI_FLASH_LITE = "google/gemini-2.5-flash-lite"
 CAPABILITIES: dict[str, ModelCapabilities] = {
     DEEPSEEK_V41_FLASH: ModelCapabilities(provider_order=("DeepInfra", "CoreWeave")),
+    QWEN_FLASH: ModelCapabilities(),
+    GPT_LUNA: ModelCapabilities(temperature=False),
+    GEMINI_FLASH_LITE: ModelCapabilities(),
 }
+
+# The models a new run may name, in the order the setup page shows them.
+MODEL_LABELS = {
+    DEEPSEEK_V41_FLASH: "DeepSeek V4.1 Flash",
+    QWEN_FLASH: "Qwen3.8 Flash",
+    GPT_LUNA: "GPT-6 Luna",
+    GEMINI_FLASH_LITE: "Gemini 2.5 Flash Lite",
+}
+MODEL_CHOICES = tuple(MODEL_LABELS)
 
 
 def capabilities_for(model: str) -> ModelCapabilities:

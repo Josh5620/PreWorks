@@ -1,7 +1,8 @@
 // Where a disruption may go on the New run map, with the reason in plain words when it may not.
 import { KIND_LABELS, TILE_ROAD, type CityMap, type ConfigDisruption, type DisruptionKind, type Place } from '../api';
-import { splitsNetwork, straightRun, xyOf } from '../lib/geometry';
+import { placeAtTile, placesById, splitsNetwork, straightRun, xyOf } from '../lib/geometry';
 import { tilesOf } from '../lib/town';
+import type { DraftDisruption } from './draft';
 
 /** Which disruption (by list position) holds each tile, leaving out one being moved. */
 function occupied(list: ConfigDisruption[], places: Map<number, Place>, except: number | null): Map<number, number> {
@@ -74,4 +75,20 @@ export function closureFrom(
   }
   const split = splitText(map, list, tiles, except);
   return split ? { why: split } : { tiles };
+}
+
+/** The placed disruptions on the edited map: place ids are renumbered by an edit, so a construction follows its
+ *  building; anything whose road or building is gone is left out and counted. */
+export function carryOver(prev: CityMap, next: CityMap, list: DraftDisruption[]): { kept: DraftDisruption[]; dropped: number } {
+  const was = placesById(prev);
+  const now = placeAtTile(next);
+  const kept: DraftDisruption[] = [];
+  for (const d of list) {
+    if (d.kind === 'construction') {
+      const building = d.place_id === null ? undefined : was.get(d.place_id)?.building;
+      const p = building === undefined ? undefined : now.get(building);
+      if (p && p.kind !== 'park') kept.push({ ...d, place_id: p.place_id });
+    } else if (d.tiles.every((t) => next.tiles[t] === TILE_ROAD)) kept.push(d);
+  }
+  return { kept, dropped: list.length - kept.length };
 }

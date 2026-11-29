@@ -9,7 +9,7 @@
 .stage.viewer {
   display: grid;
   /* the town gets most of the screen: a narrow stat column left of it, a slim side column right */
-  grid-template-columns: 184px minmax(0, 1fr) clamp(320px, 23vw, 340px);
+  grid-template-columns: 140px minmax(0, 1fr) clamp(320px, 23vw, 340px);
   grid-template-rows: minmax(0, 1fr) auto;
 }
 .stage.viewer > .mapcell {
@@ -30,7 +30,7 @@
 /* ---------- band: run plate and its details ---------- */
 .platewrap {
   position: relative;
-  min-width: 180px; /* never collapse to an empty box on a narrow screen */
+  min-width: 120px; /* never collapse to an empty box on a narrow screen */
 }
 button.runplate {
   color: #fff;
@@ -60,7 +60,7 @@ button.runplate[aria-expanded='true'] {
   gap: 12px;
 }
 .rundetails h2 {
-  font: 500 17px/1.25 var(--ui);
+  font: 500 var(--fs-head)/1.25 var(--ui);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -87,15 +87,15 @@ button.runplate[aria-expanded='true'] {
   grid-column: 1 / -1;
 }
 .rundetails dt {
-  font: 500 12px/1.2 var(--ui);
+  font: 500 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-2);
 }
 .rundetails dd {
-  font: 400 14px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   overflow-wrap: anywhere;
 }
 .rundetails dd.mono {
-  font: 400 13px/1.4 var(--mono);
+  font: 400 var(--fs-body)/1.4 var(--mono);
 }
 .rundetails .dline {
   display: block;
@@ -143,7 +143,7 @@ button.runplate[aria-expanded='true'] {
   gap: 4px;
 }
 .statcol .lab {
-  font: 600 13px/1.2 var(--ui);
+  font: 500 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-2);
 }
 .statcol .big {
@@ -152,17 +152,13 @@ button.runplate[aria-expanded='true'] {
   gap: 4px;
 }
 .statcol .big b {
-  font: 500 26px/1 var(--ui);
+  font: 500 var(--fs-title)/1 var(--ui);
   letter-spacing: -0.01em;
 }
 .statcol .big small,
-.statcol .hint {
-  font: 400 12px/1.3 var(--ui);
-  color: var(--ink-3);
-}
 
 .statcol .err {
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .statcol .counts {
   display: grid;
@@ -173,16 +169,16 @@ button.runplate[aria-expanded='true'] {
   gap: 2px;
 }
 .statcol dt {
-  font: 400 12px/1.3 var(--ui);
+  font: 400 var(--fs-label)/1.3 var(--ui);
   color: var(--ink-2);
 }
 .statcol dd {
-  font: 400 12px/1.3 var(--ui);
+  font: 400 var(--fs-label)/1.3 var(--ui);
   color: var(--ink-3);
   white-space: nowrap;
 }
 .statcol dd b {
-  font: 600 15px/1 var(--ui);
+  font: 500 var(--fs-body)/1 var(--ui);
   color: var(--ink);
 }
 .statcol .when {
@@ -190,24 +186,17 @@ button.runplate[aria-expanded='true'] {
   gap: 2px;
 }
 .statcol .when b {
-  font: 600 15px/1 var(--ui);
+  font: 500 var(--fs-body)/1 var(--ui);
 }
 .statcol .when span {
-  font: 400 12px/1 var(--ui);
+  font: 400 var(--fs-label)/1 var(--ui);
   color: var(--ink-2);
-}
-.statcol .key {
-  display: grid;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--divider);
 }
 /* the five kinds of building, as their slight cell tints */
 .kindkey {
   display: grid;
   gap: 5px;
-  font: 400 12px/1.2 var(--ui);
+  font: 400 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-2);
 }
 .kindkey span {
@@ -238,14 +227,14 @@ button.runplate[aria-expanded='true'] {
   gap: 6px;
 }
 .ukt {
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-2);
 }
 .uks {
   display: grid;
   gap: 4px;
   align-items: end;
-  font: 400 12px/1.2 var(--ui);
+  font: 400 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-3);
 }
 .uks > span {
@@ -278,14 +267,14 @@ button.runplate[aria-expanded='true'] {
   border-left: 1px solid var(--hair);
 }
 .disruptions {
-  flex: none;
-  max-height: 30%;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: 16px 18px 12px;
   border-bottom: 1px solid var(--hair);
 }
 .disruptions h2 {
-  font: 500 17px/1.25 var(--ui);
+  font: 500 var(--fs-head)/1.25 var(--ui);
   margin-bottom: 8px;
 }
 .disruptions ul {
@@ -321,7 +310,7 @@ button.runplate[aria-expanded='true'] {
   min-width: 0;
 }
 .disruptions .what b {
-  font: 600 14px/1.25 var(--ui);
+  font: 500 var(--fs-body)/1.25 var(--ui);
 }
 .disruptions button:hover:not(:disabled) .what b {
   color: var(--action);
@@ -329,23 +318,23 @@ button.runplate[aria-expanded='true'] {
   text-underline-offset: 3px;
 }
 .disruptions .what span {
-  font: 400 12px/1.3 var(--ui);
+  font: 400 var(--fs-label)/1.3 var(--ui);
   color: var(--ink-3);
 }
 .disruptions .stateword {
-  font: 500 12px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   color: var(--ink-3);
   white-space: nowrap;
 }
 .disruptions .stateword.on {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
   padding: 4px 8px;
   border-radius: 999px;
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 .disruptions .empty {
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--ink-2);
 }
 .panel {
@@ -365,18 +354,18 @@ button.runplate[aria-expanded='true'] {
   align-items: start;
 }
 .panel h2 {
-  font: 500 17px/1.25 var(--ui);
+  font: 500 var(--fs-head)/1.25 var(--ui);
 }
 .panel h2:focus {
   outline: none;
 }
 .panel .when {
-  font: 400 12px/1.35 var(--mono);
+  font: 400 var(--fs-label)/1.35 var(--mono);
   color: var(--ink-3);
   margin-top: 3px;
 }
 .panel .here {
-  font: 500 13px/1.4 var(--ui);
+  font: 500 var(--fs-label)/1.4 var(--ui);
   color: var(--ink-2);
   margin-top: 4px;
 }
@@ -396,7 +385,7 @@ button.runplate[aria-expanded='true'] {
   margin-top: 4px;
 }
 .finder .label {
-  font: 500 13px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   color: var(--ink-2);
 }
 .finderbtn {
@@ -406,7 +395,7 @@ button.runplate[aria-expanded='true'] {
   border: 1px solid var(--field);
   border-radius: 6px;
   padding: 6px 9px 6px 11px;
-  font: 500 13px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   min-height: 32px;
   background: var(--raised);
 }
@@ -426,7 +415,7 @@ button.runplate[aria-expanded='true'] {
   padding: 6px;
 }
 .finderlist li {
-  font: 500 13px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   padding: 9px 10px;
   border-radius: 6px;
   cursor: pointer;
@@ -442,7 +431,7 @@ button.runplate[aria-expanded='true'] {
   gap: 8px;
 }
 .finderlist li.current {
-  font-weight: 600;
+  font-weight: 500;
 }
 .finderlist li svg {
   color: var(--action);
@@ -456,12 +445,12 @@ button.runplate[aria-expanded='true'] {
   padding: 9px 18px;
   background: var(--ground);
   border-bottom: 1px solid var(--hair);
-  font: 500 13px/1.2 var(--ui);
+  font: 500 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-2);
   text-align: left;
 }
 .newbar b {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--action);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -491,7 +480,7 @@ button.runplate[aria-expanded='true'] {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 600 14px/1.25 var(--ui);
+  font: 500 var(--fs-body)/1.25 var(--ui);
 }
 .dot {
   width: 10px;
@@ -501,7 +490,7 @@ button.runplate[aria-expanded='true'] {
   box-shadow: 0 0 0 1.5px var(--ink);
 }
 .why {
-  font: 400 13px/1.45 var(--ui);
+  font: 400 var(--fs-body)/1.45 var(--ui);
   color: var(--ink-2);
 }
 .meta {
@@ -509,7 +498,7 @@ button.runplate[aria-expanded='true'] {
   flex-wrap: wrap;
   gap: 4px 8px;
   align-items: center;
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-3);
 }
 .meta > span + span::before {
@@ -521,7 +510,7 @@ button.runplate[aria-expanded='true'] {
   content: none;
 }
 .meta .badge {
-  font: 400 12px/1 var(--mono);
+  font: 400 var(--fs-label)/1 var(--mono);
   border: 1px solid var(--ink-3);
   border-radius: 4px;
   padding: 3px 5px;
@@ -530,7 +519,7 @@ button.runplate[aria-expanded='true'] {
 .panel .empty {
   padding: 22px 0;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1.5;
 }
 .panel .linkbtn {
@@ -538,11 +527,11 @@ button.runplate[aria-expanded='true'] {
 }
 
 .panel .sub {
-  font: 500 14px/1.2 var(--ui);
+  font: 500 var(--fs-body)/1.2 var(--ui);
   margin: 16px 0 8px;
 }
 .panel .sub span {
-  font: 400 12px var(--mono);
+  font: 400 var(--fs-label) var(--mono);
   color: var(--ink-3);
   margin-left: 6px;
 }
@@ -563,7 +552,7 @@ button.runplate[aria-expanded='true'] {
 .uaxis {
   display: flex;
   justify-content: space-between;
-  font: 400 12px/1 var(--mono);
+  font: 400 var(--fs-label)/1 var(--mono);
   color: var(--ink-3);
   margin-top: 5px;
 }
@@ -577,10 +566,10 @@ button.runplate[aria-expanded='true'] {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font: 600 13px/1.3 var(--ui);
+  font: 500 var(--fs-label)/1.3 var(--ui);
 }
 .react .top > span {
-  font: 400 12px/1.3 var(--mono);
+  font: 400 var(--fs-label)/1.3 var(--mono);
   color: var(--ink-3);
   white-space: nowrap;
   display: inline-flex;
@@ -597,7 +586,7 @@ button.runplate[aria-expanded='true'] {
   text-decoration-color: currentColor;
 }
 .react .later {
-  font: 400 12px/1 var(--mono);
+  font: 400 var(--fs-label)/1 var(--mono);
   color: var(--action);
   border: 1px solid var(--action);
   border-radius: 4px;
@@ -610,17 +599,17 @@ button.runplate[aria-expanded='true'] {
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px solid var(--divider);
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.4;
 }
 .mem b {
-  font: 400 12px/1.4 var(--mono);
+  font: 400 var(--fs-label)/1.4 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--action);
 }
 .more {
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-3);
   padding-top: 10px;
 }
@@ -636,13 +625,13 @@ button.runplate[aria-expanded='true'] {
   min-width: 0;
 }
 .traits dt {
-  font: 400 12px/1.2 var(--mono);
+  font: 400 var(--fs-label)/1.2 var(--mono);
   color: var(--ink-3);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 .traits dd {
-  font: 500 14px/1.25 var(--ui);
+  font: 500 var(--fs-body)/1.25 var(--ui);
 }
 
 /* ---------- time bar, under the map ---------- */
@@ -665,8 +654,8 @@ button.runplate[aria-expanded='true'] {
   gap: 6px;
 }
 .play {
-  width: 54px;
-  height: 54px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--action);
   color: var(--on-action);
@@ -710,7 +699,7 @@ button.runplate[aria-expanded='true'] {
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-  font: 500 13px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   color: var(--ink-2);
 }
 .jump {
@@ -720,7 +709,7 @@ button.runplate[aria-expanded='true'] {
   border: 1px solid var(--hair);
   border-radius: 999px;
   padding: 5px 10px 5px 6px;
-  font: 500 13px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   color: var(--ink);
   min-height: 28px;
 }
@@ -742,7 +731,7 @@ button.runplate[aria-expanded='true'] {
   color: var(--action);
 }
 .readout {
-  font: 400 12px/1.3 var(--mono);
+  font: 400 var(--fs-label)/1.3 var(--mono);
   color: var(--ink-2);
   white-space: nowrap;
   margin-left: auto;
@@ -757,21 +746,21 @@ button.runplate[aria-expanded='true'] {
   display: block;
 }
 .timebar .axis {
-  font: 400 12px var(--mono);
+  font: 400 var(--fs-label) var(--mono);
   fill: var(--ink-3);
 }
 .timebar .strip-label {
-  font: 500 12px var(--ui);
+  font: 500 var(--fs-label) var(--ui);
   fill: var(--ink-2);
 }
 .timebar .tab {
-  font: 600 12px var(--mono);
+  font: 500 var(--fs-label) var(--mono);
   fill: var(--on-action);
 }
 .days {
   position: relative;
   height: 12px;
-  font: 400 12px/1 var(--mono);
+  font: 400 var(--fs-label)/1 var(--mono);
   color: var(--ink-3);
 }
 .days span {
@@ -792,7 +781,7 @@ button.runplate[aria-expanded='true'] {
   display: flex;
   align-items: center;
   gap: 12px;
-  font: 400 12px/1.3 var(--mono);
+  font: 400 var(--fs-label)/1.3 var(--mono);
   color: var(--ink-2);
   padding-bottom: 7px;
   border-bottom: 1px solid var(--hair);
@@ -800,7 +789,7 @@ button.runplate[aria-expanded='true'] {
   min-width: 0;
 }
 .statusrow .pill {
-  font: 500 12px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   padding: 5px 9px;
   border-radius: 999px;
   background: var(--paper);
@@ -831,7 +820,7 @@ button.runplate[aria-expanded='true'] {
   max-width: 220px;
 }
 .statusrow .lnk {
-  font: 600 13px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   color: var(--action);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -839,7 +828,7 @@ button.runplate[aria-expanded='true'] {
 }
 .statusrow .stop {
   margin-left: auto;
-  font: 600 13px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   border: 1.5px solid var(--ink);
   border-radius: 6px;
   padding: 7px 11px;
@@ -877,7 +866,118 @@ button.runplate[aria-expanded='true'] {
 }
 .panel .quiet summary {
   padding: 10px 18px;
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-2);
   cursor: pointer;
+}
+
+/* ---------- sparser layout: the line under the map, the side tabs, the time bar menu ---------- */
+.mapfoot {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--hair);
+  font: 400 var(--fs-label)/1 var(--ui);
+  color: var(--ink-2);
+  white-space: nowrap;
+  z-index: 5;
+}
+.mapfoot .key .menulist {
+  left: 0;
+  right: auto;
+  width: 320px;
+  white-space: normal;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.stage.viewer > .sidecol .sidetabs {
+  display: flex;
+  border-bottom: 1px solid var(--hair);
+}
+.sidetabs button {
+  flex: 1;
+  padding: 12px 0 10px;
+  font: 500 var(--fs-body)/1 var(--ui);
+  color: var(--ink-2);
+  border-bottom: 2px solid transparent;
+}
+.sidetabs button[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.sidepane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sidepane[hidden] {
+  display: none;
+}
+.controls .menu .menulist {
+  left: 0;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  min-width: 200px;
+}
+.controls .menu .steps {
+  display: flex;
+  gap: 6px;
+}
+.controls .menu .seg.speed {
+  margin-left: 0;
+}
+
+/* ---------- card beside a clicked building ---------- */
+.placecard {
+  position: absolute;
+  z-index: 20;
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  max-height: 300px;
+  overflow: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--hair), 0 8px 24px rgba(30, 43, 36, 0.16);
+  font: 400 var(--fs-body)/1.3 var(--ui);
+}
+.placecard b {
+  font: 500 var(--fs-body)/1.3 var(--ui);
+}
+.placecard .sub {
+  font: 400 var(--fs-label)/1.3 var(--ui);
+  color: var(--ink-2);
+}
+.placecard ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.placecard li button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 4px;
+  border-radius: 6px;
+  text-align: left;
+  font: 400 var(--fs-body)/1.2 var(--ui);
+  color: var(--ink);
+}
+.placecard li button > span:nth-child(2) {
+  flex: 1;
+}
+.placecard li button:hover {
+  background: var(--ground);
 }

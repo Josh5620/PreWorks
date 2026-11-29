@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   dayOf,
-  daysOf,
-  describeRun,
   exportUrl,
   fetchAgents,
   fetchIndex,
@@ -17,7 +15,6 @@ import {
   runLabel,
   stopRun,
   tickLabel,
-  townFacts,
   type CityMap,
   type RunStats,
   type RunStatusResponse,
@@ -30,6 +27,7 @@ import { worstHome } from '../lib/upset';
 import { blocksText, durationText, latestQuote } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
 import { Icon } from '../ui/Icons';
+import { Menu } from '../ui/Menu';
 import { ErrText, InlineConfirm, Progress } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import MapStage, { type Insets } from '../viewer/MapStage';
@@ -45,7 +43,7 @@ const STEPS = 60;
 const LAST_STEP = STEPS - 0.001;
 const UPSET = 0.5;
 // The map fills its whole cell; the town stats sit in a strip above it.
-const INSETS: Insets = { top: 8, right: 8, bottom: 8, left: 8 };
+const INSETS: Insets = { top: 8, right: 8, bottom: 40, left: 8 };
 
 /** The nearest disruption to a spot, as "the Elm Road closure". */
 function nearestKind(map: CityMap, at: [number, number], list: NonNullable<RunStatusResponse['config']['disruptions']>) {
@@ -74,6 +72,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(8);
   const [selected, setSelected] = useState<number | null>(null);
+  const [side, setSide] = useState<'residents' | 'disruptions'>('residents');
   const [holding, setHolding] = useState(false);
   const [heldTick, setHeldTick] = useState<number | null>(null);
   const [focusKey, setFocusKey] = useState(0);
@@ -345,6 +344,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
   const select = useCallback((id: number | null, el?: HTMLElement | null) => {
     if (id !== null) {
       if (el) opener.current = el;
+      setSide('residents');
       setSelected(id);
       setFocusKey((k) => k + 1);
       return;
@@ -461,10 +461,9 @@ export default function ViewerPage({ runId }: { runId: string }) {
             aria-expanded={details.open}
             aria-haspopup="dialog"
             onClick={() => details.setOpen(!details.open)}
+            title="Run details"
           >
             <b>{runLabel(run)}</b>
-            {/* An unnamed run is already called after its setup, so give the other facts instead. */}
-            <span>{run.name ? describeRun(run) : [`${daysOf(run.n_ticks)} days`, `${run.config.n_agents ?? '?'} residents`, ...townFacts(run.config)].join(' · ')}</span>
           </button>
           {details.open && (
             <div ref={details.box} className="popover rundetails" role="dialog" aria-label="Run details">
@@ -472,18 +471,17 @@ export default function ViewerPage({ runId }: { runId: string }) {
             </div>
           )}
         </div>
-        {run.status === 'complete' && (
-          <a className="onnavy line" href={href({ name: 'report', id: run.run_id })}>
-            <Icon name="report" small />
-            Run report
-          </a>
-        )}
-        {run.ticks_done > 0 && run.status !== 'running' && run.status !== 'pending' && (
-          <a className="onnavy" href={exportUrl(run.run_id)} download>
-            <Icon name="download" small />
-            Export data
-          </a>
-        )}
+        <Menu className="onbar" label="More run actions" summary={<>More <Icon name="down" small /></>}>
+          <button type="button" data-close onClick={() => details.setOpen(true)}>
+            Run details
+          </button>
+          {run.status === 'complete' && <a href={href({ name: 'report', id: run.run_id })}>Run report</a>}
+          {run.ticks_done > 0 && run.status !== 'running' && run.status !== 'pending' && (
+            <a href={exportUrl(run.run_id)} download>
+              Export data
+            </a>
+          )}
+        </Menu>
       </>
     ) : null,
     [run, stats, details.open],
@@ -591,12 +589,6 @@ export default function ViewerPage({ runId }: { runId: string }) {
       <div className="statusrow">
         <span className="pill done">Complete</span>
         <span className="txt">All {nTicks} quarter-days done.</span>
-        <a className="lnk" href={href({ name: 'compare', runs: [run.run_id] })}>
-          Compare with another run
-        </a>
-        <a className="lnk" href={href({ name: 'new', from: run.run_id })}>
-          Reuse these settings
-        </a>
       </div>
     ) : null;
   const notice =
@@ -612,20 +604,20 @@ export default function ViewerPage({ runId }: { runId: string }) {
     <div className="stage viewer">
       <section className="statcol" aria-label="The town now">
         <div className="ix">
-          <span className="lab">Disruption index</span>
+          <span className="lab" title="How upset the whole town is, 0 to 100. Higher is worse.">
+            Disruption index
+          </span>
           <span className="big num">
             <b>{value === undefined ? '–' : Math.round(value)}</b>
             <small>of 100</small>
           </span>
-          {noIndex ? (
+          {noIndex && (
             <p className="err" role="alert">
               <Icon name="alert" small />
               <span>
                 <ErrText what="Couldn’t load the index, so the worst moment is unknown." fix="Check the simulator is running, then reload." />
               </span>
             </p>
-          ) : (
-            <p className="hint">How upset the whole town is, 0 to 100. Higher is worse.</p>
           )}
         </div>
         <dl className="counts">
@@ -635,27 +627,10 @@ export default function ViewerPage({ runId }: { runId: string }) {
               <b>{cur ? counts.upset : '–'}</b> of {counts.total}
             </dd>
           </div>
-          <div>
-            <dt>On the move</dt>
-            <dd className="num">
-              <b>{cur ? counts.moving : '–'}</b>
-            </dd>
-          </div>
-          {(run.config.n_traffic ?? 0) > 0 && (
-            <div>
-              <dt>Traffic only (grey, no AI)</dt>
-              <dd className="num">
-                <b>{run.config.n_traffic}</b>
-              </dd>
-            </div>
-          )}
         </dl>
         <div className="when">
           <b className="num">Day {dayOf(pos.t)}</b>
           <span>{phaseOf(pos.t)}</span>
-        </div>
-        <div className="key">
-          <UpsetKeys />
         </div>
       </section>
       <div className="mapcell">
@@ -675,7 +650,13 @@ export default function ViewerPage({ runId }: { runId: string }) {
           onPick={pick}
           label={`Map of the town, ${tickLabel(pos.t).toLowerCase()}: ${counts.moving} residents on the move, ${counts.upset} upset.`}
         />
-
+        <div className="mapfoot">
+          <span className="num">On the move {cur ? counts.moving : '–'}</span>
+          {(run.config.n_traffic ?? 0) > 0 && <span className="num" title="Grey dots, no AI">Traffic {run.config.n_traffic}</span>}
+          <Menu className="up key" label="Map key" summary={<>Map key <Icon name="down" small /></>}>
+            <UpsetKeys />
+          </Menu>
+        </div>
       </div>
 
       <TimeBar
@@ -710,10 +691,28 @@ export default function ViewerPage({ runId }: { runId: string }) {
         onSpeed={setSpeed}
         onSeek={seek}
         onJump={jump}
+        menuExtra={
+          run.status === 'complete' && !run.invalid ? (
+            <>
+              <a href={href({ name: 'compare', runs: [run.run_id] })}>Compare with another run</a>
+              <a href={href({ name: 'new', from: run.run_id })}>Reuse these settings</a>
+            </>
+          ) : null
+        }
       />
 
       <div className="sidecol">
-        <DisruptionList map={map} disruptions={disruptions} tick={pos.t} done={done} onJump={jump} />
+        <div className="sidetabs" role="tablist" aria-label="Side panel">
+          {(['residents', 'disruptions'] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => setSide(k)}>
+              {k === 'residents' ? 'Residents' : 'Disruptions'}
+            </button>
+          ))}
+        </div>
+        <div className="sidepane" role="tabpanel" hidden={side !== 'disruptions'}>
+          <DisruptionList map={map} disruptions={disruptions} tick={pos.t} done={done} onJump={jump} />
+        </div>
+        <div className="sidepane" role="tabpanel" hidden={side !== 'residents'}>
         <ResidentsPanel
           map={map}
           disruptions={disruptions}
@@ -735,6 +734,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           onHold={setHolding}
           focusKey={focusKey}
         />
+        </div>
       </div>
 
       <p className="sr" aria-live="polite">

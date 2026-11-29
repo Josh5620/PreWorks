@@ -143,7 +143,7 @@ export function numberTag(ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.fill();
   plateShadow(ctx, false);
   ctx.fillStyle = '#fff';
-  ctx.font = `500 11px ${token('--mono')}`;
+  ctx.font = `500 12px ${token('--mono')}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(n), cx, cy + 0.5);
@@ -161,7 +161,7 @@ export function signLabel(
   avoid: [number, number, number, number][] = [],
   below = y,
 ): { x: number; y: number; w: number; h: number } {
-  ctx.font = `600 12px ${token('--ui')}`;
+  ctx.font = `500 12px ${token('--ui')}`;
   const w = ctx.measureText(text).width + 16;
   const h = 22;
   const px = Math.max(4, Math.min(maxX - w - 4, x));
@@ -217,13 +217,13 @@ export function callout(
   const inner = 260 - pad * 2;
   const ui = token('--ui');
   ctx.save();
-  ctx.font = `400 13px ${token('--voice')}`;
+  ctx.font = `400 14px ${token('--voice')}`;
   const lines = quote ? twoLines(ctx, `“${quote}”`, inner) : [];
   const body = quote ? lines.map((l) => ctx.measureText(l).width) : [];
   ctx.font = `400 12px ${ui}`;
   const empty = 'No words yet at this moment.';
   if (!quote) body.push(ctx.measureText(empty).width);
-  ctx.font = `600 12px ${ui}`;
+  ctx.font = `500 12px ${ui}`;
   const w = Math.min(260, Math.ceil(Math.max(ctx.measureText(title).width, ...body)) + pad * 2);
   const h = pad + 16 + 2 + (quote ? lines.length * 18 : 16) + pad;
   // On the side of the home nearer the middle of the map, kept inside the map's part of the canvas.
@@ -251,7 +251,7 @@ export function callout(
   ctx.fillStyle = token('--map-ink');
   ctx.fillText(title, x + pad, y + pad + 8);
   if (quote) {
-    ctx.font = `400 13px ${token('--voice')}`;
+    ctx.font = `400 14px ${token('--voice')}`;
     lines.forEach((l, k) => ctx.fillText(l, x + pad, y + pad + 18 + 9 + k * 18));
   } else {
     ctx.font = `400 12px ${ui}`;

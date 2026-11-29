@@ -8,6 +8,7 @@ import type {
   DisruptionRequest,
   FramePositions,
   IndexSeries,
+  MapEdit,
   MapPlace,
   MapView,
   ModelList,
@@ -23,6 +24,7 @@ import type {
 
 export type {
   AgentState,
+  MapEdit,
   CompareReport,
   CompareResult,
   CompareRun,
@@ -55,8 +57,9 @@ export type Place = MapPlace;
 export type Frame = FramePositions;
 
 /** The request body. Every field is sent, though the backend has defaults for each; new runs always use the current town, so no map seed or size. */
-export type RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions' | 'map_seed' | 'map_width' | 'map_height'>> & {
+export type RunRequest = Required<Omit<GeneratedRunRequest, 'disruptions' | 'map_seed' | 'map_width' | 'map_height' | 'map_edits'>> & {
   map_seed: number;
+  map_edits: MapEdit[];
   disruptions: DisruptionRequest[];
 };
 
@@ -82,7 +85,7 @@ export interface RunConfig {
   n_traffic?: number;
   n_ticks?: number;
   map_seed?: number;
-  map?: { seed?: number; width?: number; height?: number; block?: number; layout?: string };
+  map?: { seed?: number; width?: number; height?: number; block?: number; layout?: string; edits?: [number, MapEdit['kind']][] };
   distance_rule?: boolean;
   disruptions?: ConfigDisruption[];
   respondents?: { name?: string };
@@ -159,10 +162,18 @@ function gridUrl(seed: number, width: number, height: number, block: number): st
 export const STREET_PLANS: { id: string; label: string; text: string }[] = [
   { id: 'town2', label: 'Original town', text: 'The first town: bends, three roundabouts and a dead end.' },
   { id: 'roundabout', label: 'Central roundabout', text: 'Two main roads cross at one roundabout in the middle.' },
-  { id: 'highstreet', label: 'Winding high street', text: 'One long high street bends across the town.' },
-  { id: 'innerloop', label: 'Inner loop', text: 'A loop road rings the centre, with spokes out to the ring road.' },
-  { id: 'staggered', label: 'Staggered streets', text: 'Offset side streets, so most junctions are T-junctions.' },
+  { id: 'highstreet_sq', label: 'High street', text: 'One long high street bends across the town.' },
+  { id: 'innerloop_sq', label: 'Inner loop', text: 'A loop road rings the centre, with spokes out to the ring road.' },
+  { id: 'staggered_sq', label: 'Staggered', text: 'Offset side streets, so most junctions are T-junctions.' },
 ];
+
+/** Every street plan a stored run can have, including the curved ones new runs no longer offer. */
+const PLAN_LABELS: Record<string, string> = {
+  ...Object.fromEntries(STREET_PLANS.map((p) => [p.id, p.label])),
+  highstreet: 'Winding high street',
+  innerloop: 'Inner loop',
+  staggered: 'Staggered streets',
+};
 
 /** A run's town layout; runs that store none were made on the grid. */
 export function layoutOf(config: RunConfig): string {
@@ -171,12 +182,12 @@ export function layoutOf(config: RunConfig): string {
 
 /** A run made on the old grid town, which new runs no longer use. */
 export function isOldTown(config: RunConfig): boolean {
-  return !STREET_PLANS.some((p) => p.id === layoutOf(config));
+  return !(layoutOf(config) in PLAN_LABELS);
 }
 
 /** A street plan's name. */
 export function planLabel(layout: string): string {
-  return STREET_PLANS.find((p) => p.id === layout)?.label ?? 'old town';
+  return PLAN_LABELS[layout] ?? 'old town';
 }
 
 /** A new random building mix: the map seed that shuffles the buildings on a street plan. */
@@ -199,11 +210,20 @@ export function fetchMapFor(c: RunConfig): Promise<CityMap> {
     layout === 'grid'
       ? gridUrl(mapSeedOf(c), c.map?.width ?? DEFAULT_MAP_WIDTH, c.map?.height ?? DEFAULT_MAP_HEIGHT, c.map?.block ?? OLD_MAP_BLOCK)
       : `/api/map?layout=${encodeURIComponent(layout)}&seed=${mapSeedOf(c)}`;
-  let p = maps.get(url);
+  // A run with hand edits asks for its street plan with them applied (the edits are part of its key).
+  const edits = layout === 'grid' ? [] : (c.map?.edits ?? []);
+  const key = edits.length ? `${url}#${JSON.stringify(edits)}` : url;
+  let p = maps.get(key);
   if (!p) {
-    p = request<CityMap>(url);
-    maps.set(url, p);
-    p.catch(() => maps.delete(url));
+    p = edits.length
+      ? request<CityMap>('/api/map/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ layout, seed: mapSeedOf(c), edits: edits.map(([tile, kind]) => ({ tile, kind })) }),
+        })
+      : request<CityMap>(url);
+    maps.set(key, p);
+    p.catch(() => maps.delete(key));
   }
   return p;
 }
@@ -258,8 +278,8 @@ export function fetchReport(runId: string): Promise<RunReport> {
 }
 
 /** Writes the analysis with one AI call (once; a kept one comes back with no call). */
-export function writeReport(runId: string): Promise<RunReport> {
-  return request<RunReport>(`/api/runs/${encodeURIComponent(runId)}/report/analysis`, { method: 'POST' });
+export function writeReport(runId: string, retry = false): Promise<RunReport> {
+  return request<RunReport>(`/api/runs/${encodeURIComponent(runId)}/report/analysis${retry ? '?retry=true' : ''}`, { method: 'POST' });
 }
 
 export function fetchModels(): Promise<ModelList> {
@@ -297,8 +317,8 @@ export function fetchCompareReport(runIds: string[]): Promise<CompareReport> {
 }
 
 /** Write the comparison (one AI call), or return the one already kept. */
-export function writeCompareReport(runIds: string[]): Promise<CompareReport> {
-  return request<CompareReport>(`/api/compare/report/analysis?runs=${runIds.map(encodeURIComponent).join(',')}`, { method: 'POST' });
+export function writeCompareReport(runIds: string[], retry = false): Promise<CompareReport> {
+  return request<CompareReport>(`/api/compare/report/analysis?runs=${runIds.map(encodeURIComponent).join(',')}${retry ? '&retry=true' : ''}`, { method: 'POST' });
 }
 
 /** Where the browser downloads a run's data from. */

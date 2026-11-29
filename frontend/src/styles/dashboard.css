@@ -1,0 +1,28 @@
+/* Layout glue only; tiles, tables and cards come from report.css and ui.css. */
+.dash-section {
+  padding: 20px 24px 22px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.dash-section h2 {
+  font: 500 var(--fs-head)/1.25 var(--ui);
+}
+.dash-section p {
+  font: 400 var(--fs-body)/1.4 var(--ui);
+}
+.dash-section .row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dash-recent .tablewrap {
+  overflow-x: auto;
+}
+.dash-recent th.n,
+.dash-recent td.n {
+  text-align: right;
+}
+.dash-foot {
+  padding: 12px 24px 16px;
+}

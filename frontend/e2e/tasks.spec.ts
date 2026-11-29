@@ -132,6 +132,7 @@ async function setField(page: Page, label: string | RegExp, value: string, scope
 
 test('a tester can finish every task on the sheet', async ({ page, request }) => {
   const errors: string[] = [];
+  let seed = '';
   page.on('pageerror', (e) => errors.push(e.message));
   const preview = page.getByRole('region', { name: 'Run preview' });
 
@@ -175,7 +176,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   await test.step('2. Set the residents seed and keep 40 residents', async () => {
     await expect(page.locator('ol.steps > li')).toHaveCount(4);
     await expect(page.getByText('Map size')).toHaveCount(0);
-    await setField(page, 'Residents seed', '7');
+    await page.getByRole('button', { name: 'Randomize' }).click();
+    seed = await page.getByLabel('Residents seed').inputValue();
     await expect(page.getByLabel('Residents', { exact: true })).toHaveValue('40');
     await page.waitForTimeout(800);
   });
@@ -247,7 +249,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     const runs: { config: { seed: number; disruptions: { kind: string; tiles: number[] }[] } }[] = await (
       await request.get(`${API}/runs`)
     ).json();
-    const own = runs.find((r) => r.config.seed === 7);
+    const own = runs.find((r) => r.config.seed === Number(seed));
     expect(own?.config.disruptions.find((d) => d.kind === 'roadblock')?.tiles).toEqual([cornerRoad(map)]);
   });
 
@@ -255,6 +257,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.locator('.statusrow')).toContainText('Complete', { timeout: 60_000 });
     const play = page.getByRole('button', { name: /^(Play|Pause)$/ });
     if ((await play.getAttribute('aria-label')) === 'Pause') await play.click();
+    // speed and stepping sit in the time bar's menu
+    await page.getByLabel('Playback options').click();
     await page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '4x' }).click();
     await expect(page.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '4x' })).toHaveAttribute('aria-pressed', 'true');
     await goToQuarter(page, 0);
@@ -262,21 +266,25 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.locator('.readout')).not.toHaveText(/^Day 1, morning/, { timeout: 30_000 });
     await page.getByRole('button', { name: 'Pause' }).click();
     const before = await page.locator('.readout').innerText();
+    await page.getByLabel('Playback options').click();
     await page.getByRole('button', { name: 'Forward a quarter-day' }).click();
     await expect(page.locator('.readout')).not.toHaveText(before);
+    await page.keyboard.press('Escape'); // close the playback menu
     await goToQuarter(page, 4);
   });
 
   await test.step('8. Say how upset the town was, and when it was worst', async () => {
     await page.getByRole('button', { name: /Jump to the worst moment/ }).click();
     await expect(page.getByRole('region', { name: 'The town now' })).toContainText('Disruption index');
-    await expect(page.getByRole('region', { name: 'The town now' })).toContainText('How upset the whole town is');
+    await expect(page.getByTitle('How upset the whole town is, 0 to 100. Higher is worse.')).toBeVisible();
+    await page.getByRole('tab', { name: 'Disruptions' }).click();
     await expect(page.getByRole('region', { name: 'Disruptions' }).getByRole('button')).toHaveCount(2);
     await fits1366(page);
     await shot(page, 'viewer');
   });
 
   await test.step('Open the report of the finished run: the facts, and a note in place of the written analysis', async () => {
+    await page.locator('.band').getByLabel('More run actions').click();
     await page.locator('.band').getByRole('link', { name: 'Run report' }).click();
     await expect(page).toHaveURL(/#\/runs\/run-[^/]+\/report$/);
     const tiles = page.getByRole('region', { name: 'The run in four numbers' });
@@ -344,6 +352,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     if (!home) throw new Error('no home');
     await page.waitForTimeout(400);
     await clickTile(page, firstMap, home.building);
+    // a home opens its card; pick the first person who lives there
+    await page.locator('.placecard').getByRole('button').first().click();
     await expect(page.locator('.panel h2')).toHaveText(/Resident \d+/);
     const picked = (await page.locator('.panel h2').innerText()).replace('Resident ', '');
     await expect(page.locator('canvas.mapcanvas')).toHaveAttribute('data-callout', picked);
@@ -367,7 +377,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(preview).toContainText('used the distance rule, so residents said nothing');
     await page.getByRole('link', { name: `Reuse the settings of ${ownRun}` }).click();
     await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
-    await expect(page.getByLabel('Residents seed')).toHaveValue('7');
+    await expect(page.getByLabel('Residents seed')).toHaveValue(seed);
     await expect(page.locator('.dis')).toHaveCount(2);
     await expect(item(1)).toContainText(/Road closure| closed/);
   });
@@ -395,6 +405,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
 
   await test.step('14. Export a run and read the file', async () => {
     // Fetches what the link points to: the browser's own save step is left to the dry run.
+    await page.locator('.band').getByLabel('More run actions').click();
     const link = page.locator('.band').getByRole('link', { name: 'Export data' });
     await expect(link).toHaveAttribute('download', '');
     const response = await page.request.get((await link.getAttribute('href')) ?? '');

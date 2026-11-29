@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useRoute } from './router';
 import { Band, BandSlotProvider } from './ui/Band';
 import { IconSprite } from './ui/Icons';
+import DashboardPage from './pages/DashboardPage';
 import RunsPage from './pages/RunsPage';
 import NewRunPage from './pages/NewRunPage';
 import ViewerPage from './pages/ViewerPage';
@@ -9,7 +10,7 @@ import ComparePage from './pages/ComparePage';
 import ReportPage from './pages/ReportPage';
 import ComparisonReportPage from './pages/ComparisonReportPage';
 
-const TITLES = { runs: 'Runs', new: 'New run', run: 'Viewer', compare: 'Compare runs', report: 'Run report', compareReport: 'Comparison report' } as const;
+const TITLES = { dashboard: 'Dashboard', runs: 'Runs', new: 'New run', run: 'Viewer', compare: 'Compare runs', report: 'Run report', compareReport: 'Comparison report' } as const;
 
 /** The app shell: the dark top bar and one screen, chosen by the URL hash. */
 export default function App() {
@@ -20,6 +21,9 @@ export default function App() {
   }, [route.name]);
   let page: ReactNode;
   switch (route.name) {
+    case 'dashboard':
+      page = <DashboardPage />;
+      break;
     case 'runs':
       page = <RunsPage />;
       break;

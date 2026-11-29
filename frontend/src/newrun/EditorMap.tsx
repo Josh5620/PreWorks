@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import type { CityMap } from '../api';
+import { TILE_ROAD, type CityMap, type MapEdit } from '../api';
 import { token } from '../lib/colour';
-import { placesById, xyOf } from '../lib/geometry';
+import { drawPlace, terraceOf } from '../lib/buildings';
+import { placeAtTile, placesById, xyOf } from '../lib/geometry';
 import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, prepCanvas, tileAtPoint, tilesOf, type Insets, type View } from '../lib/town';
 import { useSize } from '../lib/useSize';
 import type { DraftDisruption } from './draft';
+
+export const EDIT_CHOICES: { value: MapEdit['kind']; label: string }[] = [
+  { value: 'home', label: 'Home' },
+  { value: 'shop', label: 'Shop' },
+  { value: 'work', label: 'Work' },
+  { value: 'civic', label: 'Civic' },
+  { value: 'park', label: 'Park' },
+  { value: 'road', label: 'Road' },
+  { value: 'empty', label: 'Empty' },
+];
 
 interface Props {
   map: CityMap;
@@ -20,6 +31,12 @@ interface Props {
   /** The closure line from `pending` to this tile, and whether it is allowed. */
   preview: (tile: number) => { tiles: number[]; ok: boolean } | null;
   onAct: (tile: number) => void;
+  /** The map editor is the tool in use: tiles outline on hover and one click lifts a block. */
+  editing: boolean;
+  /** The block lifted for editing, with its picker open beside it. */
+  lifted: number | null;
+  onPick: (kind: MapEdit['kind']) => void;
+  onClosePicker: () => void;
   /** The keyboard cursor moved onto this tile. */
   onCursor: (tile: number) => void;
   label: string;
@@ -36,6 +53,11 @@ export default function EditorMap(p: Props) {
   const [cursor, setCursor] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
   const places = useMemo(() => placesById(p.map), [p.map]);
+  const byTile = useMemo(() => placeAtTile(p.map), [p.map]);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (p.lifted !== null) pickerRef.current?.querySelector('button')?.focus();
+  }, [p.lifted]);
 
   useEffect(() => setCursor(null), [p.map]);
 
@@ -51,6 +73,29 @@ export default function EditorMap(p: Props) {
     const { ox, oy, ts } = v;
     const P = palette();
     drawTown(ctx, p.map, v, size.w, size.h, P);
+    if (p.lifted !== null) {
+      // the picked block, raised: its flat drawing is covered first, then a shadow, a side wall and the top
+      const [lx, ly] = xyOf(p.map, p.lifted);
+      const cx = ox + lx * ts;
+      const cy = oy + ly * ts;
+      const lift = ts * 0.2;
+      ctx.save();
+      ctx.fillStyle = P.ground;
+      ctx.fillRect(cx, cy, ts, ts);
+      const place = byTile.get(p.lifted);
+      if (place) drawPlace(ctx, p.map, v, place, terraceOf(p.map, place.place_id), undefined, lift);
+      else {
+        ctx.fillStyle = 'rgba(40, 40, 30, 0.34)';
+        ctx.fillRect(cx + ts * 0.1 + lift * 0.5, cy + ts * 0.1 + lift * 0.4, ts, ts);
+        ctx.fillStyle = 'rgba(40, 40, 30, 0.55)';
+        ctx.fillRect(cx, cy - lift + ts - 1, ts, lift + 1);
+        ctx.fillStyle = p.map.tiles[p.lifted] === TILE_ROAD ? P.road : P.ground;
+        ctx.fillRect(cx, cy - lift, ts, ts);
+        ctx.strokeStyle = P.hair;
+        ctx.strokeRect(cx + 0.5, cy - lift + 0.5, ts - 1, ts - 1);
+      }
+      ctx.restore();
+    }
     drawAreas(ctx, p.map, v, P, p.list, places);
     drawNames(ctx, p.map, v, signBoxes(p.map, v, p.list, places, true));
 
@@ -59,24 +104,24 @@ export default function EditorMap(p: Props) {
       ctx.save();
       if (style === 'cursor') {
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = P.action;
+        ctx.strokeStyle = P.reach;
         ctx.strokeRect(ox + x * ts - 2, oy + y * ts - 2, ts + 4, ts + 4);
       } else {
         ctx.lineWidth = 2;
-        ctx.strokeStyle = style === 'bad' ? P.ink : P.action;
+        ctx.strokeStyle = style === 'bad' ? P.ink : P.reach;
         if (style === 'bad') ctx.setLineDash([4, 3]);
         ctx.strokeRect(ox + x * ts + 1, oy + y * ts + 1, ts - 2, ts - 2);
       }
       ctx.restore();
     };
 
-    // the closure being drawn: small squares along the line, green if allowed, grey if not
+    // the closure being drawn: small squares along the line, magenta if allowed, grey if not
     if (p.pending !== null && target !== null) {
       const line = p.preview(target);
       if (line) {
         ctx.save();
         ctx.globalAlpha = 0.55;
-        ctx.fillStyle = line.ok ? P.action : token('--ended');
+        ctx.fillStyle = line.ok ? P.reach : token('--ended');
         for (const t of line.tiles) {
           const [x, y] = xyOf(p.map, t);
           ctx.fillRect(ox + x * ts + ts * 0.3, oy + y * ts + ts * 0.3, ts * 0.4, ts * 0.4);
@@ -88,7 +133,7 @@ export default function EditorMap(p: Props) {
 
     drawSigns(ctx, p.map, v, P, p.list, places, () => 'on', true);
 
-    // the selected disruption: a dashed green box round all its tiles
+    // the selected disruption: a dashed magenta box round all its tiles
     if (p.selected !== null && p.list[p.selected]) {
       const tiles = tilesOf(p.list[p.selected], places).map((t) => xyOf(p.map, t));
       if (tiles.length) {
@@ -97,7 +142,7 @@ export default function EditorMap(p: Props) {
         const pad = ts * 0.3;
         ctx.save();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = P.action;
+        ctx.strokeStyle = P.reach;
         ctx.setLineDash([5, 4]);
         ctx.strokeRect(
           ox + Math.min(...xs) * ts - pad,
@@ -109,8 +154,9 @@ export default function EditorMap(p: Props) {
       }
     }
     if (p.placing && target !== null) square(target, p.why(target) ? 'bad' : 'ok');
+    else if (p.editing && target !== null && target !== p.lifted) square(target, 'ok');
     if (focused && cursor !== null) square(cursor, 'cursor');
-  }, [p, places, size, target, focused, cursor]);
+  }, [p, places, byTile, size, target, focused, cursor]);
 
   const tileAt = (e: MouseEvent) => {
     const b = canvasRef.current!.getBoundingClientRect();
@@ -143,9 +189,44 @@ export default function EditorMap(p: Props) {
     }
   };
 
+  const picker = () => {
+    const v = fitView(p.map, size.w, size.h, p.insets);
+    const [x, y] = xyOf(p.map, p.lifted!);
+    const W = 150;
+    const right = v.ox + (x + 1) * v.ts + 10;
+    const left = right + W > size.w ? v.ox + x * v.ts - W - 10 : right;
+    const top = Math.max(8, Math.min(size.h - 280, v.oy + y * v.ts - 12));
+    const here = byTile.get(p.lifted!)?.kind ?? (p.map.tiles[p.lifted!] === TILE_ROAD ? 'road' : 'empty');
+    const close = () => {
+      p.onClosePicker();
+      canvasRef.current?.focus();
+    };
+    return (
+      <div
+        ref={pickerRef}
+        className="editpick"
+        role="group"
+        aria-label="Change this tile to"
+        style={{ left, top, width: W }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          }
+        }}
+      >
+        {EDIT_CHOICES.map((c) => (
+          <button key={c.value} type="button" aria-pressed={here === c.value} onClick={() => p.onPick(c.value)}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+    );
+  };
+
   const over = onTile(hover);
   const cursorStyle =
-    hover === null ? 'default' : p.placing ? (p.why(hover) ? 'not-allowed' : 'crosshair') : over !== null && over >= 0 ? 'pointer' : 'default';
+    hover === null ? 'default' : p.editing ? 'pointer' : p.placing ? (p.why(hover) ? 'not-allowed' : 'crosshair') : over !== null && over >= 0 ? 'pointer' : 'default';
   return (
     <>
       <canvas
@@ -172,6 +253,7 @@ export default function EditorMap(p: Props) {
         onBlur={() => setFocused(false)}
         onKeyDown={onKey}
       />
+      {p.lifted !== null && picker()}
       {tip && (
         <div className="tip wide" style={{ left: Math.min(window.innerWidth - 360, tip.x + 14), top: tip.y + 16 }}>
           Can’t place here

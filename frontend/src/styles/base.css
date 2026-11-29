@@ -3,9 +3,15 @@
 ::view-transition-new(root) {
   animation-duration: 180ms;
 }
+/* the tab marker slides from the old tab to the new one */
+::view-transition-group(navmark) {
+  animation-duration: 250ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
-  ::view-transition-new(root) {
+  ::view-transition-new(root),
+  ::view-transition-group(navmark) {
     animation: none;
   }
 }
@@ -25,7 +31,7 @@ html {
 body {
   background: var(--ground);
   color: var(--ink);
-  font: 400 14px/1.45 var(--ui);
+  font: 400 var(--fs-body)/1.45 var(--ui);
   caret-color: var(--action);
   -webkit-font-smoothing: antialiased;
 }

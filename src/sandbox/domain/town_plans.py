@@ -2,7 +2,8 @@
 
 Same size and grammar as town2 (sandbox/domain/town2.py): 'A'-'Z' is a road tile of the street
 with that letter, '.' a building lot whose kind comes from the run's map seed, ' ' open ground.
-Every plan shares town2's ring road and its rounded corners; only the streets inside differ.
+The first four plans share town2's ring road and its stepped corners; the three "_sq" plans
+(2026-11-28) have a plain rectangular ring and square inner corners.
 The rows were drawn once by a script (lines, bends and roundabouts) and are kept as data.
 Street names are display data: only the API reads them and they never enter a prompt.
 
@@ -146,6 +147,108 @@ STAGGERED_ROWS: tuple[str, ...] = (
     "                                         ",
 )
 
+HIGH_STREET_SQ_ROWS: tuple[str, ...] = (
+    "                                         ",
+    "                                         ",
+    "  RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR  ",
+    "  W..........S...............A........E  ",
+    "  W.        .S.             .A.      .E  ",
+    "  W.        .S.             .A.      .E  ",
+    "  W.        .S.             .A........E  ",
+    "  W.        .S.             .APPPPPPPPE  ",
+    "  W.        .S.             .A........E  ",
+    "  W.        .S.             .A.      .E  ",
+    "  W.        .S.             .A.      .E  ",
+    "  W.        .S.             .A.      .E  ",
+    "  W.        .S.             .A.      .E  ",
+    "  W.    .....S...............A.      .E  ",
+    "  W.   .HHHHHHHHHHHHHHHHHHHHHH.  .   .E  ",
+    "  W.   .G...........T.........  .X.  .E  ",
+    "  W.   .G.         .T.          .X.  .E  ",
+    "  W.   .G.         .T.          .X.  .E  ",
+    "  W.   .G.         .T.          .X.  .E  ",
+    "  W.   .G.         .T.          .X.  .E  ",
+    "  W.....G.         .T.          .X.  .E  ",
+    "  WMMMMMG.         .T............X....E  ",
+    "  W.....G.         .TVVVVVVVVVVVVXVVVVE  ",
+    "  W.   .G.         .T............X....E  ",
+    "  W.   .G.         .T.          .X.  .E  ",
+    "  W.   .G.         .T.          .X.  .E  ",
+    "  W.   .G.         .T.          .X.  .E  ",
+    "  W.....G...........T............X....E  ",
+    "  BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB  ",
+    "                                         ",
+    "                                         ",
+)
+
+INNER_LOOP_SQ_ROWS: tuple[str, ...] = (
+    "                                         ",
+    "                                         ",
+    "  RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR  ",
+    "  W....C............S.................E  ",
+    "  W.  .C.          .S.               .E  ",
+    "  W.  .C.          .S.               .E  ",
+    "  W.  .C.          .S.               .E  ",
+    "  W.  .C.          .S.               .E  ",
+    "  W.  .C.  .........S.........       .E  ",
+    "  W.  .C. .LLLLLLLLLLLLLLLLLLL.      .E  ",
+    "  W.  .C. .L.................L.      .E  ",
+    "  W.  .C. .L.               .L.      .E  ",
+    "  W.  .C. .L.               .L.      .E  ",
+    "  W.  .C. .L.               .L.      .E  ",
+    "  W....C...L.................L........E  ",
+    "  WUUUUUUUUZZZZZZZZZZZZZZZZZZZYYYYYYYYE  ",
+    "  W........L.................L...D....E  ",
+    "  W.      .L.               .L. .D.  .E  ",
+    "  W.      .L.               .L. .D.  .E  ",
+    "  W.      .L.               .L. .D.  .E  ",
+    "  W.      .L.................L. .D.  .E  ",
+    "  W.      .LLLLLLLLLLLLLLLLLLL. .D.  .E  ",
+    "  W.       .........T.........  .D.  .E  ",
+    "  W.               .T.          .D.  .E  ",
+    "  W.               .T.          .D.  .E  ",
+    "  W.               .T.          .D.  .E  ",
+    "  W.               .T.          .D.  .E  ",
+    "  W.................T............D....E  ",
+    "  BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB  ",
+    "                                         ",
+    "                                         ",
+)
+
+STAGGERED_SQ_ROWS: tuple[str, ...] = (
+    "                                         ",
+    "                                         ",
+    "  RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR  ",
+    "  W........A.................C........E  ",
+    "  W.      .A.               .C.      .E  ",
+    "  W.      .A.               .C.      .E  ",
+    "  W.      .A.               .C.      .E  ",
+    "  W........A.................C........E  ",
+    "  WNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNE  ",
+    "  W.............S................X....E  ",
+    "  W.           .S.              .X.  .E  ",
+    "  W.           .S.              .X.  .E  ",
+    "  W.           .S.              .X.  .E  ",
+    "  W.           .S.              .X.  .E  ",
+    "  W.............S................X....E  ",
+    "  WHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHE  ",
+    "  W...G.................T...........J.E  ",
+    "  W. .G.               .T.         .J.E  ",
+    "  W. .G.               .T.         .J.E  ",
+    "  W. .G.               .T.         .J.E  ",
+    "  W. .G.               .T.         .J.E  ",
+    "  W...G.................T...........J.E  ",
+    "  WVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVE  ",
+    "  W...........O................Y......E  ",
+    "  W.         .O.              .Y.    .E  ",
+    "  W.         .O.              .Y.    .E  ",
+    "  W.         .O.              .Y.    .E  ",
+    "  W...........O................Y......E  ",
+    "  BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB  ",
+    "                                         ",
+    "                                         ",
+)
+
 # Street names by letter, shared by every plan (each plan uses its own subset).
 NAMES: dict[str, str] = {
     "A": "Alder Street",
@@ -180,6 +283,9 @@ PLANS: dict[str, tuple[str, ...]] = {
     "highstreet": HIGH_STREET_ROWS,
     "innerloop": INNER_LOOP_ROWS,
     "staggered": STAGGERED_ROWS,
+    "highstreet_sq": HIGH_STREET_SQ_ROWS,
+    "innerloop_sq": INNER_LOOP_SQ_ROWS,
+    "staggered_sq": STAGGERED_SQ_ROWS,
 }
 
 

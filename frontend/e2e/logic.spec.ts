@@ -118,7 +118,7 @@ const cl: ConfigDisruption = { kind: 'road_closure', severity: 0.8, start_tick: 
 test('toRequest sends the street plan and building mix, and no size', () => {
   const d = blankDraft(2);
   const body = toRequest({ ...d, traffic: 30 });
-  expect(Object.keys(body).filter((k) => k.startsWith('map_')).sort()).toEqual(['map_layout', 'map_seed']);
+  expect(Object.keys(body).filter((k) => k.startsWith('map_')).sort()).toEqual(['map_edits', 'map_layout', 'map_seed']);
   expect(STREET_PLANS.map((p) => p.id)).toContain(body.map_layout);
   expect(body.map_seed).toBeGreaterThanOrEqual(1);
 });

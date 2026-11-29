@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 500 16px/1 var(--ui);
+  font: 500 var(--fs-head)/1 var(--ui);
   white-space: nowrap;
   color: #fff;
   text-decoration: none;
@@ -35,21 +35,29 @@
 .band nav a {
   display: flex;
   align-items: center;
-  font: 500 14px/1 var(--ui);
+  font: 500 var(--fs-body)/1 var(--ui);
   padding: 0 8px;
   color: #fff;
   opacity: 0.7;
   text-decoration: none;
   white-space: nowrap;
-  border-bottom: 3px solid transparent;
-  transition: opacity var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  position: relative;
+  transition: opacity var(--dur) var(--ease);
 }
 .band nav a:hover {
   opacity: 1;
 }
 .band nav a[aria-current] {
   opacity: 1;
-  border-bottom-color: var(--action-on-bar);
+}
+.navmark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--action-on-bar);
+  view-transition-name: navmark;
 }
 .band .spacer {
   margin-left: auto;
@@ -65,13 +73,13 @@
   transition: background-color var(--dur) var(--ease);
 }
 .runplate b {
-  font: 600 14px/1.1 var(--ui);
+  font: 500 var(--fs-body)/1.1 var(--ui);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .runplate span {
-  font: 400 12px/1.15 var(--ui);
+  font: 400 var(--fs-label)/1.15 var(--ui);
   font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.7);
   white-space: nowrap;
@@ -79,7 +87,7 @@
   text-overflow: ellipsis;
 }
 .tag-mock {
-  font: 500 12px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 6px;
@@ -90,7 +98,7 @@
 .onnavy {
   background: var(--action);
   color: var(--on-action);
-  font: 600 14px/1 var(--ui);
+  font: 500 var(--fs-body)/1 var(--ui);
   border-radius: 6px;
   padding: 10px 12px;
   display: inline-flex;
@@ -140,11 +148,11 @@
   flex-wrap: wrap;
 }
 .pagehead h1 {
-  font: 500 26px/1.1 var(--ui);
+  font: 500 var(--fs-title)/1.1 var(--ui);
   letter-spacing: -0.01em;
 }
 .pagehead .count {
-  font: 400 12px/1 var(--mono);
+  font: 400 var(--fs-label)/1 var(--mono);
   color: var(--ink-2);
   padding-bottom: 4px;
 }
@@ -168,23 +176,23 @@
   gap: 10px;
 }
 .card h2 {
-  font: 500 17px/1.25 var(--ui);
+  font: 500 var(--fs-head)/1.25 var(--ui);
 }
 .card .body {
   padding: 16px 18px;
 }
 /* residents' own words: Literata, upright */
 .voice {
-  font: 400 16px/1.45 var(--voice);
+  font: 400 var(--fs-head)/1.45 var(--voice);
   font-style: normal;
   color: var(--ink);
 }
 .subtle {
-  font: 400 13px/1.45 var(--ui);
+  font: 400 var(--fs-body)/1.45 var(--ui);
   color: var(--ink-2);
 }
 .tiny {
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-3);
 }
 
@@ -197,7 +205,7 @@
   min-height: 36px;
   padding: 0 12px;
   border-radius: 6px;
-  font: 600 14px/1 var(--ui);
+  font: 500 var(--fs-body)/1 var(--ui);
   white-space: nowrap;
   text-decoration: none;
   color: var(--ink);
@@ -235,7 +243,7 @@
 .btn.small {
   min-height: 30px;
   padding: 0 8px;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .btn.stop svg {
   fill: currentColor;
@@ -266,7 +274,7 @@
   color: var(--ink);
 }
 .linkbtn {
-  font: 600 13px/1.2 var(--ui);
+  font: 500 var(--fs-label)/1.2 var(--ui);
   color: var(--action);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -282,11 +290,11 @@
 .field > label,
 .field > .label,
 fieldset > legend {
-  font: 500 13px/1.2 var(--ui);
+  font: 500 var(--fs-label)/1.2 var(--ui);
   color: var(--ink);
 }
 .field .hint {
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-3);
 }
 .input,
@@ -296,7 +304,7 @@ fieldset > legend {
   border-radius: 6px;
   padding: 0 10px;
   background: var(--raised);
-  font: 400 15px/1 var(--ui);
+  font: 400 var(--fs-body)/1 var(--ui);
   color: var(--ink);
   width: 100%;
   min-width: 0;
@@ -341,7 +349,7 @@ fieldset > legend {
   width: 100%;
   min-width: 0;
   text-align: center;
-  font: 400 14px/1 var(--mono);
+  font: 400 var(--fs-body)/1 var(--mono);
   font-variant-numeric: tabular-nums;
   background: none;
 }
@@ -377,7 +385,7 @@ fieldset > legend {
   display: flex;
   gap: 7px;
   align-items: flex-start;
-  font: 600 13px/1.35 var(--ui);
+  font: 500 var(--fs-label)/1.35 var(--ui);
   color: var(--ink);
 }
 .err svg {
@@ -435,7 +443,7 @@ input[type='range']::-moz-range-thumb {
   box-shadow: inset 0 0 0 2px var(--action), 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 .rangeval {
-  font: 400 13px/1 var(--mono);
+  font: 400 var(--fs-label)/1 var(--mono);
   min-width: 9ch;
   text-align: right;
 }
@@ -447,7 +455,7 @@ input[type='range']::-moz-range-thumb {
   background: var(--raised);
 }
 .seg button {
-  font: 500 13px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   padding: 9px 11px;
   border-left: 1.5px solid var(--ink);
   min-height: 34px;
@@ -461,12 +469,12 @@ input[type='range']::-moz-range-thumb {
   color: var(--paper);
 }
 .seg button small {
-  font: 400 12px var(--mono);
+  font: 400 var(--fs-label) var(--mono);
   opacity: 0.75;
   margin-left: 5px;
 }
 .seg.mono button {
-  font: 400 12px/1 var(--mono);
+  font: 400 var(--fs-label)/1 var(--mono);
   padding: 8px 9px;
   min-height: 30px;
 }
@@ -513,17 +521,17 @@ input[type='range']::-moz-range-thumb {
   background: var(--action);
 }
 .choice b {
-  font: 600 14px/1.25 var(--ui);
+  font: 500 var(--fs-body)/1.25 var(--ui);
   display: block;
 }
 .choice .d {
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-2);
   display: block;
   margin-top: 2px;
 }
 .choice .cost {
-  font: 400 12px/1.35 var(--mono);
+  font: 400 var(--fs-label)/1.35 var(--mono);
   color: var(--ink-3);
   display: block;
   margin-top: 6px;
@@ -547,14 +555,14 @@ input[type='range']::-moz-range-thumb {
 }
 .choice .why b {
   display: inline;
-  font-size: 13px;
+  font-size: var(--fs-body);
   opacity: 1;
 }
 .check {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 500 14px/1.2 var(--ui);
+  font: 500 var(--fs-body)/1.2 var(--ui);
   cursor: pointer;
 }
 .check input {
@@ -591,7 +599,7 @@ input[type='range']::-moz-range-thumb {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font: 500 14px/1.3 var(--ui);
+  font: 500 var(--fs-body)/1.3 var(--ui);
   width: 100%;
   text-align: left;
 }
@@ -626,7 +634,7 @@ input[type='range']::-moz-range-thumb {
 }
 .switch small {
   display: block;
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-3);
 }
 .switch:disabled {
@@ -643,7 +651,7 @@ details.more > summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 500 14px/1.2 var(--ui);
+  font: 500 var(--fs-body)/1.2 var(--ui);
 }
 details.more > summary::-webkit-details-marker {
   display: none;
@@ -660,7 +668,7 @@ details.more[open] > summary::before {
   transform: rotate(45deg);
 }
 details.more > summary small {
-  font: 400 12px var(--ui);
+  font: 400 var(--fs-label) var(--ui);
   color: var(--ink-3);
   margin-left: 4px;
 }
@@ -676,7 +684,7 @@ fieldset {
   padding: 10px 12px;
   border-radius: 6px;
   box-shadow: inset 0 0 0 1.5px var(--ink);
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
 }
 .confirm .row {
   display: flex;
@@ -693,7 +701,7 @@ fieldset {
   border-radius: 6px;
   box-shadow: inset 0 0 0 1px var(--hair);
   background: var(--ground);
-  font: 400 14px/1.45 var(--ui);
+  font: 400 var(--fs-body)/1.45 var(--ui);
   color: var(--ink);
 }
 .note.warn {
@@ -701,7 +709,7 @@ fieldset {
   background: var(--paper);
 }
 .note b {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* ---------- table ---------- */
@@ -711,10 +719,10 @@ fieldset {
 table.data {
   border-collapse: collapse;
   width: 100%;
-  font: 400 14px/1.35 var(--ui);
+  font: 400 var(--fs-body)/1.35 var(--ui);
 }
 table.data th {
-  font: 500 12px/1.2 var(--ui);
+  font: 500 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-2);
   text-align: left;
   padding: 10px 12px;
@@ -755,7 +763,7 @@ table.data th.n {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 500 12px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   padding: 5px 9px;
   border-radius: 999px;
   white-space: nowrap;
@@ -795,7 +803,7 @@ table.data th.n {
   background: repeating-linear-gradient(-45deg, var(--paper) 0 4px, var(--divider) 4px 8px);
 }
 .status .mono {
-  font-size: 12px;
+  font-size: var(--fs-label);
   opacity: 0.85;
 }
 
@@ -835,7 +843,7 @@ table.data th.n {
   padding: 56px 24px;
 }
 .state h2 {
-  font: 500 19px/1.25 var(--ui);
+  font: 500 var(--fs-head)/1.25 var(--ui);
 }
 .state p {
   max-width: 52ch;
@@ -850,7 +858,7 @@ table.data th.n {
   color: var(--on-action);
   border-radius: 6px;
   padding: 12px 16px;
-  font: 600 16px/1.1 var(--ui);
+  font: 500 var(--fs-head)/1.1 var(--ui);
   text-decoration: none;
   transition: background-color var(--dur) var(--ease);
 }
@@ -872,7 +880,7 @@ a.guidesign:hover {
   border-radius: 6px;
 }
 .offline b {
-  font: 500 15px/1.25 var(--ui);
+  font: 500 var(--fs-body)/1.25 var(--ui);
 }
 
 /* ---------- tooltip, toast, popover ---------- */
@@ -884,13 +892,13 @@ a.guidesign:hover {
   color: #fff;
   border-radius: 6px;
   padding: 8px 12px;
-  font: 500 13px/1.3 var(--ui);
+  font: 500 var(--fs-label)/1.3 var(--ui);
   box-shadow: var(--lift);
   max-width: 340px;
 }
 .tip span {
   display: block;
-  font: 400 12px/1.4 var(--mono);
+  font: 400 var(--fs-label)/1.4 var(--mono);
   color: rgba(255, 255, 255, 0.7);
 }
 .toast {
@@ -902,7 +910,7 @@ a.guidesign:hover {
   color: #fff;
   border-radius: 6px;
   padding: 12px 16px;
-  font: 500 14px/1.3 var(--ui);
+  font: 500 var(--fs-body)/1.3 var(--ui);
   box-shadow: var(--lift);
   opacity: 0;
   transition: opacity var(--dur) var(--ease);
@@ -919,7 +927,7 @@ a.guidesign:hover {
 }
 .toast button {
   color: #fff;
-  font: 600 13px var(--ui);
+  font: 500 var(--fs-label) var(--ui);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -951,7 +959,7 @@ table.data tbody tr {
 
 /* Small shared pieces: a quiet tag and a still of the town. */
 .tag {
-  font: 500 12px/1 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   color: var(--ink-2);
   padding: 4px 6px;
   border: 1px solid var(--field);
@@ -973,4 +981,67 @@ table.data tbody tr {
 .minitown.loading {
   aspect-ratio: 31 / 21;
   background: var(--skeleton);
+}
+
+/* a small drop-down (ui/Menu): below its button, or above it with .up */
+.menu {
+  position: relative;
+}
+.menu > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font: 500 var(--fs-label)/1 var(--ui);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+.menu > summary:hover,
+.menu[open] > summary {
+  color: var(--ink);
+}
+.menu.onbar > summary {
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.menu.onbar > summary:hover,
+.menu.onbar[open] > summary {
+  background: rgba(255, 255, 255, 0.1);
+}
+.menulist {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 180px;
+  display: grid;
+  padding: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--hair), 0 8px 24px rgba(30, 43, 36, 0.16);
+}
+.menu.up .menulist {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.menulist > a,
+.menulist > button {
+  display: block;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font: 400 var(--fs-body)/1.2 var(--ui);
+  color: var(--ink);
+  text-decoration: none;
+}
+.menulist > a:hover,
+.menulist > button:hover {
+  background: var(--ground);
 }

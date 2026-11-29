@@ -108,7 +108,6 @@ def describe(request: CallRequest, reply: RawReply) -> dict:
         "tokens_in": reply.tokens_in,
         "tokens_out": reply.tokens_out,
         "cost": reply.cost,
-        "action_top5": reply.action_top5,
         "error": reply.error.value if reply.error else None,
         "valid": validation.ok,
         "failure": validation.failure.value if validation.failure else None,
@@ -154,12 +153,10 @@ def main(argv: list[str] | None = None) -> int:
     except ProviderError as e:
         wrong_key = {"typed_auth_error": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}
 
-    decides = [c for c in calls if c["call_kind"] == "decide"]
     result = {
         "model": model,
         "capabilities_sent": asdict(caps),
         "strict_schema_accepted": not fell_back,
-        "logprobs_returned": sum(c["action_top5"] is not None for c in decides),
         "valid": sum(c["valid"] for c in calls),
         "calls": len(calls),
         "providers_served": sorted({c["provider_served"] for c in calls if c["provider_served"]}),

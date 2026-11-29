@@ -69,8 +69,11 @@ function UpsetKey({ title, labels, unit, from, ring }: { title: string; labels: 
   );
 }
 
+/** Each kind's roof colour, as drawn in lib/buildings.ts. */
+const ROOF = { home: '--roof-2', shop: '--flat-2', work: '--flat-1', civic: '--civic', park: '--tree' } as const;
+
 /** How upset shows on the map: warmer, thicker outlines round homes, and streets amber to red where time was lost;
- *  then the five kinds of building by their cell tint. */
+ *  then the five kinds of building by their roof colour. */
 export function UpsetKeys() {
   return (
     <>
@@ -82,7 +85,7 @@ export function UpsetKeys() {
       <span className="kindkey">
         {(['home', 'shop', 'work', 'civic', 'park'] as const).map((k) => (
           <span key={k}>
-            <i aria-hidden="true" style={{ ['--c' as string]: `var(--k-${k})` }} />
+            <i aria-hidden="true" style={{ ['--c' as string]: `var(${ROOF[k]})` }} />
             {PLACE_KIND_NAMES[k]}
           </span>
         ))}

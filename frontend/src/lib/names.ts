@@ -55,3 +55,15 @@ export function stretchesOf(map: CityMap, tiles: number[]): Stretch[] {
   }
   return out.sort((a, b) => Number(b.across) - Number(a.across) || b.n - a.n);
 }
+
+/** The named street whose nearest tile is closest to a tile (by grid distance), or null (town2 only). */
+export function streetNear(map: CityMap, tile: number): string | null {
+  const W = map.width;
+  let best: [number, string] | null = null;
+  for (const s of map.streets ?? [])
+    for (const t of s.tiles) {
+      const d = Math.abs((t % W) - (tile % W)) + Math.abs(Math.floor(t / W) - Math.floor(tile / W));
+      if (!best || d < best[0]) best = [d, s.name];
+    }
+  return best?.[1] ?? null;
+}

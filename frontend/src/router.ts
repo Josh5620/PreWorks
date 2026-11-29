@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 
 /** The screens, addressed by the URL hash so reload, back and links all work. */
 export type Route =
+  | { name: 'dashboard' }
   | { name: 'runs' }
   | { name: 'new'; from: string | null }
   | { name: 'run'; id: string }
@@ -14,6 +15,7 @@ export function parseRoute(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?');
   const params = new URLSearchParams(query);
   const parts = path.split('/').filter(Boolean);
+  if (parts[0] === 'runs' && !parts[1]) return { name: 'runs' };
   if (parts[0] === 'new') return { name: 'new', from: params.get('from') };
   if (parts[0] === 'runs' && parts[1] && parts[2] === 'report') return { name: 'report', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'runs' && parts[1]) return { name: 'run', id: decodeURIComponent(parts[1]) };
@@ -21,11 +23,13 @@ export function parseRoute(hash: string): Route {
     const runs = (params.get('runs') ?? '').split(',').filter(Boolean);
     return parts[1] === 'report' ? { name: 'compareReport', runs } : { name: 'compare', runs };
   }
-  return { name: 'runs' };
+  return { name: 'dashboard' };
 }
 
 export function href(route: Route): string {
   switch (route.name) {
+    case 'dashboard':
+      return '#/';
     case 'runs':
       return '#/runs';
     case 'new':

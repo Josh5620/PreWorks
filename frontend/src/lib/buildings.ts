@@ -63,17 +63,25 @@ export function terraceOf(map: CityMap, placeId: number): 'start' | 'mid' | 'end
 }
 
 /** One place's building (or a park's paths and trees), its front towards its main entrance. */
-export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, place: Place, terrace: 'start' | 'mid' | 'end' | null, roofTint?: string): void {
+export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, place: Place, terrace: 'start' | 'mid' | 'end' | null, roofTint?: string, lift = 0): void {
   const { ts } = v;
   const [fx, fy] = frontOf(map, place);
   const fp = footprint(map, v, place.building);
-  const [x, y, w, h] = fp;
+  // A lifted block (the one picked in the map editor) has its roof raised by `lift` pixels over a longer wall and a wider shadow.
+  const [x, groundY, w, h] = fp;
+  const y = groundY - lift;
   const cx = x + w / 2;
   const cy = y + h / 2;
   ctx.save();
 
   // shortcut: flat silhouettes only (no roofs, panels, chimneys); restore from git for the detailed look
   if (place.kind === 'park') {
+    if (lift) {
+      ctx.fillStyle = 'rgba(40, 40, 30, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(cx + lift * 0.4, cy + lift + ts * 0.06, ts * 0.34, ts * 0.26, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = token('--tree');
     ctx.beginPath();
     ctx.arc(cx, cy, ts * 0.3, 0, Math.PI * 2);
@@ -85,14 +93,14 @@ export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
   const fill =
     place.kind === 'home'
       ? token(['--roof-1', '--roof-2', '--roof-3'][hash32(run ? run.run[0] : place.place_id) % 3])
-      : token(place.kind === 'work' ? '--flat-1' : place.kind === 'shop' ? '--flat-2' : '--roof-2');
+      : token(place.kind === 'work' ? '--flat-1' : place.kind === 'shop' ? '--flat-2' : '--civic');
   // raised block: a shadow falling down-right, the south wall below the roof, taller for work than for homes
   const wall = ts * (place.kind === 'home' ? 0.14 : place.kind === 'shop' ? 0.2 : 0.28);
   const roofH = h - wall;
-  ctx.fillStyle = 'rgba(40, 40, 30, 0.22)';
-  ctx.fillRect(x + ts * 0.08, y + ts * 0.08, w, h);
+  ctx.fillStyle = lift ? 'rgba(40, 40, 30, 0.34)' : 'rgba(40, 40, 30, 0.22)';
+  ctx.fillRect(x + ts * 0.08 + lift * 0.5, groundY + ts * 0.08 + lift * 0.4, w, h);
   ctx.fillStyle = token('--wall');
-  ctx.fillRect(x, y + roofH, w, wall);
+  ctx.fillRect(x, y + roofH, w, wall + lift);
   if (place.kind !== 'home' && ts >= 14) {
     // a row of windows along the wall
     ctx.fillStyle = token('--window');
@@ -113,7 +121,7 @@ export function drawPlace(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
     else if (fx > 0) ctx.fillRect(x + w - a, y, a, roofH);
     else ctx.fillRect(x, y, a, roofH);
   }
-  outline(ctx, fp);
+  outline(ctx, [x, y, w, h]);
   ctx.restore();
 }
 

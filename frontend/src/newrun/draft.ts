@@ -10,6 +10,7 @@ import {
   type Activation,
   type DisruptionKind,
   type DisruptionRequest,
+  type MapEdit,
   type RequestDecider,
   type RunRequest,
   type RunStatusResponse,
@@ -46,6 +47,8 @@ export interface Draft {
   layout: string;
   /** The building mix on that plan (map seed), random for each new run. */
   town: number;
+  /** Hand edits to that plan, in the order they were made (the last one is what Undo removes). */
+  edits: MapEdit[];
   disruptions: DraftDisruption[];
   /** Disruptions left out because the copied run was on the old town. */
   dropped: number;
@@ -69,6 +72,7 @@ export function blankDraft(limit: number | null): Draft {
     seed: String(Math.floor(Math.random() * 1_000_000)), // new people each run unless the user types a seed
     layout: STREET_PLANS[Math.floor(Math.random() * STREET_PLANS.length)].id, // a random street plan
     town: randomMix(), // and a random building mix on it
+    edits: [],
     disruptions: [],
     dropped: 0,
     test: 'none',
@@ -96,6 +100,7 @@ export function draftFromRun(run: RunStatusResponse, limit: number | null): Draf
     seed: String(c.seed ?? 1),
     layout: old ? d.layout : layoutOf(c),
     town: old ? d.town : mapSeedOf(c),
+    edits: old ? [] : (c.map?.edits ?? []).map(([tile, kind]) => ({ tile, kind })),
     dropped: old ? (c.disruptions ?? []).length : 0,
     disruptions: (old ? [] : (c.disruptions ?? [])).map((x, i) => ({
       key: i + 1,
@@ -169,6 +174,7 @@ export function toRequest(d: Draft): RunRequest {
     seed: num(d.seed),
     map_layout: d.layout as RunRequest['map_layout'],
     map_seed: d.town,
+    map_edits: d.edits,
     agents: num(d.agents),
     traffic: d.traffic,
     ticks: ticksOf(d),

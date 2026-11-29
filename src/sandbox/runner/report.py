@@ -14,7 +14,7 @@ grid town has no streets.
 import json
 import re
 import sqlite3
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -322,12 +322,17 @@ ANALYSIS_SCHEMA: dict[str, Any] = {
     },
 }
 
+WRITING_RULES = (
+    " Write short, plain sentences, each under 20 words, in everyday words, with no flourish."
+    " Use only the facts and quotes you are given. If the facts do not show something, say"
+    ' "the data does not show" it instead of guessing. Reply with JSON only.'
+)
+
 SYSTEM = (
     "You write the short written part of a planning report about road disruptions tried out"
     " on a simulated town of residents. You are given facts counted from the simulation and"
     " a few things residents actually said. Use only these facts and quotes: never invent a"
-    " number, a street, a place or a person. Write plain, everyday English for a town planner."
-    " Reply with JSON only."
+    " number, a street, a place or a person. Write for a town planner." + WRITING_RULES
 )
 
 TASK = (
@@ -338,7 +343,8 @@ TASK = (
     " tied to a street or disruption in the facts.\n"
     "- feasibility: one entry per disruption_id in the facts: rating 1 to 5 for how workable"
     " it is to go ahead with that disruption as planned, given how residents reacted (5 = go"
-    " ahead as planned, 1 = rethink it), and a reason under 20 words."
+    " ahead as planned, 1 = rethink it), and a reason under 20 words.\n"
+    "Every sentence under 20 words. Every number and name must come from the facts."
 )
 
 
@@ -417,10 +423,155 @@ def parse_analysis(text: str, facts: RunFacts) -> Analysis:
 Ask = Callable[[Sequence[Mapping[str, str]], str, Mapping[str, Any]], tuple[str, float | None]]
 
 
+BANNED = (
+    "significant significantly notably underscores underscore highlights crucial robust"
+    " landscape delve pivotal leverage seamless multifaceted holistic paramount nuanced"
+    " tapestry intricate furthermore moreover"
+).split()
+BANNED_RE = re.compile(r"\b(" + "|".join(BANNED) + r")\b", re.IGNORECASE)
+NUMBER_RE = re.compile(r"\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?")
+PLACE_SUFFIXES = (
+    "Road Street Lane Avenue Close Way Park Hall Works Bakery Green Court Row Square Mill"
+    " Church School Library Market Station Gardens Terrace Drive Place Crescent Hill Walk"
+    " Parade Centre Center Bridge Circle Wharf Yard Cottages Farm Pub Inn"
+).split()
+PLACE_RE = re.compile(r"\b((?:[A-Z][\w'\u2019-]*\s+)+(?:" + "|".join(PLACE_SUFFIXES) + r"))\b")
+QUALIFIERS = set("Upper Lower Old New North South East West Great Little High Low Back Top".split())
+APPROX_RE = re.compile(r"\b(?:about|around|roughly|nearly|almost|over|under)\s+$", re.IGNORECASE)
+PERCENT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|per ?cent)")
+
+
+def _name_key(name: str) -> str:
+    return re.sub(r"^the\s+", "", name.replace("’", "'").strip(), flags=re.IGNORECASE).lower()
+
+
+def _fact_strings(obj: Any) -> Iterator[str]:
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, Mapping):
+        for k, v in obj.items():
+            yield from _fact_strings(k)
+            yield from _fact_strings(v)
+    elif isinstance(obj, (list, tuple, set)):
+        for v in obj:
+            yield from _fact_strings(v)
+
+
+def check_grounded(texts: Sequence[str], facts: Mapping[str, Any]) -> list[str]:
+    """Problems with the written text against the facts it was given (empty = fine): a banned
+    word, a number the facts do not hold (rounding, a sum, difference or ratio of two facts, a
+    percentage of one fact in another, and “about”-style figures within 10% are
+    allowed), or a street or place name that is not, as a whole, a name the facts hold."""
+    body = json.dumps(facts, ensure_ascii=False)
+    # shortcut: names are caught by their ending word only; a name without one is not checked.
+    known = set()
+    for fact in _fact_strings(facts):
+        known.add(_name_key(fact))
+        known.update(_name_key(m) for m in PLACE_RE.findall(fact))
+    nums = {float(n) for n in NUMBER_RE.findall(body.replace(",", ""))}
+    given = sorted(nums)
+    nums |= {100.0 * n for n in nums if 0 < n <= 1} | {10.0, 100.0}
+    for lo, hi in re.findall(r'"days": \[(\d+), (\d+)\]', body):
+        nums |= {float(d) for d in range(int(lo), int(hi) + 1)}
+    pool = sorted(nums)
+    combos: set[float] = set()  # sums, differences and ratios of two facts, built on first use
+
+    def combined() -> set[float]:
+        if not combos:
+            for a in given:
+                for b in given:
+                    combos.update((a + b, abs(a - b)))
+                    if b:
+                        combos.add(a / b)
+        return combos
+
+    def near(n: float, options: Any) -> bool:
+        return any(abs(n - f) < 0.051 or (n == int(n) and abs(n - f) <= 0.5) for f in options)
+
+    def percent_ok(n: float) -> bool:
+        return any(b and abs(n - a / b * 100) <= 0.5 for a in pool for b in pool if a <= b)
+
+    problems = []
+    for text in texts:
+        for w in sorted({m.lower() for m in BANNED_RE.findall(text)}):
+            problems.append(f"the word \u201c{w}\u201d is not allowed")
+        pcts = {float(m) for m in PERCENT_RE.findall(text)}
+        seen: set[str] = set()
+        for m in NUMBER_RE.finditer(text):
+            raw = m.group()
+            if raw in seen:
+                continue
+            seen.add(raw)
+            n = float(raw.replace(",", ""))
+            hedged = n >= 10 and APPROX_RE.search(text[: m.start()])
+            if (
+                near(n, pool)
+                or (n in pcts and percent_ok(n))
+                or (hedged and any(abs(n - f) <= 0.1 * f for f in given))
+                or near(n, combined())
+            ):
+                continue
+            problems.append(f"the number {raw} is not in the facts")
+        for m in PLACE_RE.finditer(text):
+            name = m.group(1)
+            first_word = re.match(r"^\S+\s+", name)
+            # a capital that only starts the sentence ("Open Mill Lane") is not part of the name
+            at_start = not text[: m.start()].strip() or text[: m.start()].rstrip()[-1] in ".!?:"
+            ok = _name_key(name) in known or (
+                at_start
+                and first_word
+                and first_word.group().strip() not in QUALIFIERS
+                and _name_key(name[first_word.end() :]) in known
+            )
+            if not ok:
+                problems.append(f"the name “{name}” is not in the facts")
+    return problems
+
+
+def _checked(
+    ask: Ask,
+    messages: list[dict[str, str]],
+    schema_name: str,
+    schema: Mapping[str, Any],
+    parse: Callable[[str], Any],
+    texts: Callable[[Any], list[str]],
+    facts: Mapping[str, Any],
+) -> tuple[Any, float | None]:
+    """Ask, parse, check; on problems ask once more with the problems listed; else raise."""
+    text, cost = ask(messages, schema_name, schema)
+    result = parse(text)
+    problems = check_grounded(texts(result), facts)
+    if problems:
+        again = [
+            *messages,
+            {"role": "assistant", "content": text},
+            {
+                "role": "user",
+                "content": "Fix these problems and reply with the corrected JSON only:\n- "
+                + "\n- ".join(problems),
+            },
+        ]
+        text, cost2 = ask(again, schema_name, schema)
+        cost = None if cost is None and cost2 is None else (cost or 0) + (cost2 or 0)
+        result = parse(text)
+        problems = check_grounded(texts(result), facts)
+        if problems:
+            raise AnalysisError(f"the text did not match the facts: {'; '.join(problems[:3])}")
+    return result, cost
+
+
 def write_analysis(facts: RunFacts, ask: Ask) -> tuple[Analysis, float | None]:
-    """One call through `ask(messages, schema_name, schema)`, checked."""
-    text, cost = ask(messages_for(facts), "run_report", ANALYSIS_SCHEMA)
-    return parse_analysis(text, facts), cost
+    """One call through `ask(messages, schema_name, schema)`, checked against the facts, with
+    one retry if the text names a number or place the facts do not hold."""
+    return _checked(
+        ask,
+        messages_for(facts),
+        "run_report",
+        ANALYSIS_SCHEMA,
+        lambda t: parse_analysis(t, facts),
+        lambda a: [a.headline, a.summary, *a.suggestions, *(r.reason for r in a.feasibility)],
+        prompt_facts(facts),
+    )
 
 
 # --- Comparing runs ---------------------------------------------------------------------
@@ -524,8 +675,8 @@ COMPARE_SYSTEM = (
     "You write the short written part of a planning report that compares plans of road"
     " disruptions, each tried out on a simulated town of residents. You are given facts"
     " counted from each simulation and a few things residents actually said. Use only these"
-    " facts and quotes: never invent a number, a street, a place or a person. Write plain,"
-    " everyday English for a town planner. Reply with JSON only."
+    " facts and quotes: never invent a number, a street, a place or a person. Write for a"
+    " town planner." + WRITING_RULES
 )
 
 COMPARE_TASK = (
@@ -539,7 +690,8 @@ COMPARE_TASK = (
     "- ratings: one entry per plan's run_id: rating 1 to 5 for how acceptable the plan is to"
     " residents (5 = residents would accept it, 1 = residents would not), and a reason under"
     " 20 words.\n"
-    "Call each plan by its name."
+    "Call each plan by its name. Every sentence under 20 words. Every number and name must"
+    " come from the facts."
 )
 
 
@@ -574,18 +726,31 @@ def write_comparison(
         {"role": "system", "content": COMPARE_SYSTEM},
         {"role": "user", "content": f"Facts:\n{body}\n\n{COMPARE_TASK}"},
     ]
-    text, cost = ask(messages, "compare_report", COMPARE_SCHEMA)
-    try:
-        analysis = CompareAnalysis.model_validate_json(text)
-    except ValidationError as e:
-        raise AnalysisError(f"the reply did not fit the report ({e.error_count()} problems)") from e
     want = [run_id for run_id, _, _ in runs]
-    by_id = {r.run_id: r for r in analysis.ratings}
-    if sorted(by_id) != sorted(want) or len(analysis.ratings) != len(want):
-        raise AnalysisError("the reply did not rate each plan once")
-    return analysis.model_copy(
-        update={
-            "suggestions": [s.strip() for s in analysis.suggestions[:3]],
-            "ratings": [by_id[i] for i in want],
-        }
-    ), cost
+
+    def parse(text: str) -> CompareAnalysis:
+        try:
+            analysis = CompareAnalysis.model_validate_json(text)
+        except ValidationError as e:
+            raise AnalysisError(
+                f"the reply did not fit the report ({e.error_count()} problems)"
+            ) from e
+        by_id = {r.run_id: r for r in analysis.ratings}
+        if sorted(by_id) != sorted(want) or len(analysis.ratings) != len(want):
+            raise AnalysisError("the reply did not rate each plan once")
+        return analysis.model_copy(
+            update={
+                "suggestions": [s.strip() for s in analysis.suggestions[:3]],
+                "ratings": [by_id[i] for i in want],
+            }
+        )
+
+    return _checked(
+        ask,
+        messages,
+        "compare_report",
+        COMPARE_SCHEMA,
+        parse,
+        lambda a: [a.headline, a.what_differed, *a.suggestions, *(r.reason for r in a.ratings)],
+        compare_prompt(runs, reasons),
+    )

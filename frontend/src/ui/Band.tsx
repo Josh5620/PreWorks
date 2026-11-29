@@ -21,7 +21,7 @@ export function Band({ route, extra }: { route: Route; extra: ReactNode }) {
   const viewerId = route.name === 'run' || route.name === 'report' ? route.id : lastRun();
   return (
     <header className="band">
-      <a className="brand" href={href({ name: 'runs' })}>
+      <a className="brand" href={href({ name: 'dashboard' })}>
         {/* the roadworks diamond, the sign the app uses for disruptions */}
         <svg className="mark" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M10 1.5 18.5 10 10 18.5 1.5 10Z" fill="var(--orange)" stroke="#1e2b24" strokeWidth="1.2" strokeLinejoin="round" />
@@ -30,20 +30,11 @@ export function Band({ route, extra }: { route: Route; extra: ReactNode }) {
         PreWorks
       </a>
       <nav aria-label="Main">
-        <a href={href({ name: 'runs' })} aria-current={route.name === 'runs' ? 'page' : undefined}>
-          Runs
-        </a>
-        <a href={href({ name: 'new', from: null })} aria-current={route.name === 'new' ? 'page' : undefined}>
-          New run
-        </a>
-        {viewerId && (
-          <a href={href({ name: 'run', id: viewerId })} aria-current={route.name === 'run' ? 'page' : undefined}>
-            Viewer
-          </a>
-        )}
-        <a href={href({ name: 'compare', runs: [] })} aria-current={route.name === 'compare' || route.name === 'compareReport' ? 'page' : undefined}>
-          Compare
-        </a>
+        <Tab to={{ name: 'dashboard' }} on={route.name === 'dashboard'} label="Dashboard" />
+        <Tab to={{ name: 'runs' }} on={route.name === 'runs'} label="Runs" />
+        <Tab to={{ name: 'new', from: null }} on={route.name === 'new'} label="New run" />
+        {viewerId && <Tab to={{ name: 'run', id: viewerId }} on={route.name === 'run'} label="Viewer" />}
+        <Tab to={{ name: 'compare', runs: [] }} on={route.name === 'compare' || route.name === 'compareReport'} label="Compare" />
       </nav>
       <span className="spacer" />
       {extra}
@@ -53,5 +44,15 @@ export function Band({ route, extra }: { route: Route; extra: ReactNode }) {
         </span>
       )}
     </header>
+  );
+}
+
+/** One nav tab; the current one carries the marker, which slides between tabs on a page change. */
+function Tab({ to, on, label }: { to: Route; on: boolean; label: string }) {
+  return (
+    <a href={href(to)} aria-current={on ? 'page' : undefined}>
+      {label}
+      {on && <span className="navmark" aria-hidden="true" />}
+    </a>
   );
 }

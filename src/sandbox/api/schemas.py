@@ -11,7 +11,15 @@ RunStatus = Literal["pending", "running", "complete", "failed", "stopped"]
 DisruptionKind = Literal["roadblock", "road_closure", "construction"]
 PlaceKind = Literal["home", "work", "shop", "civic", "park"]
 Layout = Literal[
-    "grid", "town2", "roundabout", "highstreet", "innerloop", "staggered"
+    "grid",
+    "town2",
+    "roundabout",
+    "highstreet",
+    "innerloop",
+    "staggered",
+    "highstreet_sq",
+    "innerloop_sq",
+    "staggered_sq",
 ]  # tests/test_api.py checks it matches citymap.LAYOUTS
 # Stage 3. These mirror the enums in sandbox.domain (tests/test_api.py checks they match).
 Decider = Literal["none", "rule", "scripted", "live", "replay"]
@@ -87,6 +95,24 @@ class DisruptionRequest(_Model):
     duration: int = Field(ge=1)
 
 
+MapEditKind = Literal["road", "empty", "home", "work", "shop", "civic", "park"]
+
+
+class MapEdit(_Model):
+    """One hand edit to the map: a tile becomes a road, empty ground or a building of a kind."""
+
+    tile: int = Field(ge=0)
+    kind: MapEditKind
+
+
+class MapPreviewRequest(_Model):
+    """`POST /api/map/preview`: the map for a layout and seed with edits applied."""
+
+    layout: Layout = "town2"
+    seed: int = Field(default=1, ge=1)
+    edits: list[MapEdit] = Field(default_factory=list, max_length=200)
+
+
 _FIXED_TOWN = "Leave out: new runs use the fixed town (only 41 and 31 are accepted)"
 
 
@@ -110,6 +136,11 @@ class RunRequest(_Model):
     )
     map_width: int | None = Field(default=None, ge=11, le=101, description=_FIXED_TOWN)
     map_height: int | None = Field(default=None, ge=11, le=101, description=_FIXED_TOWN)
+    map_edits: list[MapEdit] = Field(
+        default_factory=list,
+        max_length=200,
+        description="Hand edits to the street plan, applied in order; stored with the run.",
+    )
     agents: int = Field(default=40, ge=1, le=100)
     traffic: int = Field(
         default=30,
@@ -323,11 +354,13 @@ class CompareResult(_Model):
 
 
 class ModelList(_Model):
-    """`GET /api/models`: the models a live run can name. Any other OpenRouter id is
-    accepted too, with the default request flags."""
+    """`GET /api/models`: the models a new live run can name."""
 
     default_model: str = Field(description="SIM_MODEL from the settings, else the D1 default.")
-    models: list[str] = Field(description="Known model ids, the default first.")
+    models: list[str] = Field(description="The model ids a new run may name, in display order.")
+    model_labels: list[str] = Field(
+        description="A display name for each id in `models`, same order."
+    )
     live_key_set: bool = Field(description="An OpenRouter key is set; live runs need one.")
     spend_cap_usd: float = Field(description="The configured spend cap per live run.")
     default_traffic: int = Field(description="The traffic-only agent count a request defaults to.")
@@ -384,7 +417,7 @@ class ReportAnalysis(_Model):
     created_at: str
 
 
-ReportState = Literal["ready", "can_write", "no_ai", "no_key", "failed"]
+ReportState = Literal["ready", "can_write", "writing", "no_ai", "no_key", "failed"]
 
 
 class RunReport(_Model):
@@ -461,6 +494,8 @@ EXPORTED_MODELS: tuple[type[BaseModel], ...] = (
     MapStreet,
     MapView,
     DisruptionRequest,
+    MapEdit,
+    MapPreviewRequest,
     RunRequest,
     RunAccepted,
     RunInfo,

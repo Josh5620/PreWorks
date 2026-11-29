@@ -42,19 +42,34 @@ export interface DisruptionRequest {
   duration: number;
 }
 
+/** One hand edit to the map: a tile becomes a road, empty ground or a building of a kind. */
+export interface MapEdit {
+  tile: number;
+  kind: "road" | "empty" | "home" | "work" | "shop" | "civic" | "park";
+}
+
+/** `POST /api/map/preview`: the map for a layout and seed with edits applied. */
+export interface MapPreviewRequest {
+  layout?: "grid" | "town2" | "roundabout" | "highstreet" | "innerloop" | "staggered" | "highstreet_sq" | "innerloop_sq" | "staggered_sq";
+  seed?: number;
+  edits?: MapEdit[];
+}
+
 /** `POST /api/runs`. A live run without an OpenRouter key or with a malformed model id, a model for another decider, and activation or memory changed on a run without a decider are a 400, not a 422. */
 export interface RunRequest {
   /** A name for the run list; never part of the run's configuration. */
   name?: string | null;
   seed?: number;
   /** The street plan (grid is old runs only) */
-  map_layout?: "grid" | "town2" | "roundabout" | "highstreet" | "innerloop" | "staggered";
+  map_layout?: "grid" | "town2" | "roundabout" | "highstreet" | "innerloop" | "staggered" | "highstreet_sq" | "innerloop_sq" | "staggered_sq";
   /** Shuffles the buildings on the street plan (default 1) */
   map_seed?: number | null;
   /** Leave out: new runs use the fixed town (only 41 and 31 are accepted) */
   map_width?: number | null;
   /** Leave out: new runs use the fixed town (only 41 and 31 are accepted) */
   map_height?: number | null;
+  /** Hand edits to the street plan, applied in order; stored with the run. */
+  map_edits?: MapEdit[];
   agents?: number;
   /** Traffic-only residents: they fill the roads but have no AI, mood or decisions, and are left out of the disruption index. */
   traffic?: number;
@@ -238,12 +253,14 @@ export interface CompareResult {
   runs: CompareRun[];
 }
 
-/** `GET /api/models`: the models a live run can name. Any other OpenRouter id is accepted too, with the default request flags. */
+/** `GET /api/models`: the models a new live run can name. */
 export interface ModelList {
   /** SIM_MODEL from the settings, else the D1 default. */
   default_model: string;
-  /** Known model ids, the default first. */
+  /** The model ids a new run may name, in display order. */
   models: string[];
+  /** A display name for each id in `models`, same order. */
+  model_labels: string[];
   /** An OpenRouter key is set; live runs need one. */
   live_key_set: boolean;
   /** The configured spend cap per live run. */
@@ -319,7 +336,7 @@ export interface RunReport {
   disruptions: ReportDisruption[];
   quotes: ReportQuote[];
   analysis: ReportAnalysis | null;
-  analysis_state: "ready" | "can_write" | "no_ai" | "no_key" | "failed";
+  analysis_state: "ready" | "can_write" | "writing" | "no_ai" | "no_key" | "failed";
   note: string | null;
 }
 
@@ -356,6 +373,6 @@ export interface CompareReport {
   /** Differences counted from the facts, no AI. */
   reasons: string[];
   analysis: CompareAnalysis | null;
-  analysis_state: "ready" | "can_write" | "no_ai" | "no_key" | "failed";
+  analysis_state: "ready" | "can_write" | "writing" | "no_ai" | "no_key" | "failed";
   note: string | null;
 }

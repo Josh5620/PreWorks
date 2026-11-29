@@ -263,6 +263,9 @@ export default function ComparisonReportPage({ runIds }: { runIds: string[] }) {
   const [rep, setRep] = useState<CompareReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
+  const asked = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => () => void (mounted.current = false), []);
 
   useEffect(() => {
     let live = true;
@@ -274,16 +277,38 @@ export default function ComparisonReportPage({ runIds }: { runIds: string[] }) {
     };
   }, [runIds]);
 
-  const write = async () => {
+  const write = async (retry = false) => {
     setWriting(true);
     try {
-      setRep(await writeCompareReport(runIds));
+      const r = await writeCompareReport(runIds, retry);
+      if (mounted.current) setRep(r);
     } catch (e) {
-      setRep((r) => r && { ...r, analysis_state: 'failed', note: e instanceof Error ? plainError(e.message) : 'The written comparison could not be made.' });
+      if (mounted.current) setRep((r) => r && { ...r, analysis_state: 'failed', note: e instanceof Error ? plainError(e.message) : 'The written comparison could not be made.' });
     } finally {
-      setWriting(false);
+      if (mounted.current) setWriting(false);
     }
   };
+
+  // The first time the page opens with nothing written, write it; a re-render does not ask again.
+  const state = rep?.analysis_state;
+  useEffect(() => {
+    if (state === 'can_write' && !asked.current) {
+      asked.current = true;
+      void write();
+    }
+    if (state !== 'writing') return;
+    let live = true;
+    const timer = window.setInterval(() => {
+      fetchCompareReport(runIds)
+        .then((r) => live && setRep(r))
+        .catch(() => undefined);
+    }, 3000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   const back = (
     <a className="btn quiet" href={href({ name: 'compare', runs: runIds })}>
@@ -355,13 +380,10 @@ export default function ComparisonReportPage({ runIds }: { runIds: string[] }) {
         <p className="tiny">Written by {a.model} from the figures on this page and the residents’ own words.</p>
       </>
     );
-  else if (rep.analysis_state === 'can_write')
+  else if (rep.analysis_state === 'can_write' || rep.analysis_state === 'writing')
     written = (
       <div className="write noprint">
-        <p>No written comparison yet. Writing it makes one AI call (about 1-2 cents).</p>
-        <button type="button" className={writing ? 'btn primary busy' : 'btn primary'} disabled={writing} onClick={() => void write()}>
-          {writing ? 'Writing the comparison…' : 'Write the comparison'}
-        </button>
+        <p className="busy">Writing the analysis…</p>
       </div>
     );
   else if (rep.analysis_state === 'failed')
@@ -370,10 +392,9 @@ export default function ComparisonReportPage({ runIds }: { runIds: string[] }) {
         <Note warn>
           <ErrText what={rep.note ?? 'The written comparison could not be made.'} />
         </Note>
-        <button type="button" className={writing ? 'btn busy noprint' : 'btn noprint'} disabled={writing} onClick={() => void write()}>
-          {writing ? 'Writing the comparison…' : 'Try again'}
+        <button type="button" className={writing ? 'btn busy noprint' : 'btn noprint'} disabled={writing} onClick={() => void write(true)}>
+          {writing ? 'Writing the analysis…' : 'Try again'}
         </button>
-        <p className="tiny noprint">Writing the comparison makes one AI call (about 1-2 cents).</p>
       </div>
     );
   else written = <Note>{rep.note}</Note>;

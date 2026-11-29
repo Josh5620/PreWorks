@@ -24,7 +24,8 @@ import { linePoints, niceMax } from '../lib/chart';
 import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { roadNeighbours } from '../lib/roads';
-import { drawTown, fitView, palette, prepCanvas } from '../lib/town';
+import { placesById } from '../lib/geometry';
+import { drawSigns, drawTown, fitView, palette, prepCanvas } from '../lib/town';
 import { useSize } from '../lib/useSize';
 import { facts, madeText, strengthWord } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
@@ -37,7 +38,7 @@ const TOP_STREETS = 6;
 const one = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 
 /** The town with the most impacted streets drawn over their roads in the upset colour, numbered as in the table. */
-function StreetMap({ map, streets }: { map: CityMap; streets: RunReport['streets'] }) {
+function StreetMap({ map, streets, signs }: { map: CityMap; streets: RunReport['streets']; signs: ConfigDisruption[] }) {
   const box = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { w } = useSize(() => box.current);
@@ -47,9 +48,10 @@ function StreetMap({ map, streets }: { map: CityMap; streets: RunReport['streets
     if (!canvas || !w) return;
     const ctx = prepCanvas(canvas, w, h, 2); // sharp on paper too
     const v = fitView(map, w, h, { top: 6, right: 6, bottom: 6, left: 6 });
-    drawTown(ctx, map, v, w, h, palette());
+    const P = palette();
+    drawTown(ctx, map, v, w, h, P);
     const at = (t: number): [number, number] => [v.ox + ((t % map.width) + 0.5) * v.ts, v.oy + (Math.floor(t / map.width) + 0.5) * v.ts];
-    const tags: [number, number, number][] = [];
+    const labelled: [number[], number][] = [];
     streets.forEach((s, i) => {
       const tiles = map.streets?.find((m) => m.name === s.name)?.tiles ?? [];
       const own = new Set(tiles);
@@ -72,14 +74,20 @@ function StreetMap({ map, streets }: { map: CityMap; streets: RunReport['streets
       }
       ctx.stroke();
       ctx.restore();
-      if (tiles.length) {
-        const [cx, cy] = tiles.map(at).reduce((a, b) => [a[0] + b[0] / tiles.length, a[1] + b[1] / tiles.length], [0, 0]);
-        const near = tiles.map(at).reduce((a, b) => (Math.hypot(b[0] - cx, b[1] - cy) < Math.hypot(a[0] - cx, a[1] - cy) ? b : a));
-        tags.push([near[0], near[1], i + 1]);
-      }
+      if (tiles.length) labelled.push([tiles, i + 1]);
     });
+    // signs go over the street colour; the street circles then keep clear of them
+    const spots = drawSigns(ctx, map, v, P, signs, placesById(map), () => 'on', signs.length > 1).filter((p): p is [number, number] => p !== null);
     const r = Math.max(8, v.ts * 0.62);
-    ctx.font = `600 ${Math.round(r * 1.05)}px "Public Sans"`;
+    const tags: [number, number, number][] = labelled.map(([tiles, n]) => {
+      const pts = tiles.map(at);
+      const [cx, cy] = pts.reduce((a, b) => [a[0] + b[0] / pts.length, a[1] + b[1] / pts.length], [0, 0]);
+      const clear = pts.filter((p) => spots.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > r + v.ts * 1.2));
+      const pool = clear.length ? clear : pts;
+      const near = pool.reduce((a, b) => (Math.hypot(b[0] - cx, b[1] - cy) < Math.hypot(a[0] - cx, a[1] - cy) ? b : a));
+      return [near[0], near[1], n];
+    });
+    ctx.font = `500 ${Math.round(r * 1.05)}px "Public Sans"`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const [x, y, n] of tags) {
@@ -90,7 +98,7 @@ function StreetMap({ map, streets }: { map: CityMap; streets: RunReport['streets
       ctx.fillStyle = '#fff';
       ctx.fillText(String(n), x, y + 0.5);
     }
-  }, [map, streets, w, h]);
+  }, [map, streets, signs, w, h]);
   const label = `Map of the town with the ${streets.length} most impacted streets drawn and numbered: ${streets.map((s, i) => `${i + 1}, ${s.name}`).join('; ')}.`;
   return (
     <div className="rmap" ref={box} style={{ aspectRatio: `${map.width} / ${map.height}` }}>
@@ -173,6 +181,9 @@ export default function ReportPage({ runId }: { runId: string }) {
   const [rep, setRep] = useState<RunReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
+  const asked = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => () => void (mounted.current = false), []);
   const [index, setIndex] = useState<number[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
 
@@ -199,16 +210,38 @@ export default function ReportPage({ runId }: { runId: string }) {
     if (run) document.title = `Run report: ${runLabel(run)} · PreWorks`;
   }, [run]);
 
-  const write = async () => {
+  const write = async (retry = false) => {
     setWriting(true);
     try {
-      setRep(await writeReport(runId));
+      const r = await writeReport(runId, retry);
+      if (mounted.current) setRep(r);
     } catch (e) {
-      setRep((r) => r && { ...r, analysis_state: 'failed', note: e instanceof Error ? plainError(e.message) : 'The written analysis could not be made.' });
+      if (mounted.current) setRep((r) => r && { ...r, analysis_state: 'failed', note: e instanceof Error ? plainError(e.message) : 'The written analysis could not be made.' });
     } finally {
-      setWriting(false);
+      if (mounted.current) setWriting(false);
     }
   };
+
+  // A live run's analysis is written on its own. If nothing has started it yet, ask once; while it is being written, check every 3 seconds.
+  const state = rep?.analysis_state;
+  useEffect(() => {
+    if (state === 'can_write' && !asked.current) {
+      asked.current = true;
+      void write();
+    }
+    if (state !== 'writing') return;
+    let live = true;
+    const timer = window.setInterval(() => {
+      fetchReport(runId)
+        .then((r) => live && setRep(r))
+        .catch(() => undefined);
+    }, 3000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, runId]);
 
   const configOf = useMemo(() => new Map((run?.config.disruptions ?? []).map((d, i) => [d.disruption_id ?? i, d as ConfigDisruption])), [run]);
 
@@ -259,6 +292,7 @@ export default function ReportPage({ runId }: { runId: string }) {
   const top = rep.streets[0];
   // one upset home is not a street "hit hardest"
   const plainHeadline = top && top.upset >= 2 ? `Hit hardest: ${top.name}, ${top.upset} of ${top.residents} residents living there upset` : null;
+  const signs = byStart.flatMap((d) => configOf.get(d.disruption_id) ?? []);
   const titleOf = (id: number) => {
     const d = configOf.get(id);
     const r = rep.disruptions.find((x) => x.disruption_id === id);
@@ -386,22 +420,18 @@ export default function ReportPage({ runId }: { runId: string }) {
             </div>
             <p className="tiny">Written by {a.model} from the figures on this page and the residents’ own words.</p>
           </>
-        ) : rep.analysis_state === 'can_write' ? (
+        ) : rep.analysis_state === 'can_write' || rep.analysis_state === 'writing' ? (
           <div className="write noprint">
-            <p>No written analysis yet. Writing it makes one AI call (about 1-2 cents).</p>
-            <button type="button" className={writing ? 'btn primary busy' : 'btn primary'} disabled={writing} onClick={() => void write()}>
-              {writing ? 'Writing the analysis…' : 'Write the analysis'}
-            </button>
+            <p className="busy">Writing the analysis…</p>
           </div>
         ) : rep.analysis_state === 'failed' ? (
           <div className="write">
             <Note warn>
               <ErrText what={rep.note ?? 'The written analysis could not be made.'} />
             </Note>
-            <button type="button" className={writing ? 'btn busy noprint' : 'btn noprint'} disabled={writing} onClick={() => void write()}>
+            <button type="button" className={writing ? 'btn busy noprint' : 'btn noprint'} disabled={writing} onClick={() => void write(true)}>
               {writing ? 'Writing the analysis…' : 'Try again'}
             </button>
-            <p className="tiny noprint">Writing the analysis makes one AI call (about 1-2 cents).</p>
           </div>
         ) : (
           <Note>{rep.note}</Note>
@@ -414,7 +444,7 @@ export default function ReportPage({ runId }: { runId: string }) {
           <p className="lede">Ranked by how many of the residents living on each street got upset. A home counts for the nearest named street.</p>
           {streets.length ? (
             <>
-              <StreetMap map={map} streets={streets} />
+              <StreetMap map={map} streets={streets} signs={signs} />
               <table className="data streets">
                 <thead>
                   <tr>

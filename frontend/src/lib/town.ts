@@ -55,6 +55,7 @@ export function palette() {
     hair: token('--hair'),
     tree: token('--tree'),
     action: token('--map-action'),
+    reach: token('--reach'),
     ink: token('--map-ink'),
     yellow: token('--yellow'),
     red: token('--red'),
@@ -74,6 +75,28 @@ export interface TownOpts {
   homeUpset?: Map<number, number>;
   /** Steps residents lost on each road tile this quarter-day (see streetHeat). */
   heat?: Map<number, number>;
+  /** Round the bends of the roads; false draws sharp right-angle turns. Default: round, unless the map is a square plan (isSquare). */
+  curves?: boolean;
+}
+
+/** The square plans have no stepped corner: no two bends sit side by side. Read off the roads, so every
+ *  caller draws a stored run's town the way its plan was meant to look. */
+const squareOf = new WeakMap<CityMap, boolean>();
+export function isSquare(map: CityMap): boolean {
+  let s = squareOf.get(map);
+  if (s === undefined) {
+    const W = map.width;
+    const road = (t: number) => map.tiles[t] === TILE_ROAD;
+    const bend = (t: number) => {
+      const x = t % W;
+      const n = [road(t - W), road(t + W), x > 0 && road(t - 1), x < W - 1 && road(t + 1)];
+      return road(t) && n.filter(Boolean).length === 2 && !(n[0] && n[1]) && !(n[2] && n[3]);
+    };
+    s = true;
+    for (let t = 0; t < map.tiles.length && s; t++) if (bend(t) && (bend(t + 1) || bend(t + W))) s = false;
+    squareOf.set(map, s);
+  }
+  return s;
 }
 
 const byId = new WeakMap<CityMap, Map<number, Place>>();
@@ -88,7 +111,7 @@ const roadsOf = new WeakMap<CityMap, { chains: Chain[]; rings: ReturnType<typeof
 
 /** Roads as smooth strokes through tile centres, clipped to the road cells: a hairline edge pass then a white
  *  fill pass over every chain, so junctions merge; roundabouts as rings round a planted island; lane dashes on longer chains. */
-function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Palette): void {
+function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Palette, curves: boolean): void {
   const { ox, oy, ts } = v;
   const W = map.width;
   let r = roadsOf.get(map);
@@ -101,12 +124,20 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
     const p = c.tiles.map(at);
     const n = p.length;
     if (c.closed) {
+      if (!curves) {
+        ctx.moveTo(...p[0]);
+        for (let i = 1; i <= n; i++) ctx.lineTo(...p[i % n]);
+        return;
+      }
       ctx.moveTo(...mid(p[0], p[1]));
       for (let i = 1; i <= n; i++) ctx.quadraticCurveTo(...p[i % n], ...mid(p[i % n], p[(i + 1) % n]));
       return;
     }
     ctx.moveTo(...(trim && junction(c.tiles[0]) ? mid(p[0], p[1]) : p[0]));
-    for (let i = 1; i < n - 1; i++) ctx.quadraticCurveTo(...p[i], ...mid(p[i], p[i + 1]));
+    for (let i = 1; i < n - 1; i++) {
+      if (curves) ctx.quadraticCurveTo(...p[i], ...mid(p[i], p[i + 1]));
+      else ctx.lineTo(...p[i]);
+    }
     if (!(trim && junction(c.tiles[n - 1]))) ctx.lineTo(...p[n - 1]);
   };
   const strokeAll = (colour: string, width: number) => {
@@ -121,7 +152,7 @@ function drawRoads(ctx: CanvasRenderingContext2D, map: CityMap, v: View, P: Pale
   for (let t = 0; t < map.tiles.length; t++) if (map.tiles[t] === TILE_ROAD) ctx.rect(ox + (t % W) * ts, oy + Math.floor(t / W) * ts, ts, ts);
   ctx.clip();
   ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  ctx.lineJoin = curves ? 'round' : 'miter';
   strokeAll(P.hair, ts * 0.86);
   strokeAll(P.road, ts * 0.74);
   for (const { cx, cy, r: rr } of r.rings) {
@@ -166,7 +197,7 @@ export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w
     ctx.fillStyle = k ? P.kind[k] : P.ground;
     ctx.fillRect(ox + (t % W) * ts, oy + Math.floor(t / W) * ts, ts, ts);
   }
-  drawRoads(ctx, map, v, P);
+  drawRoads(ctx, map, v, P, opts?.curves ?? !isSquare(map));
   for (const p of map.places) {
     ctx.save();
     ctx.beginPath();
@@ -232,7 +263,7 @@ export function drawTown(ctx: CanvasRenderingContext2D, map: CityMap, v: View, w
   ctx.restore();
 }
 
-/** The ground a disruption covers, hatched in ink (warm colours on the ground mean upset only): construction's
+/** The ground a disruption covers, hatched in the reach colour (warm colours on the ground mean upset only): construction's
  *  slowed roads and site, a closure's road. */
 export function drawAreas(
   ctx: CanvasRenderingContext2D,
@@ -264,8 +295,8 @@ export function drawAreas(
   const { width, height } = ctx.canvas;
   const span = width + height;
   const gap = 4 * Math.SQRT2;
-  ctx.strokeStyle = P.ink;
-  ctx.globalAlpha = 0.25;
+  ctx.strokeStyle = P.reach;
+  ctx.globalAlpha = 0.7;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let c = 0; c < span; c += gap) {
@@ -393,7 +424,7 @@ export function drawNames(ctx: CanvasRenderingContext2D, map: CityMap, v: View, 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.font = `600 ${Math.max(11, Math.min(14, ts * 0.6))}px "Public Sans", sans-serif`;
+  ctx.font = `500 ${Math.max(12, Math.min(14, ts * 0.6))}px "Public Sans", sans-serif`;
   ctx.lineWidth = 3;
   ctx.strokeStyle = P.road;
   ctx.fillStyle = P.ink;

@@ -27,9 +27,18 @@ from pathlib import Path
 from typing import Any
 
 from sandbox.api.schemas import RunRequest
-from sandbox.domain.citymap import TOWN2_HEIGHT, TOWN2_WIDTH, CityMap, build_map
+from sandbox.domain.citymap import (
+    TOWN2_HEIGHT,
+    TOWN2_WIDTH,
+    CityMap,
+    MapError,
+    PlaceKind,
+    build_map,
+)
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
 from sandbox.domain.population import sample_population
+from sandbox.domain.routine import WORK_RADIUS, distance_to, road_distances
+from sandbox.providers.models import MODEL_CHOICES
 from sandbox.runner import readers
 from sandbox.runner.db import RunStatus, connect_writer, set_run_name
 from sandbox.runner.run import (
@@ -54,9 +63,31 @@ class RequestError(ValueError):
 
 
 @lru_cache(maxsize=16)
-def city_for(layout: str, map_seed: int, width: int, height: int, block: int | None) -> CityMap:
-    """The map a layout, seed, size and road spacing name (cached; maps are immutable)."""
-    return build_map(layout, map_seed, width, height, block)
+def city_for(
+    layout: str,
+    map_seed: int,
+    width: int,
+    height: int,
+    block: int | None,
+    edits: tuple[tuple[int, str], ...] = (),
+) -> CityMap:
+    """The map a layout, seed, size, road spacing and hand edits name (cached; maps are
+    immutable). An edited map must also leave every home a workplace within reach."""
+    city = build_map(layout, map_seed, width, height, block, edits)
+    if edits:
+        _check_reach(city)
+    return city
+
+
+def _check_reach(city: CityMap) -> None:
+    works = city.places_of(PlaceKind.WORK)
+    for home in city.places_of(PlaceKind.HOME):
+        field = road_distances(city, home.entrances)
+        if not any(distance_to(field, w) <= WORK_RADIUS for w in works):
+            x, y = city.xy(home.building)
+            raise MapError(
+                f"the home at ({x}, {y}) would have no workplace within {WORK_RADIUS} road tiles"
+            )
 
 
 def default_model(settings: Settings) -> str:
@@ -95,6 +126,8 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
     live = body.decider == "live"
     if body.model is not None and not live:
         raise RequestError("setup: a model is named only for an AI model (live) run")
+    if body.model is not None and body.model not in MODEL_CHOICES:
+        raise RequestError(f"setup: {body.model!r} is not one of the models offered")
     model = (body.model or default_model(settings)) if live else None
     if model is not None and not MODEL_ID.fullmatch(model):
         raise RequestError(f"setup: {model!r} is not an OpenRouter model id (provider/name)")
@@ -106,6 +139,7 @@ def run_config(body: RunRequest, settings: Settings) -> RunConfig:
             seed=body.seed,
             map_seed=body.map_seed or 1,
             map_layout=body.map_layout,
+            map_edits=tuple((e.tile, e.kind) for e in body.map_edits),
             n_agents=body.agents,
             n_traffic=body.traffic,
             n_ticks=body.ticks,
@@ -156,8 +190,11 @@ def check_request(body: RunRequest, settings: Settings) -> RunConfig:
             config.map_width,
             config.map_height,
             config.map_block,
+            config.map_edits,
         )
         validate_placements(city, config.disruptions)
+    except MapError as e:
+        raise RequestError(f"setup: map edits: {e}") from e
     except PlacementError as e:
         raise RequestError(f"placement: {e}") from e
     try:
@@ -205,6 +242,7 @@ class RunQueue:
         self._jobs_lock = threading.Lock()
         self._jobs: dict[str, Job] = {}
         self._stopping = threading.Event()
+        self.on_complete: Any = None  # called (run_id, settings) when a live run is stored
 
     def submit(
         self,
@@ -302,6 +340,9 @@ class RunQueue:
             else:
                 job.status = "stopped" if failure.startswith("stopped") else "failed"
                 job.failure_reason = failure
+        if failure is None and settings is not None and self.on_complete is not None:
+            if config.decider == "live":
+                self.on_complete(job.run_id, settings)
 
     def shutdown(self, wait_s: float = SHUTDOWN_WAIT_S) -> None:
         """Ask the running run to stop after its tick, and wait briefly for it."""

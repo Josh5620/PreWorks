@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { isNight, tickLabel, type AgentState, type CityMap, type ConfigDisruption, type Frame } from '../api';
-import { token } from '../lib/colour';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { isNight, tickLabel, type AgentState, type CityMap, type Place, type ConfigDisruption, type Frame } from '../api';
+import { stepColour, token, upsetColour } from '../lib/colour';
+import { drawPlace, terraceOf } from '../lib/buildings';
+import { streetNear } from '../lib/names';
 import { callout as drawCallout, roundRect, signLabel, type SignState } from '../lib/draw';
 import { isActive, placeAtTile, placesById, xyOf } from '../lib/geometry';
-import { homeUpsetOf, streetHeat } from '../lib/upset';
+import { homeUpsetOf, streetHeat, upsetStep } from '../lib/upset';
 import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, prepCanvas, tileAtPoint, type Insets } from '../lib/town';
 import { useSize } from '../lib/useSize';
 
 export type { Insets };
+
+const KIND_NAME = { home: 'Home', work: 'Workplace', shop: 'Shop', civic: 'Public building', park: 'Park' } as const;
+const CARD_W = 232;
 
 interface Props {
   map: CityMap;
@@ -52,6 +57,9 @@ export default function MapStage(props: Props) {
   const drawn = useRef<Drawn[]>([]);
   const view = useRef({ ox: 0, oy: 0, ts: 16 });
   const size = useSize(() => canvasRef.current?.parentElement);
+  const [hover, setHover] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<{ x: number; y: number; text: string; sub: string } | null>(null);
   const places = useMemo(() => placesById(map), [map]);
   const atTile = useMemo(() => placeAtTile(map), [map]);
@@ -77,7 +85,20 @@ export default function MapStage(props: Props) {
     };
 
     // streets heated by time residents lost there; homes ringed in clear steps by the most upset person living there
-    drawTown(ctx, map, v, size.w, size.h, C, { homeUpset: homeUpsetOf(agents ?? [], homes ?? new Map()), heat });
+    const homeUpset = homeUpsetOf(agents ?? [], homes ?? new Map());
+    drawTown(ctx, map, v, size.w, size.h, C, { homeUpset, heat });
+    // the hovered or opened building, raised: its flat drawing is covered first, then drawn unclipped with a longer wall
+    const raised = open ?? hover;
+    const rp = raised === null ? undefined : places.get(raised);
+    if (rp) {
+      ctx.save();
+      ctx.fillStyle = C.ground;
+      ctx.fillRect(ox + (rp.building % map.width) * ts, oy + Math.floor(rp.building / map.width) * ts, ts, ts);
+      const u = homeUpset.get(rp.place_id);
+      const st = u === undefined ? 0 : upsetStep(u);
+      drawPlace(ctx, map, v, rp, rp.kind === 'home' ? terraceOf(map, rp.place_id) : null, rp.kind === 'home' && st ? stepColour(st) : undefined, ts * (open === rp.place_id ? 0.2 : 0.08));
+      ctx.restore();
+    }
     // disruption areas under the residents
     drawAreas(ctx, map, v, C, disruptions.filter((d) => isActive(d, tick)), places);
     const signs = signBoxes(map, v, disruptions, places, !!numbered);
@@ -248,11 +269,10 @@ export default function MapStage(props: Props) {
       drawCallout(ctx, pin, callout.tick === null ? `Resident ${callout.agentId}` : `Resident ${callout.agentId} · ${tickLabel(callout.tick)}`, callout.quote, { left: insets.left, w: size.w, h: size.h });
       canvas.dataset.callout = String(callout.agentId);
     } else delete canvas.dataset.callout;
-  }, [map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, size, places, heat]);
+  }, [map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, size, places, heat, hover, open]);
 
-  // What a click or hover picks: the nearest dot on a road, else the building under the pointer:
-  // a home gives its most upset resident, another building the most upset person inside it now.
-  const pickAt = (e: ReactMouseEvent): { id: number; road: boolean; home: boolean } | null => {
+  // Residents first: the nearest dot on a road. Else the building under the pointer.
+  const pickAt = (e: ReactMouseEvent): { dot: number | null; place: Place | null } => {
     const b = canvasRef.current!.getBoundingClientRect();
     const mx = e.clientX - b.left;
     const my = e.clientY - b.top;
@@ -265,16 +285,88 @@ export default function MapStage(props: Props) {
         best = d;
       }
     }
-    if (best) return { id: best.id, road: true, home: false };
+    if (best) return { dot: best.id, place: null };
     const tile = tileAtPoint(map, view.current, mx, my);
-    const place = tile === null ? undefined : atTile.get(tile);
-    if (!place || !agents) return null;
+    return { dot: null, place: (tile === null ? undefined : atTile.get(tile)) ?? null };
+  };
+
+  // a new map or no residents loaded closes the card
+  useEffect(() => {
+    if (open !== null && (!agents || !places.has(open))) setOpen(null);
+  }, [open, agents, places]);
+  // focus moves into the card when it opens
+  useLayoutEffect(() => {
+    if (open !== null) (cardRef.current?.querySelector<HTMLElement>('button') ?? cardRef.current)?.focus();
+  }, [open]);
+  const close = () => {
+    setOpen(null);
+    canvasRef.current?.focus();
+  };
+  // Escape closes an open card first, wherever focus is; the page's own Escape skips prevented events
+  useEffect(() => {
+    if (open === null) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      setOpen(null);
+      canvasRef.current?.focus();
+    };
+    document.addEventListener('keydown', key, true);
+    return () => document.removeEventListener('keydown', key, true);
+  }, [open]);
+
+  const card = () => {
+    const place = places.get(open!)!;
+    const v = view.current;
+    const x = place.building % map.width;
+    const y = Math.floor(place.building / map.width);
+    const right = v.ox + (x + 1) * v.ts + 10;
+    const left = right + CARD_W > size.w ? v.ox + x * v.ts - CARD_W - 10 : right;
+    const top = Math.max(8, Math.min(size.h - 120, v.oy + y * v.ts - 12));
     const home = place.kind === 'home';
-    const inside = (a: AgentState) =>
-      home ? homes?.get(a.agent_id) === place.place_id : drawn.current.some((d) => d.id === a.agent_id && d.place === place.place_id);
-    let top: AgentState | null = null;
-    for (const a of agents) if (inside(a) && (!top || a.burden > top.burden)) top = a;
-    return top ? { id: top.agent_id, road: false, home } : null;
+    const folk = (agents ?? [])
+      .filter((a) => (home ? homes?.get(a.agent_id) === place.place_id : drawn.current.some((d) => d.id === a.agent_id && d.place === place.place_id)))
+      .sort((a, b) => b.burden - a.burden);
+    const street = streetNear(map, place.building);
+    return (
+      <div
+        ref={cardRef}
+        className="placecard"
+        role="dialog"
+        aria-label={`${place.name ?? KIND_NAME[place.kind]}, ${KIND_NAME[place.kind].toLowerCase()}`}
+        tabIndex={-1}
+        style={{ left, top, width: CARD_W }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          }
+        }}
+      >
+        <b>{place.name ?? KIND_NAME[place.kind]}</b>
+        <span className="sub">{[place.name ? KIND_NAME[place.kind] : null, street].filter(Boolean).join(' · ')}</span>
+        {place.kind !== 'park' && (
+          <>
+            <span className="sub">{home ? 'Lives here' : 'Inside now'}</span>
+            {folk.length === 0 ? (
+              <span className="sub">Nobody</span>
+            ) : (
+              <ul>
+                {folk.map((a) => (
+                  <li key={a.agent_id}>
+                    <button type="button" onClick={() => onPick?.(a.agent_id)}>
+                      <span className="dot" style={{ background: upsetColour(a.burden) }} />
+                      <span>Resident {a.agent_id}</span>
+                      <span className="num">{Math.round(a.burden * 10)} of 10</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -284,26 +376,30 @@ export default function MapStage(props: Props) {
         className="mapcanvas"
         role="img"
         aria-label={label}
-        style={{ cursor: tip ? 'pointer' : 'default' }}
+        tabIndex={-1}
+        style={{ cursor: tip || hover !== null ? 'pointer' : 'default' }}
         onMouseMove={(e) => {
-          if (!onPick) return;
-          const d = pickAt(e);
-          if (!d) return setTip(null);
-          const a = agents?.find((x) => x.agent_id === d.id);
-          setTip({
-            x: e.clientX,
-            y: e.clientY,
-            text: `Resident ${d.id}`,
-            sub: `upset ${Math.round((a?.burden ?? 0) * 10)} of 10 · ${d.road ? 'on the move' : d.home ? 'lives here' : 'inside'}`,
-          });
+          if (!onPick || !agents || size.w === 0) return;
+          const { dot, place } = pickAt(e);
+          setHover(dot === null && place ? place.place_id : null);
+          if (dot === null) return setTip(null);
+          const a = agents.find((x) => x.agent_id === dot);
+          setTip({ x: e.clientX, y: e.clientY, text: `Resident ${dot}`, sub: `upset ${Math.round((a?.burden ?? 0) * 10)} of 10 · on the move` });
         }}
-        onMouseLeave={() => setTip(null)}
+        onMouseLeave={() => {
+          setTip(null);
+          setHover(null);
+        }}
         onClick={(e) => {
-          if (!onPick) return;
-          const d = pickAt(e);
-          onPick(d ? d.id : null);
+          if (!onPick || !agents || size.w === 0) return;
+          const { dot, place } = pickAt(e);
+          if (dot !== null) {
+            setOpen(null);
+            onPick(dot);
+          } else setOpen(place && place.place_id !== open ? place.place_id : null);
         }}
       />
+      {open !== null && places.has(open) && card()}
       {tip && (
         <div className="tip" style={{ left: tip.x + 14, top: tip.y - 46 }}>
           {tip.text}

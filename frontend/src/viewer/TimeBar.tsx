@@ -5,6 +5,7 @@ import { token } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { useSize } from '../lib/useSize';
 import { Icon, SignIcon } from '../ui/Icons';
+import { Menu } from '../ui/Menu';
 
 export const SPEEDS = [
   { value: 4, label: '1x' },
@@ -30,6 +31,8 @@ interface Props {
   /** The label on the part that was never run: "Not run yet", or why it never will be. */
   notRun: string;
   statusRow?: ReactNode;
+  /** Extra links for the time bar's menu (compare, reuse). */
+  menuExtra?: ReactNode;
   onPlay: () => void;
   onBack: () => void;
   onForward: () => void;
@@ -166,24 +169,29 @@ function TimeBar(p: Props) {
   return (
     <section className="timebar" aria-label="Playback">
       <div className="controls">
-        <button type="button" className="stepbtn" aria-label="Back a quarter-day" onClick={p.onBack}>
-          <Icon name="back" />
-        </button>
         <button type="button" className="play" aria-label={p.playing ? 'Pause' : 'Play'} onClick={p.onPlay}>
           <svg aria-hidden="true">
             <use href={p.playing ? '#i-pause' : '#i-play'} />
           </svg>
         </button>
-        <button type="button" className="stepbtn" aria-label="Forward a quarter-day" onClick={p.onForward}>
-          <Icon name="fwd" />
-        </button>
-        <div className="seg mono speed" role="group" aria-label="Speed">
-          {SPEEDS.map((s) => (
-            <button key={s.value} type="button" aria-pressed={p.speed === s.value} onClick={() => p.onSpeed(s.value)}>
-              {s.label}
+        <Menu className="up" label="Playback options" summary={<span aria-hidden="true">…</span>}>
+          <div className="steps">
+            <button type="button" className="stepbtn" aria-label="Back a quarter-day" onClick={p.onBack}>
+              <Icon name="back" />
             </button>
-          ))}
-        </div>
+            <button type="button" className="stepbtn" aria-label="Forward a quarter-day" onClick={p.onForward}>
+              <Icon name="fwd" />
+            </button>
+          </div>
+          <div className="seg mono speed" role="group" aria-label="Speed">
+            {SPEEDS.map((s) => (
+              <button key={s.value} type="button" aria-pressed={p.speed === s.value} onClick={() => p.onSpeed(s.value)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          {p.menuExtra}
+        </Menu>
       </div>
       <div className="track">
         {p.statusRow}

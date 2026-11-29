@@ -10,7 +10,7 @@ kind from one mix for the whole town (the three survey zones were removed on 202
 import hashlib
 import json
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 
@@ -232,15 +232,73 @@ def plan_map(
     return city
 
 
-def build_map(layout: str, seed: int, width: int, height: int, block: int | None) -> CityMap:
-    """The town a run's map settings name: the seeded grid, or a fixed street plan."""
+def build_map(
+    layout: str,
+    seed: int,
+    width: int,
+    height: int,
+    block: int | None,
+    edits: Sequence[tuple[int, str]] = (),
+) -> CityMap:
+    """The town a run's map settings name: the seeded grid, or a fixed street plan, with the
+    run's hand edits (see `edit_map`) applied on top."""
     if layout == "grid":
-        return generate_map(seed, width=width, height=height, block=block)
-    if layout not in LAYOUTS:
+        city = generate_map(seed, width=width, height=height, block=block)
+    elif layout not in LAYOUTS:
         raise MapError(f"unknown map layout {layout!r}; known: {LAYOUTS}")
-    if seed < 1 or (width, height, block) != (TOWN2_WIDTH, TOWN2_HEIGHT, None):
+    elif seed < 1 or (width, height, block) != (TOWN2_WIDTH, TOWN2_HEIGHT, None):
         raise MapError(f"{layout} is 41 x 31, a map seed of 1 or more, no block size")
-    return town2_map(seed) if layout == "town2" else plan_map(PLANS[layout], seed)
+    else:
+        city = town2_map(seed) if layout == "town2" else plan_map(PLANS[layout], seed)
+    return edit_map(city, edits) if edits else city
+
+
+EDIT_KINDS = ("road", "empty", *(k.value for k in PlaceKind))
+
+
+def edit_map(city: CityMap, edits: Sequence[tuple[int, str]]) -> CityMap:
+    """The map with hand edits applied in order: a tile becomes road, empty or a building of
+    a stated kind. Unedited buildings keep their kind; places are renumbered in tile order and
+    their entrances recomputed. Raises MapError with a plain reason if the result is not a
+    valid town (a road must join the network, every building needs a road beside it, the
+    network stays in one piece, and a home, workplace, shop and civic building remain)."""
+    tiles = list(city.tiles)
+    kinds = {p.building: p.kind for p in city.places}
+    new_roads: set[int] = set()
+    for tile, kind in edits:
+        if not 0 <= tile < len(tiles):
+            raise MapError(f"tile {tile} is outside the map")
+        if kind not in EDIT_KINDS:
+            raise MapError(f"{kind!r} is not something a tile can be changed to")
+        kinds.pop(tile, None)
+        new_roads.discard(tile)
+        if kind == "road":
+            tiles[tile] = Tile.ROAD
+            new_roads.add(tile)
+        elif kind == "empty":
+            tiles[tile] = Tile.EMPTY
+        else:
+            tiles[tile] = Tile.BUILDING
+            kinds[tile] = PlaceKind(kind)
+    w, h = city.width, city.height
+    for tile in sorted(new_roads):
+        x, y = tile % w, tile // w
+        if tiles[tile] == Tile.ROAD and not any(
+            tiles[n] == Tile.ROAD for n in _orthogonal(x, y, w, h)
+        ):
+            raise MapError(f"a new road at ({x}, {y}) must touch an existing road")
+    places: list[Place] = []
+    for tile, t in enumerate(tiles):
+        if t != Tile.BUILDING:
+            continue
+        x, y = tile % w, tile // w
+        entrances = tuple(n for n in _orthogonal(x, y, w, h) if tiles[n] == Tile.ROAD)
+        if not entrances:
+            raise MapError(f"the building at ({x}, {y}) would have no road next to it")
+        places.append(Place(len(places), kinds[tile], tile, entrances))
+    edited = CityMap(w, h, tuple(tiles), tuple(places))
+    _check(edited)
+    return edited
 
 
 def _orthogonal(x: int, y: int, width: int, height: int) -> list[int]:
@@ -254,7 +312,7 @@ def _orthogonal(x: int, y: int, width: int, height: int) -> list[int]:
 
 def _check(city: CityMap) -> None:
     if not city.is_connected():
-        raise MapError("the road network is not connected")
+        raise MapError("the road network would be split into separate pieces")
     for kind in (PlaceKind.HOME, PlaceKind.WORK, PlaceKind.SHOP, PlaceKind.CIVIC):
         if not city.places_of(kind):
             raise MapError(f"the map has no {kind.value} place")

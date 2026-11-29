@@ -15,7 +15,12 @@ FINGERPRINTS = {
     "highstreet": "35ca4d5342abeb10a8691c2f4580d3e56dac3ea289736218bba2e6b23bfe9a80",
     "innerloop": "c8dc17d1abc4307b94e981fd698acf62e4735a38f1664e3cabffa7a5bef7d2c6",
     "staggered": "520b91744b85f720ac7afed4de2823f94d13f75c7f1f368ac350965e3996cb91",
+    "highstreet_sq": "2b027597103a04a187ad59a019c4d0f298daf0c2337f83e813510b7e1acbaa68",
+    "innerloop_sq": "20f19390ad6e136c9b49843e6b37079119dea0ea71d6a67bc0e6b5c56dba3a1d",
+    "staggered_sq": "995e576f2f27ef4529c9d2755b6933d14e30f510fd303b6e7ef6f84542d51e5a",
 }
+SQUARE = [k for k in PLANS if k.endswith("_sq")]
+CURVED = [k for k in PLANS if k not in SQUARE]
 
 
 def test_every_plan_is_a_layout_and_has_a_pinned_fingerprint():
@@ -25,10 +30,22 @@ def test_every_plan_is_a_layout_and_has_a_pinned_fingerprint():
 
 
 @pytest.mark.parametrize("layout", list(PLANS))
-def test_rows_are_41_by_31_and_share_town2s_ring_road(layout):
+def test_rows_are_41_by_31(layout):
     rows = PLANS[layout]
     assert len(rows) == 31 and all(len(r) == 41 for r in rows)
     assert set("".join(rows)) <= set(NAMES) | {".", " "}
+
+
+@pytest.mark.parametrize("layout", SQUARE)
+def test_square_plans_have_a_plain_rectangular_ring(layout):
+    rows = PLANS[layout]
+    assert rows[2].strip() == "R" * 37 and rows[28].strip() == "B" * 37
+    assert all(rows[y][2] == "W" and rows[y][38] == "E" for y in range(3, 28))
+
+
+@pytest.mark.parametrize("layout", CURVED)
+def test_curved_plans_share_town2s_ring_road(layout):
+    rows = PLANS[layout]
     for y, (mine, town2) in enumerate(zip(rows, TOWN2_ROWS, strict=True)):
         for x, ch in enumerate(town2):
             if ch in "RWEB" and (x <= 5 or x >= 35 or y <= 3 or y >= 27):

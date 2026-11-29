@@ -26,19 +26,19 @@
   min-width: 0;
 }
 .rhead h1 {
-  font: 500 28px/1.15 var(--ui);
+  font: 500 var(--fs-big)/1.15 var(--ui);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
 .rhead .setup {
   margin-top: 6px;
-  font: 400 13px/1.45 var(--ui);
+  font: 400 var(--fs-body)/1.45 var(--ui);
   color: var(--ink-2);
 }
 .rhead .headline {
   margin-top: 16px;
   max-width: 62ch;
-  font: 500 18px/1.35 var(--ui);
+  font: 500 var(--fs-head)/1.35 var(--ui);
   color: var(--ink);
   text-wrap: balance;
 }
@@ -63,12 +63,12 @@
   border-left: 1px solid var(--divider);
 }
 .tile h2 {
-  font: 500 13px/1.2 var(--ui);
+  font: 500 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-2);
 }
 .tile .big {
   margin-top: 10px;
-  font: 500 34px/1 var(--ui);
+  font: 500 var(--fs-big)/1 var(--ui);
   letter-spacing: -0.02em;
   display: flex;
   align-items: baseline;
@@ -76,13 +76,13 @@
   flex-wrap: wrap;
 }
 .tile .big small {
-  font: 500 13px/1.2 var(--ui);
+  font: 500 var(--fs-label)/1.2 var(--ui);
   letter-spacing: 0;
   color: var(--ink-2);
 }
 .tile .sub {
   margin-top: 8px;
-  font: 400 13px/1.4 var(--ui);
+  font: 400 var(--fs-body)/1.4 var(--ui);
   color: var(--ink-2);
 }
 
@@ -92,15 +92,15 @@
   min-width: 0;
 }
 .rsec h2 {
-  font: 500 17px/1.25 var(--ui);
+  font: 500 var(--fs-head)/1.25 var(--ui);
 }
 .rsec h3 {
   margin-top: 24px;
-  font: 600 14px/1.3 var(--ui);
+  font: 500 var(--fs-body)/1.3 var(--ui);
 }
 .rsec .lede {
   margin-top: 4px;
-  font: 400 13px/1.45 var(--ui);
+  font: 400 var(--fs-body)/1.45 var(--ui);
   color: var(--ink-2);
   max-width: 60ch;
 }
@@ -123,7 +123,7 @@
 .ranalysis .ahead {
   margin-top: 10px;
   max-width: 62ch;
-  font: 600 19px/1.35 var(--ui);
+  font: 500 var(--fs-head)/1.35 var(--ui);
   color: var(--action);
   text-wrap: balance;
 }
@@ -150,7 +150,7 @@
 }
 .feaslist .why {
   grid-column: 1 / -1;
-  font: 400 13px/1.45 var(--ui);
+  font: 400 var(--fs-body)/1.45 var(--ui);
   color: var(--ink-2);
 }
 .feaslist + .tiny {
@@ -187,7 +187,7 @@ table.data.streets td:first-child {
 }
 button.pick {
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   color: inherit;
   background: none;
   border: 0;
@@ -212,7 +212,7 @@ button.pick[aria-pressed='true'] {
   display: block;
 }
 .rchart .axis {
-  font: 400 12px var(--mono);
+  font: 400 var(--fs-label) var(--mono);
   fill: var(--ink-3);
 }
 .share {
@@ -236,7 +236,7 @@ button.pick[aria-pressed='true'] {
 /* what residents thought */
 .summary {
   margin-top: 12px;
-  font: 400 15px/1.55 var(--ui);
+  font: 400 var(--fs-body)/1.55 var(--ui);
   max-width: 62ch;
 }
 .write {
@@ -261,7 +261,7 @@ button.pick[aria-pressed='true'] {
   border-radius: 6px;
 }
 .quote blockquote {
-  font-size: 17px;
+  font-size: var(--fs-head);
   line-height: 1.5;
   max-width: 60ch;
 }
@@ -284,7 +284,7 @@ button.pick[aria-pressed='true'] {
   display: grid;
   grid-template-columns: 24px 1fr;
   gap: 10px;
-  font: 400 14px/1.5 var(--ui);
+  font: 400 var(--fs-body)/1.5 var(--ui);
   max-width: 62ch;
 }
 .suggest li::before {
@@ -294,7 +294,7 @@ button.pick[aria-pressed='true'] {
   border-radius: 50%;
   background: var(--action);
   color: var(--on-action);
-  font: 600 12px/24px var(--ui);
+  font: 500 var(--fs-label)/24px var(--ui);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -316,7 +316,7 @@ button.pick[aria-pressed='true'] {
 }
 .dname b {
   display: block;
-  font-weight: 600;
+  font-weight: 500;
 }
 .dname .tiny {
   display: block;
@@ -378,7 +378,7 @@ table.data.cmpnum {
   margin-top: 12px;
 }
 table.data.cmpnum th[scope='row'] {
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
 }
 table.data.cmpnum td,
@@ -398,10 +398,10 @@ table.data.cmpnum td .tiny {
   text-align: left;
 }
 td.best {
-  font-weight: 700;
+  font-weight: 500;
 }
 .besttag {
-  font: 400 12px var(--ui);
+  font: 400 var(--fs-label) var(--ui);
   color: var(--ink-3);
 }
 .reasons {
@@ -409,7 +409,7 @@ td.best {
   padding-left: 18px;
   display: grid;
   gap: 6px;
-  font: 400 14px/1.5 var(--ui);
+  font: 400 var(--fs-body)/1.5 var(--ui);
   max-width: 80ch;
 }
 .cmpruns {

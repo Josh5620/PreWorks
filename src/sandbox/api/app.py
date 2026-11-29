@@ -9,6 +9,7 @@ read-only connection and closes it, so reads go on while a run is being written.
 """
 
 import json
+import logging
 import re
 import sqlite3
 import threading
@@ -38,6 +39,7 @@ from sandbox.api.schemas import (
     IndexSummaries,
     Layout,
     MapPlace,
+    MapPreviewRequest,
     MapStreet,
     MapView,
     ModelList,
@@ -66,12 +68,13 @@ from sandbox.domain.citymap import (
     TOWN2_HEIGHT,
     TOWN2_WIDTH,
     TOWN_LAYOUT,
+    CityMap,
     MapError,
 )
 from sandbox.domain.persona import TRAITS, decode
-from sandbox.domain.town2 import PLACE_TILES, STREET_TILES, STREETS
+from sandbox.domain.town2 import PLACE_TILES, STATED_KINDS, STREET_TILES, STREETS
 from sandbox.providers.errors import ProviderError
-from sandbox.providers.models import CAPABILITIES
+from sandbox.providers.models import MODEL_CHOICES, MODEL_LABELS
 from sandbox.providers.openrouter import ClientConfig, OpenRouterProvider
 from sandbox.runner import db, export, readers, report
 from sandbox.runner.db import (
@@ -106,6 +109,33 @@ def _street_views(layout: str) -> list[MapStreet]:
     for tile, name in _street_tiles(layout).items():
         roads[name].append(tile)
     return [MapStreet(name=k, tiles=v) for k, v in roads.items() if v]
+
+
+def _map_view(city: CityMap, layout: str, block: int | None) -> MapView:
+    names = PLACE_TILES if layout == "town2" else {}
+    stated = {y * city.width + x: k for (x, y), k in STATED_KINDS.items()}
+    streets = [
+        MapStreet(name=s.name, tiles=[t for t in s.tiles if t in city.roads])
+        for s in (_street_views(layout) if layout != "grid" else [])
+    ]
+    return MapView(
+        width=city.width,
+        height=city.height,
+        block=block,
+        tiles=[int(t) for t in city.tiles],
+        places=[
+            MapPlace(
+                place_id=p.place_id,
+                kind=p.kind.value,
+                building=p.building,
+                entrances=list(p.entrances),
+                # an edited place that changed kind loses its stated name
+                name=names.get(p.building) if stated.get(p.building) == p.kind.value else None,
+            )
+            for p in city.places
+        ],
+        streets=[s for s in streets if s.tiles] if layout != "grid" else None,
+    )
 
 
 MAX_COMPARED = 6
@@ -345,31 +375,27 @@ def create_app() -> FastAPI:
             city = jobs.city_for(layout, seed, width, height, block)
         except MapError as e:
             raise HTTPException(400, f"setup: {e}") from e
-        names = PLACE_TILES if layout == "town2" else {}
-        return MapView(
-            width=city.width,
-            height=city.height,
-            block=None if town else block,
-            tiles=[int(t) for t in city.tiles],
-            places=[
-                MapPlace(
-                    place_id=p.place_id,
-                    kind=p.kind.value,
-                    building=p.building,
-                    entrances=list(p.entrances),
-                    name=names.get(p.building),
-                )
-                for p in city.places
-            ],
-            streets=_street_views(layout) if town else None,
-        )
+        return _map_view(city, layout, None if town else block)
+
+    @app.post("/api/map/preview", response_model=MapView, response_model_exclude_none=True)
+    def preview_map(body: MapPreviewRequest) -> MapView:
+        """The street plan with hand edits applied, or a 400 with the plain reason."""
+        edits = tuple((e.tile, e.kind) for e in body.edits)
+        if body.layout == "grid":
+            raise HTTPException(400, "setup: the old grid town cannot be edited")
+        try:
+            city = jobs.city_for(body.layout, body.seed, TOWN2_WIDTH, TOWN2_HEIGHT, None, edits)
+        except MapError as e:
+            raise HTTPException(400, f"setup: {e}") from e
+        return _map_view(city, body.layout, None)
 
     @app.get("/api/models", response_model=ModelList)
     def list_models(settings: SettingsDep) -> ModelList:
         default = jobs.default_model(settings)
         return ModelList(
             default_model=default,
-            models=list(dict.fromkeys([default, *sorted(CAPABILITIES)])),
+            models=list(MODEL_CHOICES),
+            model_labels=[MODEL_LABELS[m] for m in MODEL_CHOICES],
             live_key_set=jobs.live_key_set(settings),
             spend_cap_usd=settings.spend_cap_usd,
             default_traffic=RunRequest.model_fields["traffic"].default,
@@ -576,7 +602,19 @@ def create_app() -> FastAPI:
             facts = report.run_facts(conn, summary, *names)
             return info, facts, readers.stored_report(conn, run_id)
 
+    # shortcut: failures are kept in memory, so a server restart allows one more automatic try; store them in the database if that ever matters  # noqa: E501
+    writing: set[str] = set()  # runs and comparisons whose analysis is being written now
+    failed_notes: dict[str, str] = {}  # runs and comparisons whose last write failed
+
     def report_state(info: RunInfo, settings: Settings) -> tuple[str, str | None]:
+        if info.run_id in writing:
+            return "writing", None
+        note = failed_notes.get(info.run_id)
+        if note is not None:
+            return "failed", note
+        return base_report_state(info, settings)
+
+    def base_report_state(info: RunInfo, settings: Settings) -> tuple[str, str | None]:
         if info.decider != "live" or not info.model:
             return "no_ai", NO_AI_NOTE
         if not jobs.live_key_set(settings):
@@ -589,43 +627,73 @@ def create_app() -> FastAPI:
         info, facts, stored = report_facts(run_id, settings)
         return _report_body(run_id, facts, stored, *report_state(info, settings))
 
-    @app.post("/api/runs/{run_id}/report/analysis", response_model=RunReport)
-    def write_report(run_id: str, settings: SettingsDep) -> RunReport:
+    def make_report(run_id: str, settings: Settings, retry: bool = False) -> RunReport:
         """Write the analysis with one call to the run's own model, keep it and return the
         report. A kept analysis comes back as it is, with no call. A run without AI, a
         missing key or a failed call returns the facts with a note, and nothing is kept."""
-        with report_lock:
-            info, facts, stored = report_facts(run_id, settings)
-            state, note = report_state(info, settings)
-            if stored is not None or state != "can_write":
-                return _report_body(run_id, facts, stored, state, note)
-            key = settings.openrouter_api_key
-            assert key is not None and info.model is not None
-            try:
-                with OpenRouterProvider(
-                    key.get_secret_value(),
-                    info.model,
-                    config=ClientConfig.from_settings(settings),
-                    transport=app.state.report_transport,
-                ) as provider:
-                    analysis, cost = report.write_analysis(
-                        facts,
-                        lambda messages, name, schema: provider.complete_json(
-                            messages,
-                            name,
-                            schema,
-                            max_tokens=report.ANALYSIS_MAX_TOKENS,
-                            temperature=report.ANALYSIS_TEMPERATURE,
-                        ),
-                    )
-            except (ProviderError, report.AnalysisError) as e:
-                why = f"The written analysis could not be made ({e}). Nothing was kept; try again."
-                return _report_body(run_id, facts, None, "failed", why)
-            with closing(connect_writer(_db_path(settings))) as writer:
-                save_report(writer, run_id, info.model, analysis.model_dump_json(), cost)
-            with _reader(settings) as conn:
-                stored = readers.stored_report(conn, run_id)
-            return _report_body(run_id, facts, stored, "ready")
+        writing.add(run_id)  # before the lock, so a waiting request already reads "writing"
+        try:
+            with report_lock:
+                return _make_report(run_id, settings, retry)
+        finally:
+            writing.discard(run_id)
+
+    def _make_report(run_id: str, settings: Settings, retry: bool) -> RunReport:
+        info, facts, stored = report_facts(run_id, settings)
+        state, note = base_report_state(info, settings)
+        if stored is not None or state != "can_write":
+            return _report_body(run_id, facts, stored, state, note)
+        failed = failed_notes.get(run_id)
+        if failed is not None and not retry:
+            return _report_body(run_id, facts, None, "failed", failed)
+        key = settings.openrouter_api_key
+        assert key is not None and info.model is not None
+        failed_notes.pop(run_id, None)
+        try:
+            with OpenRouterProvider(
+                key.get_secret_value(),
+                info.model,
+                config=ClientConfig.from_settings(settings),
+                transport=app.state.report_transport,
+            ) as provider:
+                analysis, cost = report.write_analysis(
+                    facts,
+                    lambda messages, name, schema: provider.complete_json(
+                        messages,
+                        name,
+                        schema,
+                        max_tokens=report.ANALYSIS_MAX_TOKENS,
+                        temperature=report.ANALYSIS_TEMPERATURE,
+                    ),
+                )
+        except (ProviderError, report.AnalysisError) as e:
+            why = f"The written analysis could not be made ({e}). Nothing was kept; try again."
+            failed_notes[run_id] = why
+            return _report_body(run_id, facts, None, "failed", why)
+        with closing(connect_writer(_db_path(settings))) as writer:
+            save_report(writer, run_id, info.model, analysis.model_dump_json(), cost)
+        with _reader(settings) as conn:
+            stored = readers.stored_report(conn, run_id)
+        return _report_body(run_id, facts, stored, "ready")
+
+    @app.post("/api/runs/{run_id}/report/analysis", response_model=RunReport)
+    def write_report(run_id: str, settings: SettingsDep, retry: bool = False) -> RunReport:
+        """Write the analysis now (see `make_report`); also done on its own when a live run
+        finishes."""
+        return make_report(run_id, settings, retry)
+
+    def auto_write(run_id: str, settings: Settings) -> None:
+        """Called by the queue when a run has finished: a live run's analysis is written
+        without being asked. Failure is kept as the report's failed state."""
+        try:
+            make_report(run_id, settings)
+        except HTTPException:  # the run did not finish: nothing to write
+            pass
+        except Exception:
+            logging.getLogger(__name__).exception("analysis for %s failed", run_id)
+            failed_notes[run_id] = "The written analysis could not be made. Try again."
+
+    queue.on_complete = auto_write
 
     def compare_facts(
         runs: str, settings: Settings
@@ -680,50 +748,70 @@ def create_app() -> FastAPI:
         """2 to 4 finished runs' facts side by side (`runs=a,b`), with the written comparison
         if one was made. No AI call."""
         key, out, reasons = compare_facts(runs, settings)
-        state = compare_state([i for i, _, _ in out], settings)
-        return compare_body(key, out, reasons, *state, settings)
+        state, note = compare_state([i for i, _, _ in out], settings)
+        if state == "can_write":
+            if key in writing:
+                state = "writing"
+            elif (failed := failed_notes.get(key)) is not None:
+                state, note = "failed", failed
+        return compare_body(key, out, reasons, state, note, settings)
 
     @app.post("/api/compare/report/analysis", response_model=CompareReport)
-    def write_compare_report(runs: str, settings: SettingsDep) -> CompareReport:
+    def write_compare_report(
+        runs: str, settings: SettingsDep, retry: bool = False
+    ) -> CompareReport:
         """Write the comparison with one call to the first run's model, keep it under the
         sorted run ids and return the report; a kept one comes back with no call. Runs
-        without AI, a missing key or a failed call return the facts with a note."""
-        with report_lock:
-            key, out, reasons = compare_facts(runs, settings)
-            infos = [i for i, _, _ in out]
-            state, note = compare_state(infos, settings)
-            served = compare_body(key, out, reasons, state, note, settings)
-            if served.analysis is not None or state != "can_write":
-                return served
-            api_key, model = settings.openrouter_api_key, infos[0].model
-            assert api_key is not None and model is not None
-            plans = [(i.run_id, i.name or i.run_id, f) for i, f, _ in out]
-            try:
-                with OpenRouterProvider(
-                    api_key.get_secret_value(),
-                    model,
-                    config=ClientConfig.from_settings(settings),
-                    transport=app.state.report_transport,
-                ) as provider:
-                    analysis, cost = report.write_comparison(
-                        plans,
-                        reasons,
-                        lambda messages, name, schema: provider.complete_json(
-                            messages,
-                            name,
-                            schema,
-                            max_tokens=report.COMPARE_MAX_TOKENS,
-                            temperature=report.ANALYSIS_TEMPERATURE,
-                        ),
-                    )
-            except (ProviderError, report.AnalysisError) as e:
-                why = (
-                    f"The written comparison could not be made ({e}). Nothing was kept; try again."
+        without AI, a missing key or a failed call return the facts with a note; a failed
+        write is not tried again until `retry` is set."""
+        # the key is what compare_facts returns; it validates the ids, so only mark good ones
+        marked = ",".join(sorted(r.strip() for r in runs.split(",") if r.strip()))
+        writing.add(marked)
+        try:
+            with report_lock:
+                return _make_compare(runs, settings, retry)
+        finally:
+            writing.discard(marked)
+
+    def _make_compare(runs: str, settings: Settings, retry: bool) -> CompareReport:
+        key, out, reasons = compare_facts(runs, settings)
+        infos = [i for i, _, _ in out]
+        state, note = compare_state(infos, settings)
+        served = compare_body(key, out, reasons, state, note, settings)
+        if served.analysis is not None or state != "can_write":
+            return served
+        failed = failed_notes.get(key)
+        if failed is not None and not retry:
+            return compare_body(key, out, reasons, "failed", failed, settings)
+        api_key, model = settings.openrouter_api_key, infos[0].model
+        assert api_key is not None and model is not None
+        failed_notes.pop(key, None)
+        plans = [(i.run_id, i.name or i.run_id, f) for i, f, _ in out]
+        try:
+            with OpenRouterProvider(
+                api_key.get_secret_value(),
+                model,
+                config=ClientConfig.from_settings(settings),
+                transport=app.state.report_transport,
+            ) as provider:
+                analysis, cost = report.write_comparison(
+                    plans,
+                    reasons,
+                    lambda messages, name, schema: provider.complete_json(
+                        messages,
+                        name,
+                        schema,
+                        max_tokens=report.COMPARE_MAX_TOKENS,
+                        temperature=report.ANALYSIS_TEMPERATURE,
+                    ),
                 )
-                return compare_body(key, out, reasons, "failed", why, settings)
-            with closing(connect_writer(_db_path(settings))) as writer:
-                save_compare_report(writer, key, model, analysis.model_dump_json(), cost)
-            return compare_body(key, out, reasons, "ready", None, settings)
+        except (ProviderError, report.AnalysisError) as e:
+            why = f"The written comparison could not be made ({e}). Nothing was kept; try again."
+            failed_notes[key] = why
+            return compare_body(key, out, reasons, "failed", why, settings)
+        with closing(connect_writer(_db_path(settings))) as writer:
+            save_compare_report(writer, key, model, analysis.model_dump_json(), cost)
+        return compare_body(key, out, reasons, "ready", None, settings)
 
     return app
 

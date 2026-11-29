@@ -169,6 +169,8 @@ class RunConfig:
     map_height: int = TOWN2_HEIGHT
     map_layout: str = TOWN_LAYOUT
     map_block: int | None = None
+    # Hand edits to the street plan, (tile, kind) in order; empty for every run before them.
+    map_edits: tuple[tuple[int, str], ...] = ()
     disruptions: tuple[Disruption, ...] = ()
     respondents_path: Path = field(default=SYNTHETIC_PATH, compare=False)
     distance_rule: bool = True
@@ -190,6 +192,7 @@ class RunConfig:
     def __post_init__(self) -> None:
         object.__setattr__(self, "disruptions", tuple(self.disruptions))
         object.__setattr__(self, "respondents_path", Path(self.respondents_path))
+        object.__setattr__(self, "map_edits", tuple((int(t), str(k)) for t, k in self.map_edits))
         object.__setattr__(self, "inject", tuple(sorted((int(t), int(a)) for t, a in self.inject)))
         if self.n_agents < 1:
             raise ValueError("a run needs at least one agent")
@@ -254,7 +257,10 @@ def _map_record(c: RunConfig) -> dict[str, Any]:
     size = {"seed": c.map_seed, "width": c.map_width, "height": c.map_height}
     if c.map_layout == "grid":
         return {**size, "block": c.map_block}
-    return {"layout": c.map_layout, **size}
+    record = {"layout": c.map_layout, **size}
+    if c.map_edits:  # only when present, so recorded hashes stay as they were
+        record["edits"] = [[t, k] for t, k in c.map_edits]
+    return record
 
 
 def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any]:
@@ -336,6 +342,7 @@ def run_config_from_record(record: dict[str, Any]) -> RunConfig:
         map_height=record["map"]["height"],
         map_layout=layout,
         map_block=_record_block(record["map"]),
+        map_edits=tuple((t, k) for t, k in record["map"].get("edits", ())),
         disruptions=tuple(_disruption_from_json(d) for d in record["disruptions"]),
         respondents_path=path,
         distance_rule=record["distance_rule"],
@@ -387,7 +394,10 @@ def new_run_id() -> str:
 
 def _generate(cfg: dict[str, Any]) -> CityMap:
     m = cfg["map"]
-    return build_map(m.get("layout", "grid"), m["seed"], m["width"], m["height"], _record_block(m))
+    edits = tuple((t, k) for t, k in m.get("edits", ()))
+    return build_map(
+        m.get("layout", "grid"), m["seed"], m["width"], m["height"], _record_block(m), edits
+    )
 
 
 def validate_placements(city: CityMap, disruptions: tuple[Disruption, ...]) -> None:

@@ -28,23 +28,27 @@
   --map-ink: #1e2b24;
   --map-ink-3: #56635b;
   --map-action: #2e6b4f;
+  /* where a disruption reaches or is being placed: bright magenta, never used for upset */
+  --reach: #d0198c;
 
   /* the town */
   /* one calm grey family: a slight tint per kind of building, plain ground, white roads drawn within their cells, a line round every cell */
   --road: #e4e6e1;
   --cell-ground: #c6ccc1;
   --cell-line: #a6ad9f;
-  --k-home: #c2bcaf;
-  --k-shop: #b6bbc0;
-  --k-work: #bab6bf;
-  --k-civic: #c0b7b5;
-  --k-park: #bcc5b2;
-  /* the drawings on the cells: muted neutral roofs, so warm colours still mean upset only */
-  --roof-1: #8f978d;
-  --roof-2: #6b7461;
-  --roof-3: #a3a99f;
-  --flat-1: #adb2ae;
-  --flat-2: #bbbebb;
+  --k-home: #c3c6cc;
+  --k-shop: #c6c0cf;
+  --k-work: #bccac6;
+  --k-civic: #cbc6b8;
+  --k-park: #bcc9b0;
+  /* the drawings on the cells: one cool hue per kind (homes slate blue, work teal, shops violet,
+     civic stone), so warm colours still mean upset only */
+  --roof-1: #7e8fa6;
+  --roof-2: #687a92;
+  --roof-3: #95a3b6;
+  --flat-1: #5f8f88;
+  --flat-2: #8d7fac;
+  --civic: #a59d86;
   /* raised blocks: the south wall and its windows */
   --wall: #7d7a70;
   --window: #cdd4d8;
@@ -76,6 +80,12 @@
   --ui: 'Public Sans', 'Segoe UI', system-ui, sans-serif;
   --voice: 'Literata', Georgia, serif;
   --mono: var(--ui);
+  /* five sizes only: label, body, section head, page title, big number */
+  --fs-label: 12px;
+  --fs-body: 14px;
+  --fs-head: 16px;
+  --fs-title: 20px;
+  --fs-big: 28px;
 
   /* motion */
   --dur: 140ms;

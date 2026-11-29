@@ -24,7 +24,7 @@ from sandbox.domain.decision import CallKind, FailureReason, TriggerKind
 from sandbox.domain.disruptions import Disruption, DisruptionType
 from sandbox.domain.routine import Phase, phase_of
 from sandbox.domain.town2 import PLACE_NAMES, ROWS, STREETS
-from sandbox.providers.models import CAPABILITIES
+from sandbox.providers.models import MODEL_CHOICES
 from sandbox.providers.scripted import ScriptedProvider
 from sandbox.runner import db, run
 from sandbox.runner.scenarios import ROADBLOCK_TILE
@@ -508,14 +508,21 @@ def test_models_lists_known_models_and_the_key_state(tmp_path):
     with make_client(tmp_path / "a.db") as client:
         body = client.get("/api/models").json()
     assert body["default_model"] == run.DEFAULT_MODEL == body["models"][0]
-    assert set(CAPABILITIES) <= set(body["models"])
+    assert body["models"] == list(MODEL_CHOICES) and len(body["models"]) == 4
+    assert all(body["model_labels"]) and len(body["model_labels"]) == 4
     assert body["default_traffic"] == schemas.RunRequest().traffic
     assert body["live_key_set"] is False and body["spend_cap_usd"] == 2.0
     with make_client(tmp_path / "b.db", openrouter_api_key=FAKE_KEY, sim_model="x/y") as client:
         response = client.get("/api/models")
     body = response.json()
-    assert body["default_model"] == "x/y" == body["models"][0]
+    assert body["default_model"] == "x/y" and body["models"] == list(MODEL_CHOICES)
     assert body["live_key_set"] is True and FAKE_KEY not in response.text
+
+
+def test_a_model_outside_the_list_is_refused(tmp_path):
+    with make_client(tmp_path / "a.db", openrouter_api_key=FAKE_KEY) as client:
+        r = client.post("/api/runs", json={"decider": "live", "model": "x/y"})
+    assert r.status_code == 400 and "not one of the models offered" in r.text
 
 
 def test_live_run_without_a_key_is_400(fresh):
@@ -564,9 +571,9 @@ def test_live_request_defaults_its_model_and_spend_cap(tmp_path):
     settings = app_settings(tmp_path / "s.db", openrouter_api_key=FAKE_KEY)
     config = jobs.check_request(schemas.RunRequest(decider="live"), settings)
     assert (config.decider, config.model, config.spend_cap) == ("live", run.DEFAULT_MODEL, 2.0)
-    named = schemas.RunRequest(decider="live", model="meta-llama/llama-3.1-8b:free", spend_cap=1)
+    named = schemas.RunRequest(decider="live", model="qwen/qwen3.8-flash", spend_cap=1)
     config = jobs.check_request(named, settings)
-    assert (config.model, config.spend_cap) == ("meta-llama/llama-3.1-8b:free", 1.0)
+    assert (config.model, config.spend_cap) == ("qwen/qwen3.8-flash", 1.0)
     with_sim = app_settings(tmp_path / "s.db", openrouter_api_key=FAKE_KEY, sim_model="a/b")
     assert jobs.check_request(schemas.RunRequest(decider="live"), with_sim).model == "a/b"
     offline = jobs.check_request(schemas.RunRequest(decider="rule"), settings)

@@ -210,7 +210,13 @@ def test_the_analysis_is_written_once_kept_and_served_again(tmp_path):
         failed = client.post(f"/api/runs/{run_id}/report/analysis").json()
         assert failed["analysis_state"] == "failed" and "Nothing was kept" in failed["note"]
 
-        body = client.post(f"/api/runs/{run_id}/report/analysis").json()
+        # a failure is not tried again on its own, only when asked
+        again = client.post(f"/api/runs/{run_id}/report/analysis").json()
+        assert again["analysis_state"] == "failed" and again["note"] == failed["note"]
+        assert client.get(f"/api/runs/{run_id}/report").json()["analysis_state"] == "failed"
+        assert len(fake.sent) == 1
+
+        body = client.post(f"/api/runs/{run_id}/report/analysis?retry=true").json()
         assert body["analysis_state"] == "ready" and len(fake.sent) == 2
         analysis = body["analysis"]
         assert analysis["model"] == MODEL and len(analysis["suggestions"]) == 3
@@ -329,7 +335,11 @@ def test_the_comparison_is_written_once_kept_and_served_again(tmp_path):
         failed = client.post(f"/api/compare/report/analysis?runs={a},{b}").json()
         assert failed["analysis_state"] == "failed" and "Nothing was kept" in failed["note"]
 
-        body = client.post(f"/api/compare/report/analysis?runs={a},{b}").json()
+        again = client.post(f"/api/compare/report/analysis?runs={a},{b}").json()
+        assert again["analysis_state"] == "failed" and again["note"] == failed["note"]
+        assert client.get(url).json()["analysis_state"] == "failed" and len(fake.sent) == 1
+
+        body = client.post(f"/api/compare/report/analysis?runs={a},{b}&retry=true").json()
         assert body["analysis_state"] == "ready" and len(fake.sent) == 2
         analysis = body["analysis"]
         assert [r["run_id"] for r in analysis["ratings"]] == [a, b]
