@@ -25,7 +25,7 @@ import MiniTown from '../ui/MiniTown';
 import { ErrText, Note, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import CompareChart from '../compare/CompareChart';
-import '../styles/compare.css';
+import '../styles/compare.css';
 import { indexText } from '../lib/words';
 
 const MAX = RUN_SLOTS.length;

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { daysOf, describeRun, runLabel, tickLabel, type CompareRun, type ConfigDisruption, type RunStatusResponse } from '../api';
 import { dayMarks, linePoints, niceMax } from '../lib/chart';
 import { KIND_COLOUR, RUN_SLOTS, token } from '../lib/colour';
-import { useSize } from '../lib/useSize';
+import { useSize } from '../lib/useSize';
 import { indexText } from '../lib/words';
 
 const H = 300;

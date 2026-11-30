@@ -5,7 +5,7 @@ import { token } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { useSize } from '../lib/useSize';
 import { Icon, SignIcon } from '../ui/Icons';
-import { Menu } from '../ui/Menu';
+import { Menu } from '../ui/Menu';
 import { indexText } from '../lib/words';
 
 export const SPEEDS = [
