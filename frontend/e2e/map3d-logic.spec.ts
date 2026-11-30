@@ -5,7 +5,8 @@ import { brushProblem, mergeStroke } from '../src/newrun/brush';
 import { moversAt } from '../src/lib/movers';
 import { shapeOf } from '../src/lib/town3d/buildings';
 import { streetsToName } from '../src/lib/streetLabels';
-import { heatSoFar, scaledHeatStep } from '../src/lib/upset';
+import { heatShown, heatSoFar, scaledHeatStep } from '../src/lib/upset';
+import { heatRenderOrder, WASH_ORDER } from '../src/lib/town3d/overlays';
 import { API, town } from './helpers';
 
 test('callouts go to the side their anchor is on', () => {
@@ -224,6 +225,21 @@ test.describe('heat over the run', () => {
   });
   test('a quarter-day not loaded adds nothing', () => {
     expect(heatSoFar([null, null])).toEqual(new Map());
+  });
+  test('while a quarter-day loads, the last full total made at or before the playhead stays shown', () => {
+    const last = { t: 0, total: new Map([[5, 2]]) };
+    expect(heatShown([a, undefined], last)).toEqual({ t: 0, total: last.total, loading: true });
+  });
+  test('a total from later days is never shown while scrubbed back', () => {
+    const later = { t: 3, total: new Map([[5, 9]]) };
+    expect(heatShown([a, undefined], later)).toEqual({ t: 1, total: null, loading: true });
+  });
+  test('once every quarter-day is in, the total is their sum', () => {
+    expect(heatShown([a, b], null)).toEqual({ t: 1, total: new Map([[5, 3]]), loading: false });
+  });
+  test('heat lies under a disruption area in the normal view, over the dim wash in the heat view', () => {
+    expect(heatRenderOrder({ heat: new Map() })).toBe(0);
+    expect(heatRenderOrder({ heat: new Map(), heatMax: 4, dim: true })).toBe(WASH_ORDER + 1);
   });
   test('steps scale to the busiest road so far', () => {
     expect(scaledHeatStep(0, 9)).toBe(0);

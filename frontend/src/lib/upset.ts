@@ -62,6 +62,17 @@ export function heatSoFar(frames: (Frame | null)[]): Map<number, number> {
   return out;
 }
 
+/** The heat view at the playhead (the last entry): the full sum once every quarter-day up to it is loaded (undefined:
+ *  not yet), else the last full sum made at or before it, still loading. Never a total from later days. */
+export function heatShown(
+  frames: (Frame | null | undefined)[],
+  last: { t: number; total: Map<number, number> } | null,
+): { t: number; total: Map<number, number> | null; loading: boolean } {
+  const t = frames.length - 1;
+  if (frames.every((f) => f !== undefined)) return { t, total: heatSoFar(frames as (Frame | null)[]), loading: false };
+  return last && last.t <= t ? { t: last.t, total: last.total, loading: true } : { t, total: null, loading: true };
+}
+
 /** Steps lost as none (0) or one of three steps, in thirds of the busiest road's count. */
 export function scaledHeatStep(n: number, max: number): 0 | 1 | 2 | 3 {
   return n < 1 ? 0 : n <= max / 3 ? 1 : n <= (2 * max) / 3 ? 2 : 3;

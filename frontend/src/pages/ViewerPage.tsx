@@ -23,7 +23,7 @@ import { href, rememberRun } from '../router';
 import { disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
 import { nearName } from '../lib/names';
 import { FIRST_NIGHT } from '../lib/peek';
-import { heatSoFar, worstHome } from '../lib/upset';
+import { heatShown, worstHome } from '../lib/upset';
 import { blocksText, durationText, latestQuote } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
 import { Icon } from '../ui/Icons';
@@ -229,10 +229,13 @@ export default function ViewerPage({ runId }: { runId: string }) {
   useEffect(() => {
     if (heatView) for (let t = 0; t <= pos.t; t++) data.ensure(t);
   }, [heatView, pos.t, data]);
-  const heatTotal = useMemo(() => {
+  // the last full total, kept on screen while a newly landed quarter-day loads
+  const lastHeat = useRef<{ t: number; total: Map<number, number> } | null>(null);
+  const heat = useMemo(() => {
     if (!heatView) return null;
-    const ticks = Array.from({ length: pos.t + 1 }, (_, t) => data.get(t));
-    return ticks.every(Boolean) ? heatSoFar(ticks.map((d) => d!.frame)) : null;
+    const shown = heatShown(Array.from({ length: pos.t + 1 }, (_, t) => (data.get(t) ?? undefined)?.frame), lastHeat.current);
+    if (!shown.loading) lastHeat.current = { t: shown.t, total: shown.total! };
+    return shown;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heatView, pos.t, data.version]);
 
@@ -660,7 +663,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           insets={INSETS}
           numbered={disruptions.length > 1}
           onPick={pick}
-          heat={heatView ? (heatTotal ?? 'loading') : null}
+          heat={heat ? (heat.total ?? 'loading') : null}
           label={`Map of the town, ${tickLabel(pos.t).toLowerCase()}: ${counts.moving} residents on the move, ${counts.upset} upset.`}
         />
         <div className="mapfoot">
@@ -669,7 +672,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           <button type="button" className="heatbtn" aria-pressed={heatView} onClick={() => setHeatView((v) => !v)}>
             Heat
           </button>
-          {heatView && !heatTotal && <span role="status">Adding up the days…</span>}
+          {heat?.loading && <span role="status">Adding up the days…</span>}
           <Menu className="up key" label="Map key" summary={<>Map key <Icon name="down" small /></>}>
             {heatView ? <HeatKey /> : <UpsetKeys />}
           </Menu>

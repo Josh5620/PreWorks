@@ -36,6 +36,8 @@ export interface Overlays {
 export const WASH_ORDER = 1000;
 const WHITE = 0xf4f4f4; // barrier stripes and posts, as in the mockup
 const HEAT_OPACITY = [0, 0.38, 0.58, 0.78];
+/** Street heat lies under a disruption's area in the normal view; in the heat view it draws over the dim wash. */
+export const heatRenderOrder = (o: Overlays) => (o.heatMax === undefined ? 0 : WASH_ORDER + 1);
 /** The heat view's steps: amber, orange, red, so the busiest roads glow on the dimmed town. */
 const HEAT_VIEW = ['', '--u2', '--u3', '--red'];
 
@@ -192,7 +194,7 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
         depthWrite: false,
       });
       const m = flat([...o.heat].filter(([, n]) => stepOf(n) === step).map(([t]) => t), mat, 1, 0.04);
-      if (m) m.renderOrder = WASH_ORDER + 1; // above a dim or night wash
+      if (m) m.renderOrder = heatRenderOrder(o);
       else {
         mat.map!.dispose();
         mat.dispose();
