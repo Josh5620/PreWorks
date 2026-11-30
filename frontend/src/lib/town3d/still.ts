@@ -29,10 +29,11 @@ function renderer(): THREE.WebGLRenderer {
 }
 
 /** The town at the default view as a fresh canvas of w*dpr by h*dpr px (draw it with drawImage), plus `project`:
- *  a tile's centre on the ground in CSS px of the w by h box. The picture is fitted inside `inset` px of margin. */
-export function renderStill(map: CityMap, overlays: Overlays, w: number, h: number, dpr: number, inset = 8) {
+ *  a tile's centre on the ground in CSS px of the w by h box. The picture is fitted inside `inset` px of margin;
+ *  `background` replaces the dark ground round the town (the Report prints on light paper). */
+export function renderStill(map: CityMap, overlays: Overlays, w: number, h: number, dpr: number, inset = 8, background?: number) {
   const host = { clientWidth: w, clientHeight: h } as HTMLElement;
-  const scene = new TownScene(host, { insets: { top: inset, right: inset, bottom: inset, left: inset }, renderer: renderer() });
+  const scene = new TownScene(host, { insets: { top: inset, right: inset, bottom: inset, left: inset }, renderer: renderer(), background });
   try {
     scene.setMap(map);
     scene.setOverlays(overlays);

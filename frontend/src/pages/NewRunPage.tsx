@@ -52,6 +52,9 @@ const TOOLS: { value: Tool; label: string }[] = [
   { value: 'edit', label: 'Edit map' },
 ];
 const MAX_EDITS = 200;
+// traffic-only residents on a new run from this page: a busier town to watch (the API's own default stays the
+// research setting)
+const NEW_RUN_TRAFFIC = 60;
 const TOO_MANY = `A town takes at most ${MAX_EDITS} edits. Reset the map or undo some.`;
 // each build tool's swatch: the colour its tiles read as on the 3D town (a building's roof)
 const SWATCH: Record<BuildKind, number> = { ...PALETTE.roof, park: PALETTE.park, road: PALETTE.road, empty: PALETTE.ground };
@@ -156,7 +159,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   // Its own fill, so a limit typed before the models arrive cannot leave it unset.
   useEffect(() => {
     // an updater, so it keeps the limit the effect above may have just set in the same pass
-    if (models && draft && draft.traffic === null) setDraft((d) => (d && d.traffic === null ? { ...d, traffic: models.default_traffic } : d));
+    if (models && draft && draft.traffic === null) setDraft((d) => (d && d.traffic === null ? { ...d, traffic: NEW_RUN_TRAFFIC } : d));
   }, [models, draft]);
 
   useEffect(() => {
@@ -365,7 +368,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
       const step = d.kind === 'road_closure' ? (pending === null ? 'Click where it should start.' : 'Now click where it ends.') : 'Click its new spot.';
       return { lead: `Moving ${KIND_LABELS[d.kind].toLowerCase()} ${moving + 1}.`, text: `${step} Esc to cancel.` };
     }
-    if (held) return { lead: 'Build:', text: 'click or drag to place. Right-drag turns the town. Esc puts the tool down.' };
+    if (held) return { lead: 'Build:', text: 'click or drag to place. Hold the middle button to turn the town, right-drag to move it. Esc puts the tool down.' };
     if (tool === 'edit') return { lead: 'Edit map:', text: 'click a tile to lift it, then pick what it becomes. Esc to close.' };
     if (tool === 'select') return { lead: 'Pick a sign above', text: 'to place it, or click a sign on the map to edit it.' };
     if (tool === 'roadblock') return { lead: 'Roadblock:', text: 'click one road tile.' };

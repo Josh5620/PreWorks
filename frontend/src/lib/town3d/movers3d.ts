@@ -73,15 +73,16 @@ export class Movers3d {
     const geo = <T extends THREE.BufferGeometry>(x: T) => (this.geos.push(x), x);
     const m = <T extends THREE.Material>(x: T) => (this.mats.push(x), x);
     const ink = m(mat(token('--map-ink')));
-    const arrow = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0.3, 0, 0, 0.16, 0, -0.06, 0.16, 0, 0.06], 3));
+    // residents stand well above the traffic: a tall ink figure on a wide white disc, with a bold heading arrow
+    const arrow = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0.46, 0, 0, 0.25, 0, -0.11, 0.25, 0, 0.11], 3));
     arrow.computeVertexNormals();
     const flat = (r0: number, r1: number) => geo(new THREE.RingGeometry(r0, r1, 40).rotateX(-Math.PI / 2));
-    this.figures = new Batch(g, geo(new THREE.CapsuleGeometry(0.055, 0.1, 4, 8)), ink, WASH_ORDER + 3, true);
-    this.bases = new Batch(g, geo(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 20)), m(mat('#ffffff')), WASH_ORDER + 2, false);
+    this.figures = new Batch(g, geo(new THREE.CapsuleGeometry(0.095, 0.19, 6, 12)), ink, WASH_ORDER + 3, true);
+    this.bases = new Batch(g, geo(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 24)), m(mat('#ffffff')), WASH_ORDER + 2, false);
     this.arrows = new Batch(g, geo(arrow), m(mat(token('--map-ink'), false)), WASH_ORDER + 2, false);
     this.cars = new Batch(g, geo(new THREE.BoxGeometry(1, 1, 1)), m(mat(token('--car'))), WASH_ORDER + 1, true);
-    this.halo = new THREE.Mesh(flat(0.27, 0.31), m(mat('#ffffff', false)));
-    this.ring = new THREE.Mesh(flat(0.21, 0.27), m(mat(token('--map-action'), false)));
+    this.halo = new THREE.Mesh(flat(0.38, 0.44), m(mat('#ffffff', false)));
+    this.ring = new THREE.Mesh(flat(0.3, 0.38), m(mat(token('--map-action'), false)));
     this.halo.renderOrder = WASH_ORDER + 4;
     this.ring.renderOrder = WASH_ORDER + 5;
     this.halo.visible = this.ring.visible = false;
@@ -101,12 +102,12 @@ export class Movers3d {
     let sel: Mover | undefined;
     for (const o of people) {
       const heading = Math.atan2(-o.uy, o.ux); // world z is grid y
-      this.figures.add(o.gx, 0.14, o.gy, 0);
-      this.bases.add(o.gx, 0.04, o.gy, 0);
-      if (o.ux || o.uy) this.arrows.add(o.gx, 0.045, o.gy, heading);
+      this.figures.add(o.gx, 0.25, o.gy, 0);
+      this.bases.add(o.gx, 0.05, o.gy, 0);
+      if (o.ux || o.uy) this.arrows.add(o.gx, 0.07, o.gy, heading);
       if (o.id === selected) sel = o;
     }
-    for (const o of cars) this.cars.add(o.gx, 0.09, o.gy, Math.atan2(-o.uy, o.ux), 0.3, 0.12, 0.16);
+    for (const o of cars) this.cars.add(o.gx, 0.08, o.gy, Math.atan2(-o.uy, o.ux), 0.26, 0.1, 0.14);
     for (const b of [this.figures, this.bases, this.arrows, this.cars]) b.end();
     this.halo.visible = this.ring.visible = !!sel;
     if (sel) {

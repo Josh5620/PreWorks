@@ -52,6 +52,12 @@
 }
 .callouts circle {
   fill: currentColor;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1.5;
+}
+.callouts polyline.halo {
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 3.6;
 }
 .callouts .ink { color: var(--map-ink); }
 .callouts .sign { color: var(--red); }
@@ -277,7 +283,7 @@ button.runplate[aria-expanded='true'] {
   width: 22px;
   height: 3px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--yellow), var(--orange), var(--red));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--heat) 38%, transparent), var(--heat));
 }
 /* how upset shows on the map: home rings and street colour, four steps each */
 .ukey {

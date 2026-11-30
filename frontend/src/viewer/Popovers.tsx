@@ -72,15 +72,15 @@ function UpsetKey({ title, labels, unit, from, ring }: { title: string; labels: 
 /** Each kind's roof colour, as drawn in lib/buildings.ts. */
 const ROOF = { home: '--roof-2', shop: '--flat-2', work: '--flat-1', civic: '--civic', park: '--tree' } as const;
 
-/** How upset shows on the map: warmer, thicker outlines round homes, and streets amber to red where time was lost;
- *  then the five kinds of building by their roof colour. */
+/** How upset shows on the map: warmer, thicker outlines round homes, and streets shaded a deeper dark orange where
+ *  more time was lost; then the five kinds of building by their roof colour. */
 export function UpsetKeys() {
   return (
     <>
       <UpsetKey title="Home outline: the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" from={1} ring />
       <span className="ukt heatkey">
         <i aria-hidden="true" />
-        Street amber to red: residents lost 1-2, 3-5 or 6+ steps there this quarter-day
+        Street shaded dark orange, deeper where residents lost 1-2, 3-5 or 6+ steps this quarter-day
       </span>
       <span className="kindkey">
         {(['home', 'shop', 'work', 'civic', 'park'] as const).map((k) => (

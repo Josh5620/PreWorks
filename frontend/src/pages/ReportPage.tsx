@@ -25,6 +25,7 @@ import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { placesById, signTiles } from '../lib/geometry';
 import { NO_WEBGL_TEXT, NoWebGL } from '../lib/town3d';
+import { PALETTE } from '../lib/town3d/palette';
 import { renderStill } from '../lib/town3d/still';
 import { useSize } from '../lib/useSize';
 import { facts, madeText, strengthWord } from '../lib/words';
@@ -61,6 +62,7 @@ function StreetMap({ map, streets, signs }: { map: CityMap; streets: RunReport['
       h,
       2, // sharp on paper too
       6,
+      PALETTE.paper, // printed: light paper round the town, not the screen's dark ground
       );
     } catch (e) {
       if (!(e instanceof NoWebGL)) throw e;

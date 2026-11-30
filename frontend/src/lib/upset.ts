@@ -55,7 +55,7 @@ export function streetHeat(frame: Frame | null, residents: number): Map<number, 
   return out;
 }
 
-/** Steps lost on a tile as none (0) or one of three heat steps: 1-2, 3-5, 6+ (drawn amber to red). */
+/** Steps lost on a tile as none (0) or one of three heat steps: 1-2, 3-5, 6+ (drawn as deeper dark orange). */
 export function heatStep(count: number): 0 | 1 | 2 | 3 {
   return count < 1 ? 0 : count < 3 ? 1 : count < 6 ? 2 : 3;
 }

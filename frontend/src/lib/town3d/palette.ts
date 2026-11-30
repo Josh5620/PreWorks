@@ -1,6 +1,7 @@
 // Look A: the pale "architect's model" palette.
 export const PALETTE = {
-  bg: 0xeef1ec,
+  bg: 0x22272b, // dark graphite round the town, with the app's dark chrome
+  paper: 0xeef1ec, // the light ground a printed still sits on (the Report)
   ground: 0xdae4d2,
   lot: 0xf1f3f0,
   road: 0xcdd2d3,

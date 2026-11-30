@@ -87,7 +87,7 @@ export class TownScene {
 
   constructor(
     private host: HTMLElement,
-    opts: { insets?: Insets; renderer?: THREE.WebGLRenderer } = {},
+    opts: { insets?: Insets; renderer?: THREE.WebGLRenderer; background?: number } = {},
   ) {
     // a borrowed renderer (see still.ts) makes this a one-shot picture: no loop, no listeners, nothing in the page
     this.shared = !!opts.renderer;
@@ -122,7 +122,7 @@ export class TownScene {
     ) as Record<Part, THREE.MeshStandardMaterial>;
 
     const s = this.scene;
-    s.background = new THREE.Color(P.bg);
+    s.background = new THREE.Color(opts.background ?? P.bg);
     s.add(new THREE.HemisphereLight(0xffffff, 0xcfd8c8, 1.5));
     this.sun.position.set(-8, 18, 7).setLength(60);
     this.sun.castShadow = true;
@@ -185,7 +185,7 @@ export class TownScene {
     this.controls.mouseButtons =
       m === 'look'
         ? { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
-        : { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+        : { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
   }
 
   /** New room round the town (a tool row grew, say). Refits only while the person has not moved the camera. */

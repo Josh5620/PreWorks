@@ -33,7 +33,34 @@ export interface Overlays {
  *  transparent too with a higher renderOrder to stay above it, as in 2D where they were drawn after the wash. */
 export const WASH_ORDER = 1000;
 const WHITE = 0xf4f4f4; // barrier stripes and posts, as in the mockup
-const HEAT_OPACITY = [0, 0.2, 0.34, 0.5];
+const HEAT_OPACITY = [0, 0.38, 0.58, 0.78];
+
+/** A disruption's reach: a tint crossed with bold diagonal hatching, one cross per half tile. */
+function hatch(colour: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = colour;
+  g.globalAlpha = 0.3;
+  g.fillRect(0, 0, 64, 64);
+  g.globalAlpha = 0.95;
+  g.strokeStyle = colour;
+  g.lineWidth = 7;
+  g.beginPath();
+  for (const k of [-64, 0, 64]) {
+    g.moveTo(k, 0);
+    g.lineTo(k + 64, 64);
+    g.moveTo(k + 64, 0);
+    g.lineTo(k, 64);
+  }
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 2);
+  t.anisotropy = 4;
+  return t;
+}
 
 const _m = new THREE.Matrix4();
 const _v = new THREE.Vector3();
@@ -62,7 +89,12 @@ export function disposeOverlays(g: THREE.Object3D, keep: Record<Geo, THREE.Buffe
   g.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.geometry && !shared.has(m.geometry)) done.add(m.geometry);
-    if (m.material) [m.material].flat().forEach((x) => done.add(x));
+    if (m.material)
+      [m.material].flat().forEach((x) => {
+        done.add(x);
+        const tex = (x as THREE.MeshBasicMaterial).map;
+        if (tex) done.add(tex);
+      });
     if (o instanceof THREE.InstancedMesh) done.add(o);
   });
   done.forEach((x) => x.dispose());
@@ -144,7 +176,7 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
     for (const step of [1, 2, 3])
       flat([...o.heat].filter(([, n]) => heatStep(n) === step).map(([t]) => t), flatMat('--heat', HEAT_OPACITY[step]), 1, 0.04);
   for (const s of o.streets ?? []) flat(s.tiles, flatMat(s.colour, 0.85), 1, 0.042);
-  if (o.areas) flat(o.areas, flatMat('--reach', 0.28), 1, 0.045);
+  if (o.areas?.length) flat(o.areas, new THREE.MeshBasicMaterial({ map: hatch(token('--reach')), transparent: true, depthWrite: false }), 1, 0.045);
 
   // the selected resident's route
   const route = (o.route ?? []).filter(ok).filter((t, i, a) => t !== a[i - 1]);
@@ -196,11 +228,28 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
 
   // disruption signs
   let coneGeo: THREE.ConeGeometry | undefined;
-  const cone = () => (coneGeo ??= new THREE.ConeGeometry(0.06, 0.16, 12));
+  let lampGeo: THREE.SphereGeometry | undefined;
+  const cone = () => (coneGeo ??= new THREE.ConeGeometry(0.075, 0.22, 14));
+  const lampBall = () => (lampGeo ??= new THREE.SphereGeometry(0.045, 14, 10));
+  /** A glowing warning lamp: it reads from across the room. */
+  const lampMat = (c: string, op: number) => {
+    const k = `l${c}/${op}`;
+    if (!mats.has(k))
+      mats.set(k, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0.4, transparent: op < 1, opacity: op, depthWrite: op === 1 }));
+    return mats.get(k)!;
+  };
   for (const sg of o.signs ?? []) {
     const op = sg.state === 'soon' ? 0.5 : 1;
-    const paint = (name: string) => litMat(token(sg.state === 'ended' ? '--ended' : name), op);
+    const ended = sg.state === 'ended';
+    const paint = (name: string) => litMat(token(ended ? '--ended' : name), op);
     const white = litMat(WHITE, op);
+    const lamp = (parent: THREE.Object3D, px: number, py: number, pz: number) =>
+      ended ? mesh(parent, lampBall(), paint('--ended'), 1, 1, 1, px, py, pz) : mesh(parent, lampBall(), lampMat(token('--yellow'), op), 1, 1, 1, px, py, pz, 0, false);
+    /** An orange cone with a white reflective band. */
+    const trafficCone = (parent: THREE.Object3D, px: number, pz: number) => {
+      mesh(parent, cone(), paint('--orange'), 1, 1, 1, px, 0.11, pz);
+      mesh(parent, geos.box, white, 0.07, 0.025, 0.07, px, 0.12, pz, Math.PI / 4, false);
+    };
     for (const t of sg.tiles.filter(ok)) {
       const [x, z] = at(t);
       const [gx, gy] = xyOf(map, t);
@@ -208,18 +257,39 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
       B.position.set(x, 0, z);
       g.add(B);
       if (sg.kind === 'construction') {
-        // a low fence round the lot, and two cones on the road in front
+        // striped hoarding round the lot with lamps on the corners, a small tower crane, and cones on the road in front
         const [fx, fz] = DIRS.find(([dx, dy]) => isRoadAt(map, gx + dx, gy + dy)) ?? [0, 1];
-        for (const [px, pz, sx, sz] of [[0, -0.47, 0.94, 0.02], [0, 0.47, 0.94, 0.02], [-0.47, 0, 0.02, 0.94], [0.47, 0, 0.02, 0.94]])
-          mesh(B, geos.box, paint('--orange'), sx, 0.05, sz, px, 0.09, pz);
-        for (const [px, pz] of [[-0.47, -0.47], [0.47, -0.47], [-0.47, 0.47], [0.47, 0.47]]) mesh(B, geos.box, white, 0.03, 0.12, 0.03, px, 0.06, pz);
-        for (const side of [-0.22, 0.22]) mesh(B, cone(), paint('--orange'), 1, 1, 1, fx * 0.66 + fz * side, 0.11, fz * 0.66 + fx * side);
+        for (let k = 0; k < 4; k++) {
+          const s = -0.42 + k * 0.28;
+          const stripe = k % 2 ? white : paint('--orange');
+          mesh(B, geos.box, stripe, 0.28, 0.14, 0.03, s + 0.14, 0.1, -0.47);
+          mesh(B, geos.box, stripe, 0.28, 0.14, 0.03, s + 0.14, 0.1, 0.47);
+          mesh(B, geos.box, stripe, 0.03, 0.14, 0.28, -0.47, 0.1, s + 0.14);
+          mesh(B, geos.box, stripe, 0.03, 0.14, 0.28, 0.47, 0.1, s + 0.14);
+        }
+        for (const [px, pz] of [[-0.47, -0.47], [0.47, -0.47], [-0.47, 0.47], [0.47, 0.47]]) {
+          mesh(B, geos.box, white, 0.04, 0.2, 0.04, px, 0.1, pz);
+          lamp(B, px, 0.24, pz);
+        }
+        const crane = paint('--yellow');
+        // a tower crane at the back of the lot, taller than the tallest office so it always shows
+        const mx = -0.25 * fx || -0.25;
+        const mz = -0.25 * fz || -0.25;
+        const top = 2;
+        mesh(B, geos.box, crane, 0.07, top, 0.07, mx, top / 2, mz); // mast
+        mesh(B, geos.box, crane, 0.95, 0.06, 0.06, mx + 0.22, top, mz, Math.PI / 4); // jib
+        mesh(B, geos.box, paint('--map-ink-3'), 0.14, 0.1, 0.12, mx - 0.14, top - 0.03, mz + 0.14, Math.PI / 4); // counterweight
+        lamp(B, mx, top + 0.07, mz);
+        for (const side of [-0.22, 0.22]) trafficCone(B, fx * 0.68 + fz * side, fz * 0.68 + fx * side);
       } else {
-        // a red and white barrier across the road, with three cones
+        // a tall red and white barrier across the road on posts, warning lamps on top, cones in front and behind
         B.rotation.y = isRoadAt(map, gx - 1, gy) || isRoadAt(map, gx + 1, gy) ? 0 : Math.PI / 2;
-        for (let n = 0; n < 5; n++) mesh(B, geos.box, n % 2 ? white : paint('--red'), 0.07, 0.12, 0.16, 0, 0.22, -0.32 + n * 0.16);
-        for (const pz of [-0.36, 0.36]) mesh(B, geos.box, white, 0.04, 0.26, 0.04, 0, 0.13, pz);
-        for (const [px, pz] of [[-0.3, -0.2], [-0.3, 0.2], [0.3, 0]]) mesh(B, cone(), paint('--orange'), 1, 1, 1, px, 0.11, pz);
+        for (let n = 0; n < 6; n++) mesh(B, geos.box, n % 2 ? white : paint('--red'), 0.08, 0.17, 0.15, 0, 0.27, -0.375 + n * 0.15);
+        for (const pz of [-0.42, 0.42]) {
+          mesh(B, geos.box, white, 0.05, 0.36, 0.05, 0, 0.18, pz);
+          lamp(B, 0, 0.4, pz);
+        }
+        for (const [px, pz] of [[-0.3, -0.25], [-0.3, 0.25], [0.3, -0.25], [0.3, 0.25]]) trafficCone(B, px, pz);
       }
     }
   }

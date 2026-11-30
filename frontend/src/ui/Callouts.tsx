@@ -45,8 +45,10 @@ export default function Callouts(props: { items: CalloutItem[]; scene: TownScene
         const i = index.get(o.id)!;
         boxes[i].style.left = `${o.left}px`;
         boxes[i].style.top = `${o.top}px`;
-        const [line, dot] = marks[i].children;
-        line.setAttribute('points', o.line.map((p) => p.join(',')).join(' '));
+        const [halo, line, dot] = marks[i].children;
+        const points = o.line.map((p) => p.join(',')).join(' ');
+        halo.setAttribute('points', points);
+        line.setAttribute('points', points);
         const [x, y] = o.line[o.line.length - 1];
         dot.setAttribute('cx', String(x));
         dot.setAttribute('cy', String(y));
@@ -61,6 +63,8 @@ export default function Callouts(props: { items: CalloutItem[]; scene: TownScene
       <svg>
         {items.map((it) => (
           <g key={it.id} className={it.tone}>
+            {/* a light outline under each line, so it reads on the dark ground round the town as well as on the town */}
+            <polyline className="halo" />
             <polyline />
             <circle r={3.5} />
           </g>
