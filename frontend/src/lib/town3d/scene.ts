@@ -194,6 +194,7 @@ export class TownScene {
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return null;
     this.camera.updateMatrixWorld();
+    this.scene.updateMatrixWorld(); // a just-lifted or still-easing building has not been rendered yet
     this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
     for (const h of this.raycaster.intersectObjects([...this.pickable, ...this.lifted.values()], true)) {
       const tile = h.instanceId !== undefined ? (h.object.userData.tiles as number[])[h.instanceId] : (h.object.userData.tile as number | undefined);
