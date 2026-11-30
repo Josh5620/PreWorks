@@ -333,14 +333,23 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByText('one AI call')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeVisible();
     await fits1366(page);
-    // the street map shows only when some residents near a disruption got upset
-    if (await page.locator('.rmap').count()) await expect(page.locator('.rmap canvas')).toHaveAttribute('data-ready', '1');
     await shot(page, 'report');
     await page.getByRole('link', { name: 'Back to the viewer' }).click();
     await expect(page.locator('button.runplate')).toBeVisible();
   });
 
   const ownRun = (await page.locator('button.runplate b').innerText()).trim();
+
+  await test.step('The report of a scripted scenario (same residents every time) draws the 3D street map', async () => {
+    const runs: { run_id: string; name: string | null }[] = await (await request.get(`${API}/runs`)).json();
+    const reports = await Promise.all(
+      runs.filter((r) => r.name?.startsWith('Scenario')).map(async (r) => ({ id: r.run_id, rep: await (await request.get(`${API}/runs/${r.run_id}/report`)).json() })),
+    );
+    const upset = reports.find((r) => r.rep.streets.some((st: { upset: number }) => st.upset > 0));
+    expect(upset, 'a scripted scenario with an upset street').toBeTruthy();
+    await page.goto(`/#/runs/${upset!.id}/report`);
+    await expect(page.locator('.rmap canvas')).toHaveAttribute('data-ready', '1');
+  });
 
   await test.step('9 and 10. Open Scenario A, click a resident, see their reactions and memory', async () => {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Runs' }).click();

@@ -23,10 +23,10 @@ import { href } from '../router';
 import { linePoints, niceMax } from '../lib/chart';
 import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
-import { placesById } from '../lib/geometry';
+import { placesById, signTiles } from '../lib/geometry';
+import { NoWebGL } from '../lib/town3d';
 import { renderStill } from '../lib/town3d/still';
 import { useSize } from '../lib/useSize';
-import { signTiles } from '../viewer/MapStage';
 import { facts, madeText, strengthWord } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Note } from '../ui/kit';
@@ -41,21 +41,32 @@ const one = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 function StreetMap({ map, streets, signs }: { map: CityMap; streets: RunReport['streets']; signs: ConfigDisruption[] }) {
   const box = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [noGL, setNoGL] = useState(false);
   const { w } = useSize(() => box.current);
   const h = w ? (w * map.height) / map.width : 0;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !w) return;
+    delete canvas.dataset.ready;
     const places = placesById(map);
     const named = streets.map((s) => ({ tiles: map.streets?.find((m) => m.name === s.name)?.tiles ?? [], colour: upsetColour(Math.max(0.3, s.upset / s.residents)) }));
-    const { image, project } = renderStill(
+    let still: ReturnType<typeof renderStill>;
+    try {
+      still = renderStill(
       map,
       { streets: named, signs: signs.map((d) => ({ tiles: signTiles(d, places), kind: d.kind, state: 'on' as const })) },
       w,
       h,
       2, // sharp on paper too
       6,
-    );
+      );
+    } catch (e) {
+      if (!(e instanceof NoWebGL)) throw e;
+      setNoGL(true);
+      return;
+    }
+    setNoGL(false);
+    const { image, project } = still;
     canvas.width = image.width;
     canvas.height = image.height;
     const ctx = canvas.getContext('2d')!;
@@ -83,7 +94,8 @@ function StreetMap({ map, streets, signs }: { map: CityMap; streets: RunReport['
   const label = `Map of the town with the ${streets.length} most impacted streets drawn and numbered: ${streets.map((s, i) => `${i + 1}, ${s.name}`).join('; ')}.`;
   return (
     <div className="rmap" ref={box} style={{ aspectRatio: `${map.width} / ${map.height}` }}>
-      <canvas ref={canvasRef} role="img" aria-label={label} />
+      <canvas ref={canvasRef} role="img" aria-label={label} hidden={noGL} />
+      {noGL && <p className="hintsign bad">This computer can't show the 3D map.</p>}
     </div>
   );
 }

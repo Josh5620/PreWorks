@@ -6,7 +6,7 @@ import { streetsToName } from '../lib/streetLabels';
 import { tilesOf } from '../lib/town';
 import { NoWebGL, TownScene, type Insets, type Square } from '../lib/town3d';
 import Callouts, { withGutters, type CalloutItem } from '../ui/Callouts';
-import { areaTiles, signTiles } from '../viewer/MapStage';
+import { areaTiles, signTiles } from '../lib/geometry';
 import type { BuildKind } from './brush';
 import type { DraftDisruption } from './draft';
 

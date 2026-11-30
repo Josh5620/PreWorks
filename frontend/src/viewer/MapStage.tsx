@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isNight, KIND_LABELS, TILE_ROAD, tickLabel, type AgentState, type CityMap, type Place, type ConfigDisruption, type Frame } from '../api';
 import { upsetColour } from '../lib/colour';
 import { disruptionTitle, streetNear } from '../lib/names';
-import { disruptionAt, isActive, placeAtTile, placesById, slowTiles, xyOf } from '../lib/geometry';
+import { areaTiles, disruptionAt, isActive, placeAtTile, placesById, signTiles, xyOf } from '../lib/geometry';
 import { moversAt } from '../lib/movers';
 import { streetsToName } from '../lib/streetLabels';
 import { NoWebGL, TownScene, type Insets, type SignState } from '../lib/town3d';
@@ -39,23 +39,6 @@ interface Props {
 
 function stateOf(d: ConfigDisruption, tick: number): SignState {
   return isActive(d, tick) ? 'on' : tick < d.start_tick ? 'soon' : 'ended';
-}
-
-/** Where a disruption's sign stands: construction's building, a roadblock's tile, a closure's two ends. */
-export function signTiles(d: ConfigDisruption, places: Map<number, Place>): number[] {
-  if (d.kind === 'construction') {
-    const p = d.place_id != null ? places.get(d.place_id) : undefined;
-    return p ? [p.building] : [];
-  }
-  const t = d.tiles ?? [];
-  return d.kind === 'roadblock' ? t.slice(0, 1) : t.length > 1 ? [t[0], t[t.length - 1]] : t;
-}
-
-/** The ground a disruption covers: construction's slowed roads and site, a closure's road. */
-export function areaTiles(map: CityMap, d: ConfigDisruption, places: Map<number, Place>): number[] {
-  if (d.kind === 'road_closure') return d.tiles ?? [];
-  const p = d.kind === 'construction' && d.place_id != null ? places.get(d.place_id) : undefined;
-  return p ? [...slowTiles(map, p.building, d.severity), p.building] : [];
 }
 
 /** The town in 3D: roads heated by time lost, homes coloured by upset, signs, moving residents and labels at the edges. */
