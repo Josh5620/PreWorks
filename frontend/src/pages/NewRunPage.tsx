@@ -110,6 +110,11 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const [touched, setTouched] = useState({ who: !!from, town: !!from });
   const [server, setServer] = useState<ServerError | null>(null);
   const nextKey = useRef(1);
+  // The town as the last applied edit left it, even before the page re-renders, so a queued stroke builds on it.
+  const live = useRef({ map, draft });
+  live.current = { map, draft };
+  const strokes = useRef<{ stroke: MapEdit[]; done: string }[]>([]);
+  const inFlight = useRef(false);
 
   // The models (and the default spend limit), and the run to copy settings from.
   useEffect(() => {
@@ -216,11 +221,13 @@ export default function NewRunPage({ from }: { from: string | null }) {
   };
   /** Change the map's edits to `next`, if the town stays valid; otherwise say why and keep the old map. True if changed. */
   const applyEdits = async (next: MapEdit[], done: string): Promise<boolean> => {
-    if (!map || !draft || editing) return false;
+    const { map, draft } = live.current;
+    if (!map || !draft) return false;
     setEditing(true);
     try {
       const m = await fetchMapFor({ map: { layout: draft.layout, seed: draft.town, edits: next.map((e) => [e.tile, e.kind]) } });
-      const { kept, dropped } = carryOver(map, m, list);
+      const { kept, dropped } = carryOver(map, m, draft.disruptions);
+      live.current = { map: m, draft: { ...draft, edits: next, disruptions: kept } };
       setMap(m);
       update({ edits: next, disruptions: kept });
       setTouched((t) => ({ ...t, town: true }));
@@ -236,24 +243,29 @@ export default function NewRunPage({ from }: { from: string | null }) {
       setEditing(false);
     }
   };
-  /** Apply `next` and, if the town took it, keep the edits from before for Undo. */
-  const change = async (next: MapEdit[], done: string) => {
-    const before = draft!.edits;
-    if (await applyEdits(next, done)) setHistory((h) => [...h, before]);
+  /** Apply a stroke on top of the edits as they stand (an earlier edit of the same tile is replaced) and keep the edits
+   *  from before for Undo. A stroke made while another is being checked waits its turn, so no quick click is lost. */
+  const change = async (stroke: MapEdit[], done: string) => {
+    strokes.current.push({ stroke, done });
+    if (inFlight.current) return;
+    inFlight.current = true;
+    try {
+      for (let s = strokes.current.shift(); s; s = strokes.current.shift()) {
+        const before = live.current.draft?.edits ?? [];
+        const next = mergeStroke(before, s.stroke);
+        if (next.length > MAX_EDITS) setRefusal(TOO_MANY);
+        else if (await applyEdits(next, s.done)) setHistory((h) => [...h, before]);
+      }
+    } finally {
+      inFlight.current = false;
+    }
   };
   const pickKind = (kind: MapEdit['kind']) => {
-    if (lifted === null || !draft) return;
-    // a repicked tile replaces its earlier edit, as a brush stroke does
-    const next = mergeStroke(draft.edits, [{ tile: lifted, kind }]);
-    if (next.length > MAX_EDITS) return setRefusal(TOO_MANY);
-    void change(next, 'Tile changed.');
+    if (lifted !== null) void change([{ tile: lifted, kind }], 'Tile changed.');
   };
-  /** A brush stroke: one change for all its tiles, replacing earlier edits of the same tiles. */
+  /** A brush stroke: one change for all its tiles. */
   const paint = (tiles: number[]) => {
-    if (!held || !draft) return;
-    const next = mergeStroke(draft.edits, tiles.map((tile) => ({ tile, kind: held })));
-    if (next.length > MAX_EDITS) return setRefusal(TOO_MANY);
-    void change(next, `${tiles.length} tile${tiles.length === 1 ? '' : 's'} changed.`);
+    if (held) void change(tiles.map((tile) => ({ tile, kind: held })), `${tiles.length} tile${tiles.length === 1 ? '' : 's'} changed.`);
   };
   const brushWhy = useCallback(
     (tile: number, stroke: ReadonlyMap<number, BuildKind>): string | null => {

@@ -579,6 +579,48 @@ test('a builder can paint the town a stroke at a time, and undo it', async ({ pa
   expect(errors).toEqual([]);
 });
 
+/** How many homes the New Run town line counts. */
+const homesNow = async (page: Page) => Number(/(\d+) homes/.exec((await page.locator('.townline').textContent()) ?? '')?.[1]);
+
+test('a second stroke made while the first is still being checked is applied too', async ({ page, request }) => {
+  await page.goto('/#/new');
+  await expect(page.locator('.townline')).toContainText('buildings mix');
+  const map = await mapFor(request, page, await page.getByLabel('Street plan').inputValue());
+  const canvas = page.locator('canvas.mapcanvas');
+  await expect(canvas).toHaveAttribute('data-ready', '1');
+  const tool = (group: string, name: string) => page.getByRole('group', { name: group }).getByRole('button', { name, exact: true });
+  await tool('Tool', 'Edit map').click();
+  await tool('Build', 'Home').click();
+  // two empty tiles beside a road, in view
+  const spots: [number, number][] = [];
+  for (let t = 0; t < map.tiles.length && spots.length < 2; t++) {
+    const empty = map.tiles[t] !== ROAD && !map.places.some((p) => p.building === t);
+    const besideRoad = [t - 1, t + 1, t - map.width, t + map.width].some((n) => map.tiles[n] === ROAD);
+    if (!empty || !besideRoad) continue;
+    const p = await canvas.evaluate((c, i) => {
+      const q = (c as HTMLCanvasElement & { townPoint: (t: number) => [number, number] | null }).townPoint(i);
+      const r = c.parentElement!.getBoundingClientRect();
+      return q && ([r.x + q[0], r.y + q[1]] as [number, number]);
+    }, t);
+    if (p) spots.push(p);
+  }
+  if (spots.length < 2) throw new Error('no two empty tiles in view');
+  const homes = await homesNow(page);
+  // the simulator answers slowly, so the second click lands while the first is still being checked
+  await page.route('**/api/map/preview', async (route) => {
+    await new Promise((r) => setTimeout(r, 1200));
+    await route.continue();
+  });
+  await page.mouse.click(...spots[0]);
+  await page.mouse.click(...spots[1]);
+  await expect(page.locator('.townline')).toContainText('2 hand edits', { timeout: 10_000 });
+  expect(await homesNow(page)).toBe(homes + 2);
+  // each stroke is its own step back
+  await page.unroute('**/api/map/preview');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.townline')).toContainText('1 hand edit.');
+});
+
 test('the look holds offline, upright and quiet', async ({ page }) => {
   const outside: string[] = [];
   page.on('request', (r) => {
