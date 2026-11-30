@@ -1,5 +1,5 @@
 // The data layers drawn on the 3D town: heat, disruption areas and signs, Report streets, the selected route, rings and
-// the editor's squares, box and ghosts. Rebuilt whole on each setOverlays; the scene applies the home tints and night.
+// the editor's squares, box and ghosts. Rebuilt whole on each setOverlays; the scene applies the home tints.
 import * as THREE from 'three';
 import type { CityMap, DisruptionKind, MapEdit } from '../../api';
 import { stepColour, token } from '../colour';
@@ -27,11 +27,12 @@ export interface Overlays {
   selectedBox?: number[]; // editor: dashed --reach box round these tiles
   squares?: Square[]; // editor targets
   ghosts?: { tile: number; kind: MapEdit['kind'] }[]; // see-through buildings while painting
-  night?: boolean; // dims lights so the town reads 12% darker
+  night?: boolean; // a 12% --map-ink wash over the town and overlays, as the 2D map's
 }
 
-/** Light intensity at night: today's 12% ink wash. */
-export const NIGHT = 0.88;
+/** The night wash's renderOrder. It is transparent, so it draws after everything opaque; residents and cars must be
+ *  transparent too with a higher renderOrder to stay above it, as in 2D where they were drawn after the wash. */
+export const WASH_ORDER = 1000;
 const WHITE = 0xf4f4f4; // barrier stripes and posts, as in the mockup
 const HEAT_OPACITY = [0, 0.2, 0.34, 0.5];
 
@@ -78,7 +79,7 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
     return [x + 0.5 - W / 2, y + 0.5 - H / 2];
   };
   const mats = new Map<string, THREE.Material>();
-  /** An unlit colour (overlays read the same day or night); a CSS colour or a --token. */
+  /** An unlit colour; a CSS colour or a --token. */
   const flatMat = (c: string, opacity = 1) => {
     const col = c.startsWith('--') ? token(c) : c;
     const k = `b${col}/${opacity}`;
@@ -222,6 +223,25 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
         for (const [px, pz] of [[-0.3, -0.2], [-0.3, 0.2], [0.3, 0]]) mesh(B, cone(), paint('--orange'), 1, 1, 1, px, 0.11, pz);
       }
     }
+  }
+  if (o.night) {
+    // a full-view quad in clip space, so it covers the canvas at any camera angle or zoom; blended in sRGB like the 2D wash
+    const ink = new THREE.Color(token('--map-ink')).convertLinearToSRGB();
+    const wash = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        uniforms: { ink: { value: ink } },
+        vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'uniform vec3 ink; void main() { gl_FragColor = vec4(ink, 0.12); }',
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    wash.frustumCulled = false;
+    wash.renderOrder = WASH_ORDER;
+    wash.raycast = () => {}; // never picked
+    g.add(wash);
   }
   return g;
 }

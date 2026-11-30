@@ -5,7 +5,7 @@ import type { CityMap } from '../../api';
 import { xyOf } from '../geometry';
 import type { Insets } from '../town';
 import { buildingParts, DIRS, isRoadAt, PARTS, rnd, shapeOf, topOfShape, treeParts, type Geo, type Part, type Shape } from './buildings';
-import { buildOverlays, disposeOverlays, homeTints, NIGHT, type Overlays } from './overlays';
+import { buildOverlays, disposeOverlays, homeTints, type Overlays } from './overlays';
 import { PALETTE as P } from './palette';
 
 export type DragMode = 'look' | 'tool';
@@ -49,7 +49,6 @@ export class TownScene {
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
   private controls: OrbitControls;
   private sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  private sky = new THREE.HemisphereLight(0xffffff, 0xcfd8c8, 1.5);
   private geos: Record<Geo, THREE.BufferGeometry>;
   private mats: Record<Part, THREE.MeshStandardMaterial>;
   private ground: THREE.Mesh;
@@ -106,7 +105,7 @@ export class TownScene {
 
     const s = this.scene;
     s.background = new THREE.Color(P.bg);
-    s.add(this.sky);
+    s.add(new THREE.HemisphereLight(0xffffff, 0xcfd8c8, 1.5));
     this.sun.position.set(-8, 18, 7).setLength(60);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -434,9 +433,6 @@ export class TownScene {
       });
     }
     this.tints = want;
-    const dim = this.overlays.night ? NIGHT : 1;
-    this.sky.intensity = 1.5 * dim;
-    this.sun.intensity = 2.2 * dim;
     this.invalidate();
   }
 
