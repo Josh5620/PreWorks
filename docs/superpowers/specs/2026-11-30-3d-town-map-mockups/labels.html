@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>PreWorks map: options for each part</title>
+<style>
+  body{margin:0;background:#eceef1;font-family:"Segoe UI",system-ui,sans-serif;color:#1a1a1a}
+  .wrap{max-width:1500px;margin:0 auto;padding:26px 32px 80px}
+  h2{margin:0 0 4px;font-size:24px;font-weight:650}
+  .subtitle{color:#4a5260;margin:0 0 26px;font-size:15px;max-width:1100px}
+  section{margin:0 0 34px}
+  section>h3{margin:0 0 4px;font-size:19px} section>p{margin:0 0 12px;color:#4a5260;font-size:14px;max-width:1100px}
+  .row{display:grid;gap:16px}
+  .opt{background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .opt .head{padding:12px 16px 10px}
+  .opt h4{margin:0 0 3px;font-size:16px;display:flex;gap:10px;align-items:center}
+  .opt h4 .rec{font-size:11px;font-weight:700;color:#fff;background:#2e6b4f;border-radius:4px;padding:2px 6px;letter-spacing:.02em}
+  .opt .head p{margin:0;color:#4a5260;font-size:13px;line-height:1.4}
+  .stage{height:430px;position:relative;overflow:hidden;background:#EEF1EC}
+  .stage canvas{display:block}
+  .tag{position:absolute;transform:translate(-50%,-50%);font:600 12px "Segoe UI",system-ui,sans-serif;color:#1e2b24;background:rgba(255,255,255,.92);border:1px solid rgba(30,43,36,.18);border-radius:4px;padding:2px 7px;white-space:nowrap;pointer-events:none}
+  .tag.sign{background:#1e2b24;color:#fff;border:0;border-left:4px solid #d3202f;padding:4px 9px}
+  .tag.worst{background:#fff;border:1.5px solid #a6261c;color:#1e2b24}
+  .tip{position:absolute;font:13px "Segoe UI",system-ui,sans-serif;background:#1e2b24;color:#fff;border-radius:5px;padding:5px 9px;pointer-events:none;white-space:nowrap;transform:translate(12px,12px)}
+  .tip small{display:block;opacity:.75;font-size:12px}
+  .tools{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:4px;background:#fff;border-radius:8px;padding:6px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  .tools button,.menu button,.cam button{font:600 12px "Segoe UI",system-ui,sans-serif;border:1px solid #d5dad3;background:#fff;color:#1e2b24;border-radius:5px;padding:5px 10px;cursor:pointer;display:flex;gap:7px;align-items:center;text-align:left}
+  .tools button i,.menu button i{width:11px;height:11px;border-radius:2px;display:inline-block;border:1px solid rgba(0,0,0,.2)}
+  .tools button.on{background:#2e6b4f;color:#fff;border-color:#2e6b4f}
+  .tools .lbl{font-size:10px;color:#56635b;padding:2px 4px;text-transform:uppercase;letter-spacing:.05em}
+  .menu{position:absolute;background:#fff;border-radius:8px;padding:6px;box-shadow:0 4px 14px rgba(0,0,0,.2);display:grid;grid-template-columns:1fr 1fr;gap:4px;min-width:170px}
+  .menu .t{grid-column:1/3;font:600 12px "Segoe UI";padding:2px 4px 4px;color:#56635b}
+  .menu .why{grid-column:1/3;font-size:12px;color:#a6261c;padding:2px 4px}
+  .cam{position:absolute;right:10px;top:10px;display:flex;gap:4px}
+  .cam button.on{background:#1e2b24;color:#fff}
+  .hint{position:absolute;right:10px;bottom:8px;font-size:11px;padding:3px 7px;border-radius:5px;background:rgba(30,43,36,.6);color:#fff;pointer-events:none}
+  .tag.who{background:#1e2b24;color:#fff;border:0}
+  .lead{position:absolute;inset:0;pointer-events:none}
+  .ctag{position:absolute;font:600 12px "Segoe UI",system-ui,sans-serif;color:#1e2b24;white-space:nowrap;pointer-events:none;transform:translateY(-50%);padding:3px 7px;border-bottom:1.5px solid #1e2b24;background:rgba(238,241,236,.94)}
+  .ctag small{display:block;font-weight:400;font-size:11px;color:#56635b}
+  .ctag.sign{border-color:#d3202f} .ctag.worst{border-color:#a6261c} .ctag.who{border-color:#1e2b24}
+  .dot{position:absolute;width:20px;height:20px;border-radius:50%;transform:translate(-50%,-50%);font:700 11px/20px "Segoe UI",system-ui,sans-serif;text-align:center;color:#fff;background:#1e2b24;box-shadow:0 0 0 2px #fff;pointer-events:none}
+  .dot.sign{background:#d3202f} .dot.worst{background:#a6261c}
+  .key{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.95);border-radius:7px;padding:7px 10px;font:12px "Segoe UI",system-ui,sans-serif;color:#1e2b24;box-shadow:0 1px 4px rgba(0,0,0,.12);pointer-events:none}
+  .key div{display:flex;gap:7px;align-items:center;margin:2px 0} .key b{width:16px;height:16px;border-radius:50%;color:#fff;font-size:10px;line-height:16px;text-align:center;background:#1e2b24}
+  .key b.sign{background:#d3202f} .key b.worst{background:#a6261c}
+  .stname{position:absolute;transform:translate(-50%,-50%);font:600 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#56635b;pointer-events:none;transition:opacity .25s}
+  .note{background:#fff;border-radius:10px;padding:14px 18px;font-size:14px;color:#1e2b24;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script>
+</head><body><div class="wrap">
+<h2>Street names and signs: four ways</h2>
+<p class="subtitle">Your picks so far are in every demo: free rotate (drag to spin, right-drag to move, scroll to zoom), coloured houses and the lift on hover. Only the labels differ. Each demo labels the same four things: two street names, the roadblock, the most upset home, and the resident you're following (Aisyah), who moves. Spin each one to see how its labels hold up at odd angles. Tell me your pick in the chat.</p>
+<section><div class="row" style="grid-template-columns:1fr 1fr">
+  <div class="opt"><div class="head"><h4>4A · Floating labels (from before)</h4><p>Labels float over the map, next to what they name. They now push apart so they never overlap. Kept here so you can compare.</p></div><div class="stage" id="d-float"><span class="hint">drag to rotate</span></div></div>
+  <div class="opt"><div class="head"><h4>4C · Callouts at the edges <span class="rec">MY PICK</span></h4><p>Like an architect's presentation board. Labels line up neatly down the sides of the map, each with a thin line to its spot. The town itself stays clear, and nothing ever overlaps.</p></div><div class="stage" id="d-leader"><span class="hint">drag to rotate</span></div></div>
+  <div class="opt"><div class="head"><h4>4D · Signposts in the model</h4><p>Every label is a small post standing in the town: street-name signs on the corners, a red flag at the roadblock, a flag on the most upset home. The posts cast shadows; the signs always face you. Downside: they shrink when you zoom out, so the whole-town view gets hard to read.</p></div><div class="stage" id="d-flag"><span class="hint">drag to rotate · scroll to zoom</span></div></div>
+  <div class="opt"><div class="head"><h4>4E · Numbered markers + key</h4><p>The cleanest map. Only small numbered dots sit on it, explained in a key in the corner. Street names show when you point at a street or zoom in close.</p></div><div class="stage" id="d-quiet"><span class="hint">point at a street · scroll to zoom</span></div></div>
+</div></section>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const T = {"w": 41, "h": 31, "tiles": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 2, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0, 0, 1, 1, 2, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 2, 1, 1, 2, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 2, 1, 1, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 1, 1, 1, 1, 1, 1, 2, 0, 0, 0, 0, 2, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 1, 2, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 2, 1, 1, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "places": [[129, "home"], [130, "home"], [131, "civic"], [132, "home"], [133, "home"], [134, "home"], [136, "home"], [137, "home"], [138, "home"], [139, "home"], [140, "home"], [141, "home"], [142, "park"], [143, "home"], [144, "home"], [145, "home"], [146, "home"], [147, "civic"], [149, "home"], [150, "work"], [151, "shop"], [152, "home"], [153, "home"], [154, "shop"], [155, "home"], [156, "shop"], [157, "park"], [158, "home"], [169, "shop"], [175, "home"], [177, "home"], [188, "home"], [190, "home"], [200, "home"], [209, "shop"], [216, "park"], [219, "home"], [229, "shop"], [231, "shop"], [242, "home"], [249, "home"], [258, "home"], [260, "home"], [270, "home"], [272, "work"], [283, "work"], [290, "home"], [291, "shop"], [292, "work"], [293, "park"], [294, "home"], [295, "home"], [296, "home"], [297, "park"], [298, "park"], [299, "home"], [302, "home"], [311, "home"], [313, "shop"], [317, "home"], [318, "home"], [319, "shop"], [324, "home"], [343, "work"], [352, "home"], [354, "home"], [355, "home"], [356, "home"], [357, "home"], [361, "shop"], [362, "home"], [363, "home"], [364, "home"], [365, "work"], [372, "home"], [373, "work"], [374, "home"], [375, "work"], [376, "home"], [377, "home"], [378, "work"], [379, "home"], [380, "shop"], [381, "home"], [382, "park"], [385, "work"], [393, "park"], [413, "home"], [424, "home"], [426, "home"], [434, "shop"], [436, "work"], [437, "home"], [438, "home"], [439, "home"], [443, "civic"], [444, "home"], [445, "home"], [446, "shop"], [447, "home"], [454, "home"], [465, "home"], [468, "work"], [475, "civic"], [477, "home"], [481, "home"], [483, "home"], [488, "park"], [495, "home"], [507, "home"], [510, "home"], [516, "shop"], [518, "home"], [522, "home"], [524, "home"], [529, "shop"], [536, "home"], [542, "home"], [543, "work"], [544, "work"], [549, "work"], [552, "work"], [557, "civic"], [559, "work"], [563, "home"], [565, "home"], [570, "shop"], [577, "shop"], [578, "home"], [579, "home"], [580, "home"], [581, "shop"], [582, "home"], [586, "shop"], [587, "work"], [588, "home"], [589, "shop"], [590, "home"], [591, "home"], [593, "shop"], [594, "home"], [595, "home"], [596, "home"], [597, "park"], [598, "home"], [600, "home"], [601, "home"], [602, "home"], [603, "work"], [604, "home"], [606, "shop"], [607, "work"], [608, "shop"], [609, "home"], [610, "home"], [611, "home"], [659, "home"], [660, "home"], [661, "work"], [662, "shop"], [663, "park"], [664, "work"], [668, "civic"], [669, "work"], [670, "home"], [671, "work"], [672, "home"], [673, "home"], [674, "work"], [675, "home"], [677, "home"], [678, "civic"], [679, "shop"], [680, "home"], [681, "civic"], [682, "home"], [683, "park"], [684, "shop"], [685, "shop"], [686, "home"], [687, "home"], [688, "home"], [689, "work"], [690, "home"], [691, "work"], [692, "shop"], [706, "park"], [708, "home"], [716, "home"], [718, "work"], [747, "home"], [749, "home"], [757, "work"], [759, "home"], [788, "home"], [790, "shop"], [798, "home"], [801, "shop"], [829, "shop"], [831, "work"], [840, "home"], [843, "home"], [847, "civic"], [848, "home"], [849, "shop"], [870, "home"], [872, "home"], [873, "home"], [874, "shop"], [875, "work"], [876, "home"], [877, "home"], [882, "work"], [885, "home"], [886, "shop"], [887, "home"], [891, "home"], [892, "home"], [893, "home"], [894, "work"], [895, "civic"], [896, "home"], [897, "home"], [898, "home"], [911, "home"], [919, "work"], [924, "work"], [952, "home"], [954, "work"], [955, "work"], [956, "home"], [957, "home"], [958, "home"], [959, "shop"], [966, "home"], [967, "home"], [968, "home"], [969, "home"], [973, "home"], [974, "work"], [975, "shop"], [976, "home"], [977, "park"], [978, "home"], [979, "home"], [980, "home"], [993, "home"], [995, "home"], [1011, "work"], [1013, "home"], [1021, "home"], [1034, "home"], [1036, "home"], [1052, "civic"], [1054, "home"], [1062, "work"], [1070, "home"], [1075, "shop"], [1077, "home"], [1093, "shop"], [1095, "work"], [1102, "home"], [1112, "work"], [1113, "home"], [1114, "home"], [1115, "home"], [1116, "home"], [1134, "home"], [1136, "home"], [1137, "home"], [1138, "home"], [1139, "home"], [1140, "park"], [1141, "home"], [1142, "civic"]]}
+;
+const W = T.w, H = T.h;
+const kindAt0 = new Map(T.places.map(([b, k]) => [b, k]));
+const inMap = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const key = (x, y) => y * W + x;
+const rnd = (i, s = 0) => { let h = (i * 374761393 + s * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const road0 = (x, y) => inMap(x, y) && T.tiles[key(x, y)] === 1;
+let bar = null, best = 1e9;
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  if (!road0(x, y) || !road0(x - 1, y) || !road0(x + 1, y) || road0(x, y - 1) || road0(x, y + 1)) continue;
+  const d = (x - W / 2) ** 2 + (y - H / 2) ** 2; if (d < best) { best = d; bar = [x, y]; }
+}
+const X0 = Math.max(0, bar[0] - 9), X1 = Math.min(W - 1, bar[0] + 9), Y0 = Math.max(0, bar[1] - 6), Y1 = Math.min(H - 1, bar[1] + 6);
+const inW = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
+const CX = (X0 + X1 + 1) / 2, CY = (Y0 + Y1 + 1) / 2;
+const px = x => x - CX + 0.5, pz = y => y - CY + 0.5;
+
+const S = { bg: 0xEEF1EC, ground: 0xDAE4D2, lot: 0xF1F3F0, road: 0xCDD2D3, dash: 0xF7F8F6, park: 0xC9DCBD, tree: 0xA6C59B, trunk: 0xB5AC9F,
+  wall: { home: 0xF7F5F1, work: 0xF0F3F6, shop: 0xF6F2EB, civic: 0xF2F5F9 }, roof: { home: 0xDCD6CD, work: 0xE1E6EC, shop: 0xE6DFD4, civic: 0xCBD6E5 },
+  band: 0xD5DCE4, awning: 0xC9D1D9, dome: 0xCFD9E6, agent: 0x1E2B24, car: 0x8A958F, route: 0x1E2B24, heat: 0x2F6F9F, reach: 0xD0198C, bad: 0x56635B };
+const U = [0xF6E7B8, 0xEDB35C, 0xD6652E, 0xA6261C];
+const LABEL = { home: 'Home', shop: 'Shop', work: 'Workplace', civic: 'Civic building', park: 'Park', road: 'Road', empty: 'Empty lot' };
+const CHOICES = ['home', 'shop', 'work', 'civic', 'park', 'road', 'empty'];
+const SWATCH = { home: '#DCD6CD', shop: '#E6DFD4', work: '#E1E6EC', civic: '#CBD6E5', park: '#C9DCBD', road: '#CDD2D3', empty: '#DAE4D2' };
+
+const BOX = new THREE.BoxGeometry(1, 1, 1), ROOF = new THREE.CylinderGeometry(0, 0.5, 1, 4, 1).rotateY(Math.PI / 4).scale(Math.SQRT2, 1, Math.SQRT2);
+const DOME = new THREE.SphereGeometry(0.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), CROWN = new THREE.IcosahedronGeometry(0.5, 1), TRUNK = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
+const PERSON = new THREE.CapsuleGeometry(0.055, 0.1, 4, 8), CONE = new THREE.ConeGeometry(0.06, 0.16, 12);
+const mats = {}; const mat = (c, ex = {}) => mats[c + JSON.stringify(ex)] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.92, metalness: 0, ...ex });
+const ghost = c => mats['g' + c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, transparent: true, opacity: 0.55, depthWrite: false });
+const darker = c => new THREE.Color(c).multiplyScalar(0.82).getHex();
+
+function textTexture(text, fg, bg, w = 512, h = 80, font = '600 44px Segoe UI') {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+  g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function demo(id, o) {
+  const host = document.getElementById(id);
+  const tiles = T.tiles.slice(), kinds = new Map(kindAt0);
+  const road = (x, y) => inMap(x, y) && tiles[key(x, y)] === 1;
+  const roadW = (x, y) => inW(x, y) && road(x, y) && !(x === bar[0] && y === bar[1]);
+  const nb = (x, y) => DIRS.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => roadW(a, b));
+  const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; host.prepend(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(S.bg);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xcfd8c8, 1.5));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-8, 18, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun);
+  const town = new THREE.Group(), data = new THREE.Group(); scene.add(town, data);
+  const groups = new Map();
+
+  function upsetOf(t) {
+    if (kinds.get(t) !== 'home' || kindAt0.get(t) !== 'home') return 0;
+    const x = t % W, y = Math.floor(t / W), d = Math.abs(x - bar[0]) + Math.abs(y - bar[1]);
+    if (d > 8 || rnd(t, 41) > 0.78) return 0; return d <= 2 ? 4 : d <= 4 ? 3 : d <= 6 ? 2 : 1;
+  }
+  function box(g, m, w, h, d, x, y, z, cast = true) { const mesh = new THREE.Mesh(BOX, m); mesh.scale.set(w, h, d); mesh.position.set(x, y, z); mesh.castShadow = cast; mesh.receiveShadow = true; g.add(mesh); return mesh; }
+  function tree(g, x, z, s, i, M) { const t = new THREE.Mesh(TRUNK, M(S.trunk)); t.scale.set(0.05 * s, 0.14 * s, 0.05 * s); t.position.set(x, 0.07 * s, z); t.castShadow = true; g.add(t);
+    const c = new THREE.Mesh(CROWN, M === mat ? mat(S.tree, { flatShading: true }) : M(S.tree)); c.scale.set(0.36 * s, 0.4 * s, 0.36 * s); c.position.set(x, 0.26 * s, z); c.rotation.y = rnd(i, 9) * 6; c.castShadow = true; g.add(c); }
+  function building(g, kind, t, M, step) {
+    const i = t, x = t % W, y = Math.floor(t / W);
+    const face = DIRS.map(([dx, dy]) => [dx, dy]).find(([dx, dy]) => road(x + dx, y + dy)) ?? [0, 1];
+    if (kind === 'park') { box(g, M(S.park), 0.96, 0.04, 0.96, 0, 0.02, 0, false); for (let n = 0; n < 3; n++) tree(g, (rnd(i, 10 + n) - 0.5) * 0.6, (rnd(i, 20 + n) - 0.5) * 0.6, 1 + rnd(i, 30 + n) * 0.5, i + n, M); return; }
+    box(g, M(S.lot), 0.98, 0.024, 0.98, 0, 0.012, 0, false);
+    const tint = o.upset === 'tint' && step ? U[step - 1] : null;
+    const Wm = M(tint ?? S.wall[kind]), Rm = M(tint ? darker(tint) : S.roof[kind]);
+    if (kind === 'home') {
+      const s = 0.6 + rnd(i, 1) * 0.12, h = 0.3 + rnd(i, 2) * 0.18, rh = 0.22 + rnd(i, 7) * 0.06;
+      box(g, Wm, s, h, s, 0, h / 2, 0); const r = new THREE.Mesh(ROOF, Rm); r.scale.set(s * 1.08, rh, s * 1.08); r.position.y = h + rh / 2; r.castShadow = true; r.receiveShadow = true; g.add(r);
+      g.userData.top = h + rh;
+    } else if (kind === 'work') {
+      const s = 0.7 + rnd(i, 1) * 0.12, floors = 3 + Math.floor(rnd(i, 2) * 6), fh = 0.2, h = floors * fh;
+      box(g, Wm, s, h, s, 0, h / 2, 0); for (let f = 0; f < floors; f++) box(g, M(S.band), s + 0.012, fh * 0.12, s + 0.012, 0, f * fh + fh * 0.55, 0, false);
+      box(g, Rm, s + 0.03, 0.04, s + 0.03, 0, h + 0.02, 0); box(g, Rm, 0.2, 0.1, 0.16, 0.1, h + 0.09, -0.08); g.userData.top = h + 0.14;
+    } else if (kind === 'shop') {
+      const s = 0.8, h = 0.3 + rnd(i, 2) * 0.08; box(g, Wm, s, h, s, 0, h / 2, 0); box(g, Rm, s + 0.04, 0.04, s + 0.04, 0, h + 0.02, 0);
+      const [fx, fz] = face; box(g, M(S.awning), fx ? 0.16 : s * 0.9, 0.025, fz ? 0.16 : s * 0.9, fx * (s / 2 + 0.08), h * 0.62, fz * (s / 2 + 0.08)); g.userData.top = h + 0.04;
+    } else {
+      box(g, Rm, 0.92, 0.1, 0.92, 0, 0.05, 0); box(g, Wm, 0.66, 0.48, 0.66, 0, 0.34, 0);
+      const d = new THREE.Mesh(DOME, M(S.dome)); d.scale.setScalar(0.46); d.position.y = 0.58; d.castShadow = true; g.add(d); g.userData.top = 0.81;
+    }
+    if (step && o.upset === 'ring') { const r = new THREE.Mesh(new THREE.RingGeometry(0.37, 0.48, 40), new THREE.MeshBasicMaterial({ color: U[step - 1] })); r.rotation.x = -Math.PI / 2; r.position.y = 0.03; g.add(r); }
+    if (step && o.upset === 'pin') { const top = g.userData.top ?? 0.6, hh = 0.22 * step; const c = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, hh, 10), mat(U[step - 1])); c.position.y = top + 0.06 + hh / 2; c.castShadow = true; g.add(c);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 10), mat(U[step - 1])); b.position.y = top + 0.06 + hh; b.castShadow = true; g.add(b); }
+  }
+
+  function bfs(sx, sy, blocked) { const dist = new Map([[key(sx, sy), 0]]), prev = new Map(), q = [[sx, sy]];
+    while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of DIRS) { const a = x + dx, b = y + dy; if (!inW(a, b) || !road(a, b)) continue; const k = key(a, b); if (dist.has(k) || (blocked && k === key(...bar))) continue; dist.set(k, dist.get(key(x, y)) + 1); prev.set(k, key(x, y)); q.push([a, b]); } }
+    return { dist, prev }; }
+  const nearestRoad = (tx, ty) => { let r = null, bd = 1e9; for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) if (roadW(x, y)) { const d = (x - tx) ** 2 + (y - ty) ** 2; if (d < bd) { bd = d; r = [x, y]; } } return r; };
+  let route = [];
+
+  function rebuild() {
+    town.clear(); data.clear(); groups.clear();
+    box(town, mat(S.ground), X1 - X0 + 3, 0.1, Y1 - Y0 + 3, 0, -0.05, 0, false).receiveShadow = true;
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const t = key(x, y), g = new THREE.Group(); g.position.set(px(x), 0, pz(y)); g.userData.tile = t; town.add(g); groups.set(t, g);
+      if (tiles[t] === 1) {
+        box(g, mat(S.road), 1, 0.03, 1, 0, 0.015, 0, false);
+        const h = road(x - 1, y) && road(x + 1, y) && !road(x, y - 1) && !road(x, y + 1), v = road(x, y - 1) && road(x, y + 1) && !road(x - 1, y) && !road(x + 1, y);
+        if (h) box(g, mat(S.dash), 0.38, 0.004, 0.045, 0, 0.033, 0, false); if (v) box(g, mat(S.dash), 0.045, 0.004, 0.38, 0, 0.033, 0, false);
+      } else if (tiles[t] === 0) {
+        if (DIRS.some(([dx, dy]) => road(x + dx, y + dy)) && rnd(t, 3) < 0.22) tree(g, (rnd(t, 4) - 0.5) * 0.4, (rnd(t, 5) - 0.5) * 0.4, 0.9 + rnd(t, 6) * 0.4, t, mat);
+      } else building(g, kinds.get(t) ?? 'home', t, mat, upsetOf(t));
+    }
+    // street heat (blue), the roadblock, the picked resident's detour
+    const heat = bfs(bar[0], bar[1]).dist;
+    for (const [k, d] of heat) { if (d > 6) continue; const m = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: S.heat, transparent: true, opacity: 0.12 + 0.4 * (1 - d / 7), depthWrite: false })); m.position.set(px(k % W), 0.04, pz(Math.floor(k / W))); m.scale.set(1, 0.004, 1); data.add(m); }
+    const B = new THREE.Group(); B.position.set(px(bar[0]), 0, pz(bar[1]));
+    for (let n = 0; n < 5; n++) box(B, mat(n % 2 ? 0xF4F4F4 : 0xD3202F), 0.07, 0.12, 0.16, 0, 0.22, -0.32 + n * 0.16);
+    for (const z of [-0.36, 0.36]) box(B, mat(0xF4F4F4), 0.04, 0.26, 0.04, 0, 0.13, z);
+    for (const [cx, cz] of [[-0.3, -0.2], [-0.3, 0.2], [0.3, 0]]) { const c = new THREE.Mesh(CONE, mat(0xF28C00)); c.position.set(cx, 0.11, cz); c.castShadow = true; B.add(c); }
+    data.add(B);
+    const rs = nearestRoad(bar[0] - 5, bar[1]), re = nearestRoad(bar[0] + 6, bar[1]), rb = bfs(rs[0], rs[1], true);
+    route = []; for (let k = key(...re); k !== undefined; k = rb.prev.get(k)) route.unshift([k % W, Math.floor(k / W)]);
+    if (route.length < 2) route = [rs, rs];
+    const rm = new THREE.MeshBasicMaterial({ color: S.route });
+    for (let n = 0; n + 1 < route.length; n++) { const [a, b] = route[n], [c, d] = route[n + 1]; box(data, rm, c !== a ? 1.06 : 0.07, 0.004, d !== b ? 1.06 : 0.07, (px(a) + px(c)) / 2, 0.046, (pz(b) + pz(d)) / 2, false); }
+  }
+
+  // movers
+  const roads = () => { const r = []; for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) if (roadW(x, y)) r.push([x, y]); return r; };
+  const movers = []; { const rr = roads(); for (let n = 0; n < 14; n++) { const car = n >= 8, [x, y] = rr[Math.floor(rnd(n, 77) * rr.length)];
+    const mesh = new THREE.Mesh(car ? BOX : PERSON, car ? mat(S.car) : mat(S.agent)); if (car) mesh.scale.set(0.3, 0.12, 0.16); mesh.castShadow = true; scene.add(mesh);
+    const f = nb(x, y)[0] ?? [x, y]; movers.push({ mesh, car, x, y, px: x, py: y, nx: f[0], ny: f[1], t: rnd(n, 5), speed: car ? 1.5 : 0.55, seed: n }); } }
+  const pick = { mesh: new THREE.Mesh(PERSON, mat(S.agent)), i: 0, t: 0, dir: 1 }; pick.mesh.castShadow = true; scene.add(pick.mesh);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.024, 8, 40), new THREE.MeshBasicMaterial({ color: S.route })); ring.rotation.x = Math.PI / 2; scene.add(ring);
+  let step = 0;
+  function moveAll(dt) {
+    for (const m of movers) {
+      if (!roadW(m.x, m.y)) { const rr = roads(); [m.x, m.y] = rr[Math.floor(rnd(m.seed, ++step) * rr.length)]; m.nx = m.x; m.ny = m.y; }
+      m.t += dt * m.speed;
+      while (m.t >= 1) { m.t -= 1; m.px = m.x; m.py = m.y; m.x = m.nx; m.y = m.ny; let opts = nb(m.x, m.y).filter(([a, b]) => !(a === m.px && b === m.py)); if (!opts.length) opts = nb(m.x, m.y); if (!opts.length) opts = [[m.x, m.y]]; const c = opts[Math.floor(rnd(m.seed, ++step) * opts.length)]; m.nx = c[0]; m.ny = c[1]; }
+      const dx = m.nx - m.x, dy = m.ny - m.y, off = m.car ? 0.2 : 0.38;
+      m.mesh.position.set(px(m.x + dx * m.t) + dy * off, m.car ? 0.1 : 0.14, pz(m.y + dy * m.t) - dx * off); if (m.car && (dx || dy)) m.mesh.rotation.y = Math.atan2(-dy, dx);
+    }
+    pick.t += dt * 0.7; while (pick.t >= 1) { pick.t -= 1; pick.i += pick.dir; if (pick.i >= route.length - 1 || pick.i <= 0) pick.dir *= -1; }
+    pick.i = Math.max(0, Math.min(route.length - 1, pick.i));
+    const a = route[pick.i], b = route[Math.max(0, Math.min(route.length - 1, pick.i + pick.dir))];
+    const X = px(a[0] + (b[0] - a[0]) * pick.t), Z = pz(a[1] + (b[1] - a[1]) * pick.t); pick.mesh.position.set(X, 0.16, Z); ring.position.set(X, 0.06, Z);
+  }
+
+  // camera
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  const controls = new OrbitControls(cam, renderer.domElement); controls.enableDamping = true; controls.minZoom = 0.6; controls.maxZoom = 5; controls.screenSpacePanning = true;
+  const view = { theta: Math.PI / 4, phi: 0.96 }; let tween = null;
+  const place = () => { const r = 40; cam.position.set(controls.target.x + r * Math.sin(view.phi) * Math.sin(view.theta), r * Math.cos(view.phi), controls.target.z + r * Math.sin(view.phi) * Math.cos(view.theta)); cam.lookAt(controls.target); };
+  place();
+  if (o.camera === 'free') { controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; controls.minPolarAngle = 0.15; controls.maxPolarAngle = 1.3; }
+  else { controls.enableRotate = false; controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; }
+  function goTo(theta, phi) { tween = { t: 0, from: { ...view }, to: { theta, phi } }; }
+  if (o.camera === 'toggle') {
+    const bar_ = document.createElement('div'); bar_.className = 'cam'; host.append(bar_);
+    let flat = false; const mk = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; bar_.append(b); return b; };
+    const l = mk('⟲ Turn', () => !flat && goTo(view.theta + Math.PI / 2, view.phi)); const r = mk('Turn ⟳', () => !flat && goTo(view.theta - Math.PI / 2, view.phi));
+    const f = mk('Top-down', () => { flat = !flat; f.textContent = flat ? '3D view' : 'Top-down'; f.classList.toggle('on', flat); l.disabled = r.disabled = flat; goTo(flat ? Math.round((view.theta - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) : view.theta + Math.PI / 4, flat ? 0.0005 : 0.96); });
+  }
+  function resize() { const w = host.clientWidth, h = host.clientHeight, a = w / h, hw = Math.max(11.5, 8 * a); Object.assign(cam, { left: -hw, right: hw, top: hw / a, bottom: -hw / a }); cam.updateProjectionMatrix(); renderer.setSize(w, h); }
+  resize(); addEventListener('resize', resize);
+
+  // labels
+  let vcol = null, vbest = 0; for (let x = X0; x <= X1; x++) { if (Math.abs(x - bar[0]) < 3) continue; let c = 0; for (let y = Y0; y <= Y1; y++) if (road0(x, y) && road0(x, y - 1) && road0(x, y + 1)) c++; if (c > vbest) { vbest = c; vcol = x; } }
+  const worst = (() => { let w = null, bd = 1e9; for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const t = key(x, y); if (upsetOf(t) === 4) { const d = Math.abs(x - bar[0]) + Math.abs(y - bar[1]); if (d < bd) { bd = d; w = [x, y]; } } } return w; })();
+  const hx = road0(bar[0] + 4, bar[1]) ? bar[0] + 4 : bar[0] - 4;
+  const V = (x, y, z) => () => new THREE.Vector3(x, y, z);
+  const items = [
+    { text: 'High Street', cls: 'street', at: V(px(hx), 0.05, pz(bar[1])), street: 'h' },
+    ...(vcol !== null ? [{ text: 'Station Road', cls: 'street', at: V(px(vcol), 0.05, pz(bar[1] - 3)), street: 'v' }] : []),
+    { text: 'Roadblock', sub: 'High Street, all day', cls: 'sign', at: V(px(bar[0]), 0.3, pz(bar[1])) },
+    ...(worst ? [{ text: 'Most upset home', sub: 'Step 4 of 4', cls: 'worst', at: () => { const g = groups.get(key(...worst)); return new THREE.Vector3(px(worst[0]), g.position.y + (g.userData.top ?? 0.6), pz(worst[1])); } }] : []),
+    { text: 'Aisyah', sub: 'Detouring to work', cls: 'who', at: () => pick.mesh.position.clone().setY(0.3) },
+  ];
+  const mk = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; host.append(e); return e; };
+  const proj = (v, w, h) => { v.project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+  let hoverRoad = null, drawLabels = () => {};
+  if (o.labels === 'float') {
+    for (const it of items) it.el = mk('tag ' + (it.cls === 'street' ? '' : it.cls), it.text);
+    drawLabels = (w, h) => {
+      const placed = items.map(it => { const [x, y] = proj(it.at(), w, h); return { it, x, y: it.cls === 'street' ? y : y - 26, bw: it.el.offsetWidth, bh: it.el.offsetHeight }; }).sort((a, b) => a.y - b.y);
+      const done = [];
+      for (const r of placed) { // anti-overlap: push each label down past any it collides with
+        for (let moved = true; moved;) { moved = false; for (const q of done) if (Math.abs(r.x - q.x) < (r.bw + q.bw) / 2 + 4 && Math.abs(r.y - q.y) < (r.bh + q.bh) / 2 + 3) { r.y = q.y + (r.bh + q.bh) / 2 + 3; moved = true; } }
+        done.push(r); r.it.el.style.left = r.x + 'px'; r.it.el.style.top = r.y + 'px';
+      }
+    };
+  } else if (o.labels === 'leader') {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.classList.add('lead'); host.append(svg); cam.zoom = 0.72; cam.updateProjectionMatrix();
+    for (const it of items) {
+      it.el = mk('ctag ' + it.cls, it.text + (it.sub ? '<small>' + it.sub + '</small>' : ''));
+      const col = it.cls === 'sign' ? '#d3202f' : it.cls === 'worst' ? '#a6261c' : '#1e2b24';
+      it.line = document.createElementNS(NS, 'polyline'); it.line.setAttribute('fill', 'none'); it.line.setAttribute('stroke-width', '1.2'); it.line.setAttribute('stroke', col);
+      it.dot = document.createElementNS(NS, 'circle'); it.dot.setAttribute('r', '3.5'); it.dot.setAttribute('fill', col); svg.append(it.line, it.dot);
+    }
+    drawLabels = (w, h) => {
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
+      const pts = items.map(it => { const [x, y] = proj(it.at(), w, h); return { it, x, y, right: x > w / 2 }; });
+      for (const right of [false, true]) {
+        const side = pts.filter(q => q.right === right).sort((a, b) => a.y - b.y); let prev = -1e9;
+        side.forEach(q => { q.ly = Math.max(q.y, prev + 46, 30); prev = q.ly; });
+        for (let i = side.length - 1, next = h - 22; i >= 0; i--) { side[i].ly = Math.min(side[i].ly, next); next = side[i].ly - 46; }
+        for (const q of side) {
+          const e = q.it.el, bw = e.offsetWidth, lx = right ? w - 16 - bw : 16, ex = right ? lx : lx + bw, kx = right ? ex - 18 : ex + 18;
+          e.style.left = lx + 'px'; e.style.top = q.ly + 'px'; e.style.textAlign = right ? 'right' : 'left';
+          const by = q.ly + e.offsetHeight / 2 - 1, sx = right ? lx + bw : lx;
+          q.it.line.setAttribute('points', `${sx},${by} ${ex},${by} ${kx},${by} ${q.x},${q.y}`); q.it.dot.setAttribute('cx', q.x); q.it.dot.setAttribute('cy', q.y);
+        }
+      }
+    };
+  } else if (o.labels === 'flag') {
+    cam.zoom = 1.5; cam.updateProjectionMatrix();
+    const sprite = (text, fg, bg, s) => {
+      const c = document.createElement('canvas'), g = c.getContext('2d'); g.font = '600 40px Segoe UI'; const tw = Math.ceil(g.measureText(text).width) + 44; c.width = tw; c.height = 64;
+      g.fillStyle = bg; g.beginPath(); g.roundRect(0, 0, tw, 64, 8); g.fill(); g.fillStyle = fg; g.font = '600 40px Segoe UI'; g.textBaseline = 'middle'; g.fillText(text, 22, 34);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.center.set(0, 0); sp.scale.set(s * tw / 64, s, 1); sp.renderOrder = 10; return sp;
+    };
+    const post = (x, z, hgt, text, bg) => { const g = new THREE.Group(); g.position.set(x, 0, z); box(g, mat(0x56635b), 0.03, hgt, 0.03, 0, hgt / 2, 0); const sp = sprite(text, '#ffffff', bg, 0.62); sp.position.y = hgt; g.add(sp); scene.add(g); };
+    let built = false; const build = () => {
+    post(px(hx) + 0.3, pz(bar[1]) + 0.55, 0.8, 'High Street', '#2e6b4f');
+    if (vcol !== null) post(px(vcol) + 0.55, pz(bar[1] - 3) + 0.3, 0.8, 'Station Road', '#2e6b4f');
+    post(px(bar[0]) - 0.2, pz(bar[1]) + 0.45, 0.7, 'Roadblock', '#d3202f');
+    if (worst) { const g = groups.get(key(...worst)); post(px(worst[0]) + 0.25, pz(worst[1]) + 0.25, (g.userData.top ?? 0.6) + 0.9, 'Most upset home', '#a6261c'); }
+    }; const who = sprite('Aisyah', '#ffffff', '#1e2b24', 0.5); scene.add(who);
+    drawLabels = () => { if (!built) { built = true; build(); } who.position.copy(pick.mesh.position).setY(0.45); };
+  } else if (o.labels === 'quiet') {
+    let i = 0; const legend = mk('key', '');
+    for (const it of items) {
+      if (it.cls === 'street') { it.el = mk('stname', it.text); continue; }
+      it.n = ++i; it.el = mk('dot ' + it.cls, it.n); legend.innerHTML += `<div><b class="${it.cls}">${it.n}</b>${it.text}${it.sub ? ' · ' + it.sub : ''}</div>`;
+    }
+    drawLabels = (w, h) => {
+      const hs = hoverRoad === null || tiles[hoverRoad] !== 1 ? null : Math.floor(hoverRoad / W) === bar[1] ? 'h' : hoverRoad % W === vcol ? 'v' : null;
+      for (const it of items) {
+        const [x, y] = proj(it.at(), w, h); it.el.style.left = x + 'px'; it.el.style.top = (it.cls === 'street' ? y : y - 14) + 'px';
+        if (it.cls === 'street') it.el.style.opacity = cam.zoom > 1.7 || hs === it.street ? 1 : 0;
+      }
+    };
+  }
+  // pointing, picking, placing
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.style.display = 'none'; host.append(tip);
+  function tileAt(e) {
+    const r = renderer.domElement.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam);
+    for (const h of ray.intersectObjects(town.children, true)) { let g = h.object; while (g && g.userData.tile === undefined) g = g.parent; if (g && tiles[g.userData.tile] === 2) return g.userData.tile; }
+    if (!ray.ray.intersectPlane(ground, hit)) return null; const x = Math.floor(hit.x + CX), y = Math.floor(hit.z + CY); return inW(x, y) ? key(x, y) : null;
+  }
+  const what = t => tiles[t] === 1 ? 'road' : tiles[t] === 0 ? 'empty' : kinds.get(t);
+  function why(t, kind) {
+    const x = t % W, y = Math.floor(t / W);
+    if (x === bar[0] && y === bar[1]) return 'The roadblock is here';
+    if (kind === what(t)) return 'It is already a ' + LABEL[kind].toLowerCase();
+    if (kind === 'road') return DIRS.some(([dx, dy]) => road(x + dx, y + dy)) ? null : 'A new road must touch a road';
+    if (kind === 'empty') return null;
+    if (tiles[t] === 1) return 'Set this road to Empty first';
+    return DIRS.some(([dx, dy]) => road(x + dx, y + dy)) ? null : 'A building needs a road beside it';
+  }
+  function apply(t, kind) { if (kind === 'road') tiles[t] = 1; else if (kind === 'empty') tiles[t] = 0; else { tiles[t] = 2; kinds.set(t, kind); } rebuild(); }
+  let hover = null, lifted = null; const lift = new Map();
+  const outline = new THREE.Group(); scene.add(outline);
+  function setOutline(t) { outline.clear(); if (t === null || !groups.get(t)) return; const g = groups.get(t); g.updateMatrixWorld(true);
+    g.traverse(m => { if (!m.isMesh || m.geometry === BOX && m.scale.y < 0.05) return; const l = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 30), new THREE.LineBasicMaterial({ color: 0x1e2b24 })); l.applyMatrix4(m.matrixWorld); outline.add(l); }); }
+  const showTip = (e, t) => { if (t === null || tiles[t] !== 2) { tip.style.display = 'none'; return; } const r = host.getBoundingClientRect(), k = kinds.get(t), s = upsetOf(t);
+    tip.innerHTML = LABEL[k] + (s ? `<small>Most upset resident: step ${s} of 4</small>` : `<small>${k === 'home' ? 'No one upset here' : 'Open to see who uses it'}</small>`); tip.style.left = (e.clientX - r.left) + 'px'; tip.style.top = (e.clientY - r.top) + 'px'; tip.style.display = 'block'; };
+
+  // placement preview (brush)
+  const preview = new THREE.Group(); scene.add(preview);
+  function showPreview(t, kind) {
+    preview.clear(); if (t === null || !kind) return; const bad = why(t, kind); const x = t % W, y = Math.floor(t / W); preview.position.set(px(x), 0, pz(y));
+    const sq = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: bad ? S.bad : S.reach, transparent: true, opacity: bad ? 0.18 : 0.3, depthWrite: false })); sq.scale.set(0.98, 0.004, 0.98); sq.position.y = 0.06; preview.add(sq);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2)), bad ? new THREE.LineDashedMaterial({ color: S.bad, dashSize: 0.08, gapSize: 0.06 }) : new THREE.LineBasicMaterial({ color: S.reach })); edge.position.y = 0.07; edge.computeLineDistances(); preview.add(edge);
+    if (!bad && !['road', 'empty'].includes(kind)) { const g = new THREE.Group(); building(g, kind, t, ghost, 0); g.traverse(m => { if (m.isMesh) m.castShadow = false; }); preview.add(g); }
+    return bad;
+  }
+  let tool = null, painting = false, downAt = null;
+  if (o.editor === 'brush') {
+    const bx = document.createElement('div'); bx.className = 'tools'; host.append(bx);
+    const lb = document.createElement('div'); lb.className = 'lbl'; lb.textContent = 'Tools'; bx.append(lb);
+    const btns = {}; const add = (k, txt) => { const b = document.createElement('button'); b.innerHTML = (k ? `<i style="background:${SWATCH[k]}"></i>` : '') + txt; b.onclick = () => setTool(k); bx.append(b); btns[k ?? 'look'] = b; };
+    add(null, 'Look'); for (const k of CHOICES) add(k, LABEL[k].replace('Civic building', 'Civic').replace('Workplace', 'Work').replace('Empty lot', 'Empty'));
+    function setTool(k) { tool = k; for (const [n, b] of Object.entries(btns)) b.classList.toggle('on', (n === 'look' ? null : n) === k); controls.mouseButtons.LEFT = k ? null : THREE.MOUSE.PAN; preview.clear(); renderer.domElement.style.cursor = k ? 'crosshair' : 'grab'; }
+    setTool(null); addEventListener('keydown', e => { if (e.key === 'Escape') setTool(null); });
+  }
+  let menu = null;
+  const closeMenu = () => { menu?.remove(); menu = null; lifted = null; };
+  function openMenu(t, e) {
+    closeMenu(); lifted = t; const r = host.getBoundingClientRect(); menu = document.createElement('div'); menu.className = 'menu';
+    menu.innerHTML = `<div class="t">${LABEL[what(t)]} · change to</div>`; const msg = document.createElement('div'); msg.className = 'why';
+    for (const k of CHOICES) { const b = document.createElement('button'); b.innerHTML = `<i style="background:${SWATCH[k]}"></i>${LABEL[k].replace('Civic building', 'Civic').replace('Workplace', 'Work').replace('Empty lot', 'Empty')}`; b.onclick = ev => { ev.stopPropagation(); const bad = why(t, k); if (bad) { msg.textContent = bad; return; } apply(t, k); closeMenu(); }; menu.append(b); }
+    menu.append(msg); host.append(menu);
+    const x = Math.min(e.clientX - r.left + 24, host.clientWidth - 190), y = Math.min(Math.max(8, e.clientY - r.top - 60), host.clientHeight - 200); menu.style.left = x + 'px'; menu.style.top = y + 'px';
+  }
+  const el = renderer.domElement;
+  el.addEventListener('pointermove', e => {
+    const t = tileAt(e); hoverRoad = t;
+    if (o.editor === 'brush' && tool) { showPreview(t, tool); tip.style.display = 'none'; const bad = t !== null && why(t, tool); if (bad && t !== null) { const r = host.getBoundingClientRect(); tip.innerHTML = bad; tip.style.left = (e.clientX - r.left) + 'px'; tip.style.top = (e.clientY - r.top) + 'px'; tip.style.display = 'block'; }
+      if (painting && t !== null && !why(t, tool)) apply(t, tool); hover = null; return; }
+    hover = t !== null && tiles[t] === 2 ? t : (o.editor === 'pick' ? t : null);
+    if (o.hover !== 'none') showTip(e, t);
+    if (o.hover === 'outline') setOutline(hover);
+    el.style.cursor = hover !== null ? 'pointer' : 'grab';
+  });
+  el.addEventListener('pointerleave', () => { hover = null; tip.style.display = 'none'; preview.clear(); if (o.hover === 'outline') setOutline(null); });
+  el.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; if (o.editor === 'brush' && tool && e.button === 0) { painting = true; const t = tileAt(e); if (t !== null && !why(t, tool)) { apply(t, tool); showPreview(t, tool); } } });
+  addEventListener('pointerup', e => { painting = false; });
+  el.addEventListener('click', e => { if (o.editor !== 'pick' || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return; const t = tileAt(e); if (t === null) return closeMenu(); tip.style.display = 'none'; openMenu(t, e); });
+
+  rebuild();
+  let visible = true; new IntersectionObserver(([en]) => visible = en.isIntersecting).observe(host);
+  let last = performance.now(); const v3 = new THREE.Vector3();
+  renderer.setAnimationLoop(now => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!visible) return;
+    if (tween) { tween.t = Math.min(1, tween.t + dt * 2.2); const k = 1 - (1 - tween.t) ** 3; view.theta = tween.from.theta + (tween.to.theta - tween.from.theta) * k; view.phi = tween.from.phi + (tween.to.phi - tween.from.phi) * k; place(); if (tween.t === 1) tween = null; }
+    moveAll(dt);
+    for (const [t, g] of groups) { const want = (o.hover !== 'outline' && hover === t && tiles[t] === 2) || lifted === t ? 0.28 : 0; g.position.y += (want - g.position.y) * Math.min(1, dt * 12); }
+    controls.update(); renderer.render(scene, cam);
+    const w = host.clientWidth, h = host.clientHeight;
+    drawLabels(w, h);
+  });
+}
+
+const base = { camera: 'free', upset: 'tint', hover: 'lift' };
+demo('d-float', { ...base, labels: 'float' });
+demo('d-leader', { ...base, labels: 'leader' });
+demo('d-flag', { ...base, labels: 'flag' });
+demo('d-quiet', { ...base, labels: 'quiet' });
+</script></body></html>

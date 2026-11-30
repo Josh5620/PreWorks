@@ -18,6 +18,10 @@
   overflow: hidden;
   background: var(--color-paper-3);
 }
+.newrun .toprow {
+  flex-wrap: wrap; /* the build tools take a second line under the sign tools */
+  align-items: center;
+}
 .newrun .mapcanvas:focus-visible {
   outline: none;
 }
@@ -412,4 +416,12 @@
   .editpick button {
     transition: none;
   }
+}
+/* a build tool's colour, as its tiles read on the 3D town */
+.toolseg .swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px currentColor;
 }

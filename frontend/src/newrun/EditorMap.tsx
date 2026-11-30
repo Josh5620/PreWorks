@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { TILE_ROAD, type CityMap, type MapEdit } from '../api';
-import { token } from '../lib/colour';
-import { drawPlace, terraceOf } from '../lib/buildings';
-import { placeAtTile, placesById, xyOf } from '../lib/geometry';
-import { drawAreas, drawNames, drawSigns, signBoxes, drawTown, fitView, palette, prepCanvas, tileAtPoint, tilesOf, type Insets, type View } from '../lib/town';
-import { useSize } from '../lib/useSize';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { KIND_LABELS, TILE_ROAD, type CityMap, type MapEdit } from '../api';
+import { areaTiles, disruptionAt, placeAtTile, placesById, signTiles, tilesOf, xyOf } from '../lib/geometry';
+import { disruptionTitle } from '../lib/names';
+import { streetsToName } from '../lib/streetLabels';
+import { NO_WEBGL_TEXT, NoWebGL, TownScene, type Insets, type Square } from '../lib/town3d';
+import Callouts, { withGutters, type CalloutItem } from '../ui/Callouts';
+import type { BuildKind } from './brush';
 import type { DraftDisruption } from './draft';
 
 export const EDIT_CHOICES: { value: MapEdit['kind']; label: string }[] = [
@@ -17,8 +18,12 @@ export const EDIT_CHOICES: { value: MapEdit['kind']; label: string }[] = [
   { value: 'empty', label: 'Empty' },
 ];
 
+const PICK_W = 150;
+
 interface Props {
   map: CityMap;
+  /** The street plan and building mix: while it stays the same, a new map is the same town edited and keeps the view. */
+  plan: string;
   list: DraftDisruption[];
   /** Whether a click places something (a tool is picked, or a disruption is being moved). */
   placing: boolean;
@@ -41,165 +46,253 @@ interface Props {
   onCursor: (tile: number) => void;
   label: string;
   describedBy: string;
+  /** The build tool held, if any: a click or a drag paints tiles with it. */
+  brush: BuildKind | null;
+  /** Why painting this tile would be refused, with the stroke so far counted as done; null if allowed. */
+  brushWhy: (tile: number, stroke: ReadonlyMap<number, BuildKind>) => string | null;
+  /** A finished stroke: the tiles it painted, in order. */
+  onStroke: (tiles: number[]) => void;
 }
 
-/** The New run map: the town, placed disruptions, and outlines showing where the next click would go. */
+const NONE: ReadonlyMap<number, BuildKind> = new Map();
+
+/** The New run map: the town in 3D, placed disruptions, and squares showing where the next click or stroke would go. */
 export default function EditorMap(p: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const view = useRef<View>({ ox: 0, oy: 0, ts: 16 });
-  const size = useSize(() => canvasRef.current?.parentElement);
+  const { map } = p;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const [scene, setScene] = useState<TownScene | null>(null);
+  const [noGL, setNoGL] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   const [cursor, setCursor] = useState<number | null>(null);
+  // the keyboard is in use on the map: its cursor, not the pointer, is the target (a mouse click focuses the map too)
   const [focused, setFocused] = useState(false);
-  const places = useMemo(() => placesById(p.map), [p.map]);
-  const byTile = useMemo(() => placeAtTile(p.map), [p.map]);
-  const pickerRef = useRef<HTMLDivElement>(null);
+  // the brush stroke being drawn (state, to draw it) and where the pointer was last sampled (a ref, for the handlers)
+  const [stroke, setStroke] = useState<ReadonlyMap<number, BuildKind> | null>(null);
+  const strokeRef = useRef<{ tiles: Map<number, BuildKind>; at: [number, number] } | null>(null);
+  const press = useRef<[number, number] | null>(null);
+  const places = useMemo(() => placesById(map), [map]);
+  const byTile = useMemo(() => placeAtTile(map), [map]);
+
+  // one scene per mounted map, framed between the label gutters and under the tool row
+  useEffect(() => {
+    let s: TownScene;
+    const { insets } = p;
+    try {
+      s = new TownScene(hostRef.current!, { insets: withGutters(insets) });
+    } catch (e) {
+      if (!(e instanceof NoWebGL)) throw e;
+      setNoGL(true);
+      return;
+    }
+    s.canvas.className = 'mapcanvas';
+    s.canvas.tabIndex = 0;
+    s.canvas.setAttribute('role', 'application');
+    s.onGone = setNoGL;
+    setScene(s);
+    return () => {
+      setScene(null);
+      s.dispose();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // an edit keeps the camera where it is, so the next stroke lands where it is aimed; a new plan is fitted
+  const shownPlan = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scene) return;
+    scene.setMap(map, { keepView: shownPlan.current === p.plan });
+    shownPlan.current = p.plan;
+  }, [scene, map]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the room round the town follows the page (the tool rows can grow after mount); a moved camera is left alone
+  const { top, right, bottom, left } = p.insets;
+  useEffect(() => scene?.setInsets(withGutters({ top, right, bottom, left })), [scene, top, right, bottom, left]);
+  useEffect(() => {
+    scene?.canvas.setAttribute('aria-label', p.label);
+    scene?.canvas.setAttribute('aria-describedby', p.describedBy);
+  }, [scene, p.label, p.describedBy]);
+  useEffect(() => scene?.setDragMode(p.brush || p.placing ? 'tool' : 'look'), [scene, p.brush, p.placing]);
+  useEffect(() => scene?.setRaised(p.lifted), [scene, p.lifted]);
   useEffect(() => {
     if (p.lifted !== null) pickerRef.current?.querySelector('button')?.focus();
   }, [p.lifted]);
-
-  useEffect(() => setCursor(null), [p.map]);
+  // the keyboard cursor stays put through edits; only a different town sends it back to the middle
+  useEffect(() => setCursor(null), [map.width, map.height, p.plan]);
+  /** Throw the stroke being drawn away: nothing is applied and its ghosts go. */
+  const drop = () => {
+    strokeRef.current = null;
+    setStroke(null);
+  };
+  // a stroke never outlives its tool, and the window losing focus mid-drag drops it
+  useEffect(drop, [p.brush]);
+  useEffect(() => {
+    window.addEventListener('blur', drop);
+    return () => window.removeEventListener('blur', drop);
+  }, []);
 
   const target = focused && cursor !== null ? cursor : hover;
+  const refused = target === null ? null : p.brush ? p.brushWhy(target, stroke ?? NONE) : p.placing ? p.why(target) : null;
+
+  // Rebuilt only when what is drawn changes (the tile under the pointer, the stroke...), never on a plain pointer move.
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || size.w === 0) return;
-    const ctx = prepCanvas(canvas, size.w, size.h);
-    const v = fitView(p.map, size.w, size.h, p.insets);
-    view.current = v;
-    // Where the grid sits, for the browser test to click exact tiles.
-    canvas.dataset.grid = `${v.ox.toFixed(2)},${v.oy.toFixed(2)},${v.ts.toFixed(3)}`;
-    const { ox, oy, ts } = v;
-    const P = palette();
-    drawTown(ctx, p.map, v, size.w, size.h, P);
-    if (p.lifted !== null) {
-      // the picked block, raised: its flat drawing is covered first, then a shadow, a side wall and the top
-      const [lx, ly] = xyOf(p.map, p.lifted);
-      const cx = ox + lx * ts;
-      const cy = oy + ly * ts;
-      const lift = ts * 0.2;
-      ctx.save();
-      ctx.fillStyle = P.ground;
-      ctx.fillRect(cx, cy, ts, ts);
-      const place = byTile.get(p.lifted);
-      if (place) drawPlace(ctx, p.map, v, place, terraceOf(p.map, place.place_id), undefined, lift);
-      else {
-        ctx.fillStyle = 'rgba(40, 40, 30, 0.34)';
-        ctx.fillRect(cx + ts * 0.1 + lift * 0.5, cy + ts * 0.1 + lift * 0.4, ts, ts);
-        ctx.fillStyle = 'rgba(40, 40, 30, 0.55)';
-        ctx.fillRect(cx, cy - lift + ts - 1, ts, lift + 1);
-        ctx.fillStyle = p.map.tiles[p.lifted] === TILE_ROAD ? P.road : P.ground;
-        ctx.fillRect(cx, cy - lift, ts, ts);
-        ctx.strokeStyle = P.hair;
-        ctx.strokeRect(cx + 0.5, cy - lift + 0.5, ts - 1, ts - 1);
-      }
-      ctx.restore();
-    }
-    drawAreas(ctx, p.map, v, P, p.list, places);
-    drawNames(ctx, p.map, v, signBoxes(p.map, v, p.list, places, true));
-
-    const square = (t: number, style: 'ok' | 'bad' | 'cursor') => {
-      const [x, y] = xyOf(p.map, t);
-      ctx.save();
-      if (style === 'cursor') {
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = P.reach;
-        ctx.strokeRect(ox + x * ts - 2, oy + y * ts - 2, ts + 4, ts + 4);
-      } else {
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = style === 'bad' ? P.ink : P.reach;
-        if (style === 'bad') ctx.setLineDash([4, 3]);
-        ctx.strokeRect(ox + x * ts + 1, oy + y * ts + 1, ts - 2, ts - 2);
-      }
-      ctx.restore();
+    if (!scene) return;
+    const squares: Square[] = [];
+    const ghosts: { tile: number; kind: BuildKind }[] = [];
+    // a painted tile: a magenta square, with the see-through building on it (roads and empty ground show the square only)
+    const ghost = (tile: number, kind: BuildKind) => {
+      squares.push({ tile, style: 'ok' });
+      if (kind !== 'road' && kind !== 'empty') ghosts.push({ tile, kind });
     };
-
-    // the closure being drawn: small squares along the line, magenta if allowed, grey if not
+    // the closure being drawn: its line, magenta if allowed, grey if not
     if (p.pending !== null && target !== null) {
       const line = p.preview(target);
-      if (line) {
-        ctx.save();
-        ctx.globalAlpha = 0.55;
-        ctx.fillStyle = line.ok ? P.reach : token('--ended');
-        for (const t of line.tiles) {
-          const [x, y] = xyOf(p.map, t);
-          ctx.fillRect(ox + x * ts + ts * 0.3, oy + y * ts + ts * 0.3, ts * 0.4, ts * 0.4);
-        }
-        ctx.restore();
-      }
+      for (const t of line?.tiles ?? []) squares.push({ tile: t, style: line!.ok ? 'line-ok' : 'line-bad' });
     }
-    if (p.pending !== null) square(p.pending, 'ok');
-
-    drawSigns(ctx, p.map, v, P, p.list, places, () => 'on', true);
-
-    // the selected disruption: a dashed magenta box round all its tiles
-    if (p.selected !== null && p.list[p.selected]) {
-      const tiles = tilesOf(p.list[p.selected], places).map((t) => xyOf(p.map, t));
-      if (tiles.length) {
-        const xs = tiles.map((t) => t[0]);
-        const ys = tiles.map((t) => t[1]);
-        const pad = ts * 0.3;
-        ctx.save();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = P.reach;
-        ctx.setLineDash([5, 4]);
-        ctx.strokeRect(
-          ox + Math.min(...xs) * ts - pad,
-          oy + Math.min(...ys) * ts - pad,
-          (Math.max(...xs) - Math.min(...xs) + 1) * ts + pad * 2,
-          (Math.max(...ys) - Math.min(...ys) + 1) * ts + pad * 2,
-        );
-        ctx.restore();
-      }
+    if (p.pending !== null) squares.push({ tile: p.pending, style: 'ok' });
+    for (const [t, kind] of stroke ?? NONE) ghost(t, kind);
+    if (target !== null && !stroke?.has(target)) {
+      if (p.brush) {
+        if (refused) squares.push({ tile: target, style: 'bad' });
+        else ghost(target, p.brush);
+      } else if (p.placing) squares.push({ tile: target, style: refused ? 'bad' : 'ok' });
+      else if (p.editing && target !== p.lifted) squares.push({ tile: target, style: 'ok' });
     }
-    if (p.placing && target !== null) square(target, p.why(target) ? 'bad' : 'ok');
-    else if (p.editing && target !== null && target !== p.lifted) square(target, 'ok');
-    if (focused && cursor !== null) square(cursor, 'cursor');
-  }, [p, places, byTile, size, target, focused, cursor]);
+    if (focused && cursor !== null) squares.push({ tile: cursor, style: 'cursor' });
+    const sel = p.selected === null ? undefined : p.list[p.selected];
+    scene.setOverlays({
+      areas: p.list.flatMap((d) => areaTiles(map, d, places)),
+      signs: p.list.map((d) => ({ tiles: signTiles(d, places), kind: d.kind, state: 'on' })),
+      selectedBox: sel ? tilesOf(sel, places) : undefined,
+      squares,
+      ghosts,
+    });
+  }, [scene, map, places, p.list, p.selected, p.pending, p.preview, p.placing, p.editing, p.lifted, p.brush, stroke, target, refused, focused, cursor]);
 
-  const tileAt = (e: MouseEvent) => {
-    const b = canvasRef.current!.getBoundingClientRect();
-    return tileAtPoint(p.map, view.current, e.clientX - b.left, e.clientY - b.top);
+  // labels down the edges: every sign, numbered, the streets they are on, and the street under the pointer
+  const items = useMemo((): CalloutItem[] => {
+    if (!scene) return [];
+    const spot = (tile: number, h?: number) => () => {
+      const [x, y] = xyOf(map, tile);
+      return scene.screenOf(x + 0.5, y + 0.5, h ?? scene.topOf(tile));
+    };
+    const out: CalloutItem[] = [];
+    p.list.forEach((d, i) => {
+      const at = disruptionAt(map, d);
+      if (!at) return;
+      const title = disruptionTitle(map, d);
+      out.push({
+        id: `d${d.key}`,
+        tone: 'sign',
+        title: `${i + 1}. ${KIND_LABELS[d.kind]}`,
+        sub: title === KIND_LABELS[d.kind] ? undefined : title,
+        anchor: spot(at[1] * map.width + at[0], d.kind === 'construction' ? undefined : 0.3),
+      });
+    });
+    const road = hover !== null && map.tiles[hover] === TILE_ROAD ? hover : null;
+    for (const s of streetsToName(map, p.list.flatMap((d) => d.tiles), road))
+      out.push({ id: `s:${s.name}`, tone: 'ink', title: s.name, anchor: spot(s.tile, 0) });
+    return out;
+  }, [scene, map, p.list, hover]);
+
+  /** Add the tiles the pointer crossed since the last sample, sampled finely enough to skip none; refused ones are left out. */
+  const paintTo = (x: number, y: number) => {
+    const s = strokeRef.current;
+    if (!s || !scene || !p.brush) return;
+    const [x0, y0] = s.at;
+    const n = Math.max(1, Math.ceil(Math.hypot(x - x0, y - y0) / Math.max(4, scene.tilePx() / 3)));
+    const size = s.tiles.size;
+    for (let k = 1; k <= n; k++) {
+      const t = scene.pickTile(x0 + ((x - x0) * k) / n, y0 + ((y - y0) * k) / n);
+      if (t !== null && !s.tiles.has(t) && !p.brushWhy(t, s.tiles)) s.tiles.set(t, p.brush);
+    }
+    s.at = [x, y];
+    if (s.tiles.size !== size) setStroke(new Map(s.tiles));
   };
-  const onTile = (t: number | null) => (t === null ? null : p.list.findIndex((d) => tilesOf(d, places).includes(t)));
 
-  const onMove = (e: MouseEvent) => {
-    const t = tileAt(e);
+  const onDown = (e: PointerEvent) => {
+    press.current = [e.clientX, e.clientY];
+    if (!p.brush || e.button !== 0 || !scene) return;
+    // a left press with a build tool starts a stroke; the press itself is its first sample
+    const s = { tiles: new Map<number, BuildKind>(), at: [e.clientX, e.clientY] as [number, number] };
+    const t = scene.pickTile(e.clientX, e.clientY);
+    if (t !== null && !p.brushWhy(t, NONE)) s.tiles.set(t, p.brush);
+    strokeRef.current = s;
+    setStroke(new Map(s.tiles));
+  };
+  /** Only a real release of the primary button applies the stroke. */
+  const onUp = (e: PointerEvent) => {
+    const s = strokeRef.current;
+    drop();
+    if (s && e.button === 0 && s.tiles.size) p.onStroke([...s.tiles.keys()]);
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!scene) return;
+    setFocused(false);
+    // a stroke whose button is no longer down (its release was never seen) is dropped, not applied
+    if (strokeRef.current && !(e.buttons & 1)) drop();
+    if (strokeRef.current) paintTo(e.clientX, e.clientY);
+    // a held button without a stroke is a camera drag: nothing is pointed at
+    else if (e.buttons) return setTip(null);
+    const t = scene.pickTile(e.clientX, e.clientY);
     setHover(t);
-    const why = t !== null && p.placing ? p.why(t) : null;
+    const painted = t !== null && !!strokeRef.current?.tiles.has(t);
+    const why = t === null || painted ? null : p.brush ? p.brushWhy(t, strokeRef.current?.tiles ?? NONE) : p.placing ? p.why(t) : null;
     setTip(why ? { x: e.clientX, y: e.clientY, text: why } : null);
   };
+
   const onKey = (e: KeyboardEvent) => {
     const mv = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key];
-    const here = cursor ?? Math.floor(p.map.height / 2) * p.map.width + Math.floor(p.map.width / 2);
+    const here = cursor ?? Math.floor(map.height / 2) * map.width + Math.floor(map.width / 2);
+    if (mv || e.key === 'Enter' || e.key === ' ') setFocused(true);
     if (mv) {
       e.preventDefault();
       const n = e.shiftKey ? 5 : 1;
-      const [x, y] = xyOf(p.map, here);
-      const nx = Math.max(0, Math.min(p.map.width - 1, x + mv[0] * n));
-      const ny = Math.max(0, Math.min(p.map.height - 1, y + mv[1] * n));
-      const t = ny * p.map.width + nx;
+      const [x, y] = xyOf(map, here);
+      const nx = Math.max(0, Math.min(map.width - 1, x + mv[0] * n));
+      const ny = Math.max(0, Math.min(map.height - 1, y + mv[1] * n));
+      const t = ny * map.width + nx;
       setCursor(t);
       p.onCursor(t);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       setCursor(here);
-      p.onAct(here);
+      // with a build tool held, Enter paints the cursor's tile; the hint line already says why when it can't
+      if (!p.brush) p.onAct(here);
+      else if (!p.brushWhy(here, NONE)) p.onStroke([here]);
     }
   };
 
+  /** The picker's spot beside the lifted block's projected top, flipped left when it would run off the map. */
+  const pickAt = (tile: number) => {
+    const w = hostRef.current?.clientWidth ?? 0;
+    const h = hostRef.current?.clientHeight ?? 0;
+    const [x, y] = xyOf(map, tile);
+    const pt = scene?.screenOf(x + 0.5, y + 0.5, scene.topOf(tile)) ?? [w / 2, h / 2];
+    const half = (scene?.tilePx() ?? 0) / 2;
+    const right = pt[0] + half + 10;
+    return {
+      left: right + PICK_W > w ? pt[0] - half - PICK_W - 10 : right,
+      top: Math.max(8, Math.min(h - 280, pt[1] - half - 12)),
+    };
+  };
+  // the picker follows its block while it rises, the camera turns or the window resizes
+  useEffect(() => {
+    const tile = p.lifted;
+    if (!scene || tile === null) return;
+    return scene.onFrame(() => {
+      const el = pickerRef.current;
+      if (!el) return;
+      const { left, top } = pickAt(tile);
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+    });
+  });
+
   const picker = () => {
-    const v = fitView(p.map, size.w, size.h, p.insets);
-    const [x, y] = xyOf(p.map, p.lifted!);
-    const W = 150;
-    const right = v.ox + (x + 1) * v.ts + 10;
-    const left = right + W > size.w ? v.ox + x * v.ts - W - 10 : right;
-    const top = Math.max(8, Math.min(size.h - 280, v.oy + y * v.ts - 12));
-    const here = byTile.get(p.lifted!)?.kind ?? (p.map.tiles[p.lifted!] === TILE_ROAD ? 'road' : 'empty');
+    const here = byTile.get(p.lifted!)?.kind ?? (map.tiles[p.lifted!] === TILE_ROAD ? 'road' : 'empty');
     const close = () => {
       p.onClosePicker();
-      canvasRef.current?.focus();
+      scene?.canvas.focus();
     };
     return (
       <div
@@ -207,7 +300,7 @@ export default function EditorMap(p: Props) {
         className="editpick"
         role="group"
         aria-label="Change this tile to"
-        style={{ left, top, width: W }}
+        style={{ ...pickAt(p.lifted!), width: PICK_W }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.preventDefault();
@@ -224,38 +317,57 @@ export default function EditorMap(p: Props) {
     );
   };
 
-  const over = onTile(hover);
+  const over = hover === null ? -1 : p.list.findIndex((d) => tilesOf(d, places).includes(hover));
   const cursorStyle =
-    hover === null ? 'default' : p.editing ? 'pointer' : p.placing ? (p.why(hover) ? 'not-allowed' : 'crosshair') : over !== null && over >= 0 ? 'pointer' : 'default';
+    hover === null ? 'default' : p.brush || p.placing ? (tip ? 'not-allowed' : 'crosshair') : p.editing || over >= 0 ? 'pointer' : 'default';
+  useEffect(() => {
+    if (scene) scene.canvas.style.cursor = cursorStyle;
+  }, [scene, cursorStyle]);
+
   return (
     <>
-      <canvas
-        ref={canvasRef}
-        className="mapcanvas"
-        tabIndex={0}
-        role="application"
-        aria-label={p.label}
-        aria-describedby={p.describedBy}
-        style={{ cursor: cursorStyle }}
-        onMouseMove={onMove}
-        onMouseLeave={() => {
+      {/* the canvas is the scene's own; its keys, focus and pointer events bubble up to this host */}
+      <div
+        ref={hostRef}
+        className="maphost"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={drop}
+        onLostPointerCapture={drop}
+        onPointerLeave={() => {
           setHover(null);
           setTip(null);
         }}
         onClick={(e) => {
-          const t = tileAt(e);
+          // a build tool paints on press and release instead; a press that moved 4 px or more was a camera drag
+          const at = press.current;
+          if (p.brush || !scene || !at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) >= 4) return;
+          const t = scene.pickTile(e.clientX, e.clientY);
           if (t !== null) p.onAct(t);
         }}
         onFocus={() => {
-          setFocused(true);
-          if (cursor === null) setCursor(Math.floor(p.map.height / 2) * p.map.width + Math.floor(p.map.width / 2));
+          setFocused(!!scene?.canvas.matches(':focus-visible'));
+          if (cursor === null) setCursor(Math.floor(map.height / 2) * map.width + Math.floor(map.width / 2));
         }}
         onBlur={() => setFocused(false)}
         onKeyDown={onKey}
-      />
+      >
+        {noGL && (
+          <p className="hintsign bad" style={{ margin: `${p.insets.top}px auto 0` }}>
+            {NO_WEBGL_TEXT}
+          </p>
+        )}
+      </div>
+      {/* the labels keep clear of the map's foot and the tool rows */}
+      {!noGL && (
+        <div className="maphost" style={{ bottom: p.insets.bottom, pointerEvents: 'none' }}>
+          <Callouts items={items} scene={scene} top={p.insets.top} />
+        </div>
+      )}
       {p.lifted !== null && picker()}
       {tip && (
-        <div className="tip wide" style={{ left: Math.min(window.innerWidth - 360, tip.x + 14), top: tip.y + 16 }}>
+        <div className="tip wide map" style={{ left: Math.min(window.innerWidth - 360, tip.x + 14), top: tip.y + 16 }}>
           Can’t place here
           <span>{tip.text}</span>
         </div>

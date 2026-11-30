@@ -122,7 +122,8 @@
   --yard: #c9cdc8;
   --tree: #4e7f57;
   --car: #a3aba5;
-  --heat: #2f6f9f;
+  /* street heat: a dark red-orange, laid deeper where more time was lost */
+  --heat: #b23d18;
 
   /* upset, calm to very upset */
   --u1: #f6e7b8;

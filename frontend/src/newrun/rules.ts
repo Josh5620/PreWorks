@@ -1,7 +1,6 @@
 // Where a disruption may go on the New run map, with the reason in plain words when it may not.
 import { KIND_LABELS, TILE_ROAD, type CityMap, type ConfigDisruption, type DisruptionKind, type Place } from '../api';
-import { placeAtTile, placesById, splitsNetwork, straightRun, xyOf } from '../lib/geometry';
-import { tilesOf } from '../lib/town';
+import { placeAtTile, placesById, splitsNetwork, straightRun, tilesOf, xyOf } from '../lib/geometry';
 import type { DraftDisruption } from './draft';
 
 /** Which disruption (by list position) holds each tile, leaving out one being moved. */

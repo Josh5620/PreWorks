@@ -32,6 +32,70 @@
   height: 100%;
   display: block;
 }
+/* the 3D town's host, and its labels in columns down the edges (laid out in script, every frame) */
+.maphost {
+  position: absolute;
+  inset: 0;
+}
+.callouts {
+  /* the labels sit on the light map, so they take the map's own paper (the mockup's), not the dark chrome's */
+  --paper: #eef1ec;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.callouts svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.callouts polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+.callouts circle {
+  fill: currentColor;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1.5;
+}
+.callouts polyline.halo {
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 3.6;
+}
+.callouts .ink { color: var(--map-ink); }
+.callouts .sign { color: var(--red); }
+.callouts .ended { color: var(--ended); }
+.callouts .worst { color: var(--u4); }
+.callouts .action { color: var(--map-action); }
+.callout {
+  position: absolute;
+  width: max-content; /* capped in script at CALLOUT_W, which the map's side room is sized from */
+  padding: 3px 7px;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  border-bottom: 1.5px solid currentColor;
+  font: 600 12px/1.3 var(--ui);
+}
+.callout b {
+  display: block;
+  font-weight: 600;
+  color: var(--map-ink);
+}
+.callout.ended b {
+  color: var(--map-ink-3);
+}
+.callout small {
+  display: block;
+  font: 400 11px/1.3 var(--ui);
+  color: var(--map-ink-3);
+}
+.callout p {
+  margin: 2px 0 0;
+  font: 400 11px/1.35 var(--ui);
+  color: var(--map-ink);
+}
 
 /* ---------- band: run plate and its details ---------- */
 .platewrap {
@@ -254,8 +318,30 @@ button.runplate:active {
 .heatkey i {
   flex: none;
   width: 22px;
-  height: 3px;
-  background: linear-gradient(90deg, var(--yellow), var(--orange), var(--red));
+  height: 14px;
+  /* the map's criss-cross, light to deep */
+  background:
+    repeating-linear-gradient(45deg, var(--heat) 0 1.5px, transparent 1.5px 5px),
+    repeating-linear-gradient(-45deg, var(--heat) 0 1.5px, transparent 1.5px 5px),
+    linear-gradient(90deg, color-mix(in srgb, var(--heat) 15%, transparent), color-mix(in srgb, var(--heat) 45%, transparent));
+}
+.heatkey.view i {
+  background:
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.35) 0 1.5px, transparent 1.5px 5px),
+    linear-gradient(90deg, var(--u2), var(--u3), var(--red));
+}
+.mapfoot .heatbtn {
+  font: inherit;
+  color: var(--ink);
+  padding: var(--space-2xs) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  background: var(--color-paper-3);
+  cursor: pointer;
+}
+.mapfoot .heatbtn[aria-pressed='true'] {
+  color: #fff;
+  border-color: var(--heat);
+  background: var(--heat);
 }
 /* how upset shows on the map: home rings and street colour, four steps each */
 .ukey {

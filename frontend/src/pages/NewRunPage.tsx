@@ -19,11 +19,13 @@ import {
 } from '../api';
 import { go } from '../router';
 import { useHealth } from '../lib/health';
-import { placeAtTile, placesById, straightRun, xyOf } from '../lib/geometry';
+import { placeAtTile, placesById, straightRun, tilesOf, xyOf } from '../lib/geometry';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ChoiceCards, ErrText, Field, Note, Segmented, Stepper, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
-import EditorMap from '../newrun/EditorMap';
+import EditorMap, { EDIT_CHOICES } from '../newrun/EditorMap';
+import { brushProblem, mergeStroke, type BuildKind } from '../newrun/brush';
+import { PALETTE } from '../lib/town3d';
 import DisruptionItem from '../newrun/DisruptionItem';
 import {
   NEW_DISRUPTION,
@@ -39,7 +41,6 @@ import {
   type DraftDisruption,
 } from '../newrun/draft';
 import { carryOver, closureFrom, spotProblem } from '../newrun/rules';
-import { tilesOf } from '../lib/town';
 import '../styles/newrun.css';
 
 type Tool = 'select' | 'edit' | DisruptionKind;
@@ -51,6 +52,14 @@ const TOOLS: { value: Tool; label: string }[] = [
   { value: 'edit', label: 'Edit map' },
 ];
 const MAX_EDITS = 200;
+// traffic-only residents on a new run from this page: a busier town to watch (the API's own default stays the
+// research setting)
+const NEW_RUN_TRAFFIC = 60;
+const TOO_MANY = `A town takes at most ${MAX_EDITS} edits. Reset the map or undo some.`;
+// each build tool's swatch: the colour its tiles read as on the 3D town (a building's roof)
+const R = PALETTE.roof;
+const SWATCH: Record<BuildKind, number> = { home: R.home[0], work: R.work[0], shop: R.shop[0], civic: R.civic[0], park: PALETTE.park, road: PALETTE.road, empty: PALETTE.ground };
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 const NO_SETTINGS = 'Couldn’t load the town’s settings. Check the simulator is running, then reload.';
 
@@ -98,10 +107,18 @@ export default function NewRunPage({ from }: { from: string | null }) {
   // The block lifted in the map editor, with its picker open.
   const [lifted, setLifted] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
+  // The build tool held in the map editor, and the edit lists from before each change, for Undo.
+  const [brush, setBrush] = useState<BuildKind | null>(null);
+  const [history, setHistory] = useState<MapEdit[][]>([]);
   // Steps 2 and 3 have working defaults, so they tick only once the user has acted on them (or copied a run).
   const [touched, setTouched] = useState({ who: !!from, town: !!from });
   const [server, setServer] = useState<ServerError | null>(null);
   const nextKey = useRef(1);
+  // The town as the last applied edit left it, even before the page re-renders, so a queued stroke builds on it.
+  const live = useRef({ map, draft });
+  live.current = { map, draft };
+  const strokes = useRef<{ stroke: MapEdit[]; done: string }[]>([]);
+  const inFlight = useRef(false);
 
   // The models (and the default spend limit), and the run to copy settings from.
   useEffect(() => {
@@ -143,7 +160,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   // Its own fill, so a limit typed before the models arrive cannot leave it unset.
   useEffect(() => {
     // an updater, so it keeps the limit the effect above may have just set in the same pass
-    if (models && draft && draft.traffic === null) setDraft((d) => (d && d.traffic === null ? { ...d, traffic: models.default_traffic } : d));
+    if (models && draft && draft.traffic === null) setDraft((d) => (d && d.traffic === null ? { ...d, traffic: NEW_RUN_TRAFFIC } : d));
   }, [models, draft]);
 
   useEffect(() => {
@@ -168,6 +185,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   const setList = (next: DraftDisruption[]) => update({ disruptions: next });
 
   // ---- placing on the map ----
+  const held = tool === 'edit' && moving === null ? brush : null;
   const kindNow: DisruptionKind | null = moving !== null ? (list[moving]?.kind ?? null) : tool === 'select' || tool === 'edit' ? null : tool;
   const why = useCallback(
     (tile: number): string | null => {
@@ -205,13 +223,15 @@ export default function NewRunPage({ from }: { from: string | null }) {
     setSelected(list.length);
     say(`${KIND_LABELS[kind]} ${list.length + 1} placed. Set its strength and timing in the list on the left.`);
   };
-  /** Change the map's edits to `next`, if the town stays valid; otherwise say why and keep the old map. */
-  const applyEdits = async (next: MapEdit[], done: string) => {
-    if (!map || !draft || editing) return;
+  /** Change the map's edits to `next`, if the town stays valid; otherwise say why and keep the old map. True if changed. */
+  const applyEdits = async (next: MapEdit[], done: string): Promise<boolean> => {
+    const { map, draft } = live.current;
+    if (!map || !draft) return false;
     setEditing(true);
     try {
       const m = await fetchMapFor({ map: { layout: draft.layout, seed: draft.town, edits: next.map((e) => [e.tile, e.kind]) } });
-      const { kept, dropped } = carryOver(map, m, list);
+      const { kept, dropped } = carryOver(map, m, draft.disruptions);
+      live.current = { map: m, draft: { ...draft, edits: next, disruptions: kept } };
       setMap(m);
       update({ edits: next, disruptions: kept });
       setTouched((t) => ({ ...t, town: true }));
@@ -219,16 +239,49 @@ export default function NewRunPage({ from }: { from: string | null }) {
       setSelected(null);
       setRefusal(null);
       say(dropped ? `${done} ${dropped} disruption${dropped === 1 ? ' was' : 's were'} left out because its spot changed.` : done);
+      return true;
     } catch (e) {
       setRefusal(plainError((e as Error).message));
+      return false;
     } finally {
       setEditing(false);
     }
   };
+  /** Apply a stroke on top of the edits as they stand (an earlier edit of the same tile is replaced) and keep the edits
+   *  from before for Undo. A stroke made while another is being checked waits its turn, so no quick click is lost. */
+  const change = async (stroke: MapEdit[], done: string) => {
+    strokes.current.push({ stroke, done });
+    if (inFlight.current) return;
+    inFlight.current = true;
+    try {
+      for (let s = strokes.current.shift(); s; s = strokes.current.shift()) {
+        const before = live.current.draft?.edits ?? [];
+        const next = mergeStroke(before, s.stroke);
+        if (next.length > MAX_EDITS) setRefusal(TOO_MANY);
+        else if (await applyEdits(next, s.done)) setHistory((h) => [...h, before]);
+      }
+    } finally {
+      inFlight.current = false;
+    }
+  };
   const pickKind = (kind: MapEdit['kind']) => {
-    if (lifted === null || !draft) return;
-    if (draft.edits.length >= MAX_EDITS) return setRefusal(`A town takes at most ${MAX_EDITS} edits. Reset the map or undo some.`);
-    void applyEdits([...draft.edits, { tile: lifted, kind }], 'Tile changed.');
+    if (lifted !== null) void change([{ tile: lifted, kind }], 'Tile changed.');
+  };
+  /** A brush stroke: one change for all its tiles. */
+  const paint = (tiles: number[]) => {
+    if (held) void change(tiles.map((tile) => ({ tile, kind: held })), `${tiles.length} tile${tiles.length === 1 ? '' : 's'} changed.`);
+  };
+  const brushWhy = useCallback(
+    (tile: number, stroke: ReadonlyMap<number, BuildKind>): string | null => {
+      if (!map || !held) return null;
+      const i = list.findIndex((d) => tilesOf(d, places).includes(tile));
+      if (i >= 0) return `${KIND_LABELS[list[i].kind]} ${i + 1} is on this tile. Move or remove it first, then edit the tile.`;
+      return brushProblem(map, held, tile, stroke);
+    },
+    [map, held, list, places],
+  );
+  const undo = async () => {
+    if (await applyEdits(history[history.length - 1] ?? draft!.edits.slice(0, -1), 'Last change undone.')) setHistory((h) => h.slice(0, -1));
   };
   const act = (tile: number) => {
     if (!map || !draft) return;
@@ -286,6 +339,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
   };
   const pickTool = (t: Tool) => {
     setTool(t);
+    setBrush(null);
     setPending(null);
     setMoving(null);
     setRefusal(null);
@@ -297,7 +351,8 @@ export default function NewRunPage({ from }: { from: string | null }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (lifted !== null) setLifted(null);
+      if (held) setBrush(null);
+      else if (lifted !== null) setLifted(null);
       else if (pending !== null || moving !== null) {
         setPending(null);
         setMoving(null);
@@ -314,6 +369,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
       const step = d.kind === 'road_closure' ? (pending === null ? 'Click where it should start.' : 'Now click where it ends.') : 'Click its new spot.';
       return { lead: `Moving ${KIND_LABELS[d.kind].toLowerCase()} ${moving + 1}.`, text: `${step} Esc to cancel.` };
     }
+    if (held) return { lead: 'Build:', text: 'click or drag to place. Hold the middle button to turn the town, right-drag to move it. Esc puts the tool down.' };
     if (tool === 'edit') return { lead: 'Edit map:', text: 'click a tile to lift it, then pick what it becomes. Esc to close.' };
     if (tool === 'select') return { lead: 'Pick a sign above', text: 'to place it, or click a sign on the map to edit it.' };
     if (tool === 'roadblock') return { lead: 'Roadblock:', text: 'click one road tile.' };
@@ -613,9 +669,10 @@ export default function NewRunPage({ from }: { from: string | null }) {
                 className="select"
                 value={draft.layout}
                 // other streets: disruptions placed on the old ones cannot carry over
-                onChange={(e) =>
-                  update({ layout: e.target.value, town: randomMix(), edits: [], disruptions: [], dropped: draft.disruptions.length })
-                }
+                onChange={(e) => {
+                  update({ layout: e.target.value, town: randomMix(), edits: [], disruptions: [], dropped: draft.disruptions.length });
+                  setHistory([]);
+                }}
               >
                 {STREET_PLANS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -717,6 +774,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
         {map && (
           <EditorMap
             map={map}
+            plan={`${draft.layout} ${draft.town}`}
             list={list}
             placing={kindNow !== null}
             pending={pending}
@@ -729,9 +787,12 @@ export default function NewRunPage({ from }: { from: string | null }) {
             lifted={lifted}
             onPick={pickKind}
             onClosePicker={() => setLifted(null)}
-            onCursor={(t) => setRefusal(kindNow ? why(t) : null)}
+            onCursor={(t) => setRefusal(kindNow ? why(t) : held ? brushWhy(t, new Map()) : null)}
             label="Town map. Pick a sign, then click a spot, or use the arrow keys and Enter."
             describedBy="nr-hint"
+            brush={held}
+            brushWhy={brushWhy}
+            onStroke={paint}
           />
         )}
 
@@ -747,12 +808,39 @@ export default function NewRunPage({ from }: { from: string | null }) {
               ))}
             </div>
           </section>
+          {tool === 'edit' && moving === null && (
+            <section className="sign white tools" aria-label="Build on the map">
+              <span className="lab">Build</span>
+              <div className="toolseg" role="group" aria-label="Build">
+                {EDIT_CHOICES.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    aria-pressed={brush === c.value}
+                    onClick={() => {
+                      setBrush(brush === c.value ? null : c.value);
+                      setLifted(null);
+                      setRefusal(null);
+                    }}
+                  >
+                    <span className="swatch" style={{ background: hex(SWATCH[c.value]) }} />
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           {(tool === 'edit' || draft.edits.length > 0) && (
             <section className="sign white editbar" aria-label="Map edits">
-              <button type="button" className="btn small" disabled={editing || draft.edits.length === 0} onClick={() => void applyEdits(draft.edits.slice(0, -1), 'Last edit undone.')}>
+              <button type="button" className="btn small" disabled={editing || draft.edits.length === 0} onClick={() => void undo()}>
                 Undo
               </button>
-              <button type="button" className="btn small" disabled={editing || draft.edits.length === 0} onClick={() => void applyEdits([], 'Map reset to the street plan.')}>
+              <button
+                type="button"
+                className="btn small"
+                disabled={editing || draft.edits.length === 0}
+                onClick={() => void applyEdits([], 'Map reset to the street plan.').then((ok) => ok && setHistory([]))}
+              >
                 Reset map
               </button>
             </section>

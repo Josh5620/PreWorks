@@ -966,6 +966,14 @@ a.guidesign:active {
   font: 400 var(--fs-label)/1.4 var(--ui);
   color: var(--ink-3);
 }
+/* a tooltip over the light 3D town takes the map's own dark ink, so its white text reads */
+.tip.map {
+  background: var(--map-ink);
+}
+.tip.map span {
+  color: rgba(255, 255, 255, 0.78);
+}
+/* the toast sits over the 3D town, on the app's dark paper */
 .toast {
   position: fixed;
   left: 50%;

@@ -2,7 +2,7 @@
 import { TILE_ROAD, type CityMap } from '../api';
 
 /** murmur3's fmix32: a well-spread unsigned 32-bit hash of an integer. */
-export function hash32(n: number): number {
+function hash32(n: number): number {
   let h = n | 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
