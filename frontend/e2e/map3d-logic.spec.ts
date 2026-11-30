@@ -47,7 +47,13 @@ test('the side follows the town centre when one is given', () => {
   const out = layoutCallouts([{ id: 'a', x: 300, y: 200, w: 80, h: 30 }], 800, 500, 16, 8, 200);
   expect(out[0].side).toBe('right');
 });
-test('no callouts, no output', () => expect(layoutCallouts([], 800, 500)).toEqual([]));
+test('no callout sits above the minimum top, even with its anchor up there', () => {
+  const items = Array.from({ length: 3 }, (_, i) => ({ id: String(i), x: 50, y: 10 + i, w: 90, h: 34 }));
+  const out = layoutCallouts(items, 800, 500, 16, 8, 400, 120).sort((a, b) => a.top - b.top);
+  expect(out[0].top).toBe(120);
+  for (let i = 1; i < out.length; i++) expect(out[i].top).toBeGreaterThanOrEqual(out[i - 1].top + 34 + 8);
+});
+test('no callouts, no output',() => expect(layoutCallouts([], 800, 500)).toEqual([]));
 
 test.describe('brush', () => {
   const t = (x: number, y: number) => y * 5 + x;

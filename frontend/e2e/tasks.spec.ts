@@ -621,6 +621,43 @@ test('a second stroke made while the first is still being checked is applied too
   await expect(page.locator('.townline')).toContainText('1 hand edit.');
 });
 
+test('the map can be edited from the keyboard', async ({ page, request }) => {
+  await page.goto('/#/new');
+  await expect(page.locator('.townline')).toContainText('buildings mix');
+  const map = await mapFor(request, page, await page.getByLabel('Street plan').inputValue());
+  const canvas = page.locator('canvas.mapcanvas');
+  await expect(canvas).toHaveAttribute('data-ready', '1');
+  const tool = (group: string, name: string) => page.getByRole('group', { name: group }).getByRole('button', { name, exact: true });
+  await tool('Tool', 'Edit map').click();
+  // the home nearest the middle, where the keyboard cursor starts
+  const [cx, cy] = [Math.floor(map.width / 2), Math.floor(map.height / 2)];
+  const far = (t: number) => Math.abs((t % map.width) - cx) + Math.abs(Math.floor(t / map.width) - cy);
+  const home = map.places.filter((p) => p.kind === 'home').sort((a, b) => far(a.building) - far(b.building))[0].building;
+  const [dx, dy] = [(home % map.width) - cx, Math.floor(home / map.width) - cy];
+  const homes = await homesNow(page);
+  await canvas.focus();
+  for (let k = 0; k < Math.abs(dx); k++) await page.keyboard.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
+  for (let k = 0; k < Math.abs(dy); k++) await page.keyboard.press(dy > 0 ? 'ArrowDown' : 'ArrowUp');
+  // no build tool: Enter lifts the tile and opens its picker, focus on its first choice
+  await page.keyboard.press('Enter');
+  const picker = page.getByRole('group', { name: 'Change this tile to' });
+  await expect(picker.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(picker.getByRole('button', { name: 'Home' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // Shop
+  await expect(page.locator('.townline')).toContainText('1 hand edit.');
+  expect(await homesNow(page)).toBe(homes - 1);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.townline')).not.toContainText('hand edit');
+  // with a build tool held, Enter paints the tile under the cursor, which stays where it was
+  await tool('Build', 'Shop').click();
+  await canvas.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.toast')).toHaveText('1 tile changed.');
+  await expect(page.locator('.townline')).toContainText('1 hand edit.');
+  expect(await homesNow(page)).toBe(homes - 1);
+});
+
 test('the look holds offline, upright and quiet', async ({ page }) => {
   const outside: string[] = [];
   page.on('request', (r) => {

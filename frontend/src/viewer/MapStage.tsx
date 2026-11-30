@@ -5,7 +5,7 @@ import { disruptionTitle, streetNear } from '../lib/names';
 import { areaTiles, disruptionAt, isActive, placeAtTile, placesById, signTiles, xyOf } from '../lib/geometry';
 import { moversAt } from '../lib/movers';
 import { streetsToName } from '../lib/streetLabels';
-import { NoWebGL, TownScene, type Insets, type SignState } from '../lib/town3d';
+import { NO_WEBGL_TEXT, NoWebGL, TownScene, type Insets, type SignState } from '../lib/town3d';
 import { homeUpsetOf, streetHeat } from '../lib/upset';
 import Callouts, { withGutters, type CalloutItem } from '../ui/Callouts';
 
@@ -82,6 +82,7 @@ export default function MapStage(props: Props) {
     s.canvas.className = 'mapcanvas';
     s.canvas.tabIndex = -1;
     s.canvas.setAttribute('role', 'img');
+    s.onGone = setNoGL;
     setScene(s);
     return () => {
       setScene(null);
@@ -319,12 +320,18 @@ export default function MapStage(props: Props) {
           } else setOpen(place && place.place_id !== open ? place.place_id : null);
         }}
       >
-        {noGL && <p className="hintsign bad">This computer can't show the 3D map. Try another browser or update the graphics driver.</p>}
+        {noGL && (
+          <p className="hintsign bad" style={{ margin: `${insets.top}px auto 0` }}>
+            {NO_WEBGL_TEXT}
+          </p>
+        )}
       </div>
-      {/* the labels keep clear of the map's foot */}
-      <div className="maphost" style={{ bottom: insets.bottom, pointerEvents: 'none' }}>
-        <Callouts items={items} scene={scene} />
-      </div>
+      {/* the labels keep clear of the map's foot and top */}
+      {!noGL && (
+        <div className="maphost" style={{ bottom: insets.bottom, pointerEvents: 'none' }}>
+          <Callouts items={items} scene={scene} top={insets.top} />
+        </div>
+      )}
       {open !== null && places.has(open) && card()}
       {tip && (
         <div className="tip map" style={{ left: tip.x + 14, top: tip.y - 46 }}>

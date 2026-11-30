@@ -24,7 +24,7 @@ import { linePoints, niceMax } from '../lib/chart';
 import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { placesById, signTiles } from '../lib/geometry';
-import { NoWebGL } from '../lib/town3d';
+import { NO_WEBGL_TEXT, NoWebGL } from '../lib/town3d';
 import { renderStill } from '../lib/town3d/still';
 import { useSize } from '../lib/useSize';
 import { facts, madeText, strengthWord } from '../lib/words';
@@ -44,6 +44,8 @@ function StreetMap({ map, streets, signs }: { map: CityMap; streets: RunReport['
   const [noGL, setNoGL] = useState(false);
   const { w } = useSize(() => box.current);
   const h = w ? (w * map.height) / map.width : 0;
+  // keyed on content: the page hands over new but equal lists on every render (and polls while the analysis is written)
+  const key = JSON.stringify([streets, signs]);
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !w) return;
@@ -90,12 +92,12 @@ function StreetMap({ map, streets, signs }: { map: CityMap; streets: RunReport['
       ctx.fillText(String(i + 1), x, y + 0.5);
     });
     canvas.dataset.ready = '1';
-  }, [map, streets, signs, w, h]);
+  }, [map, key, w, h]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = `Map of the town with the ${streets.length} most impacted streets drawn and numbered: ${streets.map((s, i) => `${i + 1}, ${s.name}`).join('; ')}.`;
   return (
     <div className="rmap" ref={box} style={{ aspectRatio: `${map.width} / ${map.height}` }}>
       <canvas ref={canvasRef} role="img" aria-label={label} hidden={noGL} />
-      {noGL && <p className="hintsign bad">This computer can't show the 3D map.</p>}
+      {noGL && <p className="hintsign bad">{NO_WEBGL_TEXT}</p>}
     </div>
   );
 }

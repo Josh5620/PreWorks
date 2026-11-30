@@ -11,19 +11,20 @@ const crosses = (a: CalloutOut, b: CalloutOut) => {
 };
 
 /** Stack labels in columns down the left and right edges, nearest their anchors, never overlapping. A label goes to
- *  the side its anchor is on, measured from `centre` (the town's middle on screen; the canvas middle by default). */
-export function layoutCallouts(items: CalloutIn[], width: number, height: number, margin = 16, gap = 8, centre = width / 2): CalloutOut[] {
+ *  the side its anchor is on, measured from `centre` (the town's middle on screen; the canvas middle by default). No
+ *  label sits above `minTop`, the foot of whatever covers the top of the map. */
+export function layoutCallouts(items: CalloutIn[], width: number, height: number, margin = 16, gap = 8, centre = width / 2, minTop = 0): CalloutOut[] {
   const place = (col: CalloutIn[], side: 'left' | 'right'): CalloutOut[] => {
     // Downward pass: each box sits at its anchor, pushed down past the one above.
     const tops: number[] = [];
-    col.forEach((c, k) => tops.push(Math.max(c.y - c.h / 2, k ? tops[k - 1] + col[k - 1].h + gap : 0, 0)));
+    col.forEach((c, k) => tops.push(Math.max(c.y - c.h / 2, k ? tops[k - 1] + col[k - 1].h + gap : 0, minTop)));
     // Upward pass: pull back from the bottom edge; skipped when the column is taller than the height.
     const up = [...tops];
     for (let k = col.length - 1; k >= 0; k--) {
       const limit = k === col.length - 1 ? height : up[k + 1] - gap;
       up[k] = Math.min(up[k], limit - col[k].h);
     }
-    const final = col.length && up[0] >= 0 ? up : tops;
+    const final = col.length && up[0] >= minTop ? up : tops;
     return col.map((c, k) => {
       const left = side === 'left' ? margin : width - margin - c.w;
       const edge = side === 'left' ? left + c.w : left;

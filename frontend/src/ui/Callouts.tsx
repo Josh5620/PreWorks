@@ -23,8 +23,9 @@ export interface CalloutItem {
   anchor: () => [number, number] | null;
 }
 
-export default function Callouts(props: { items: CalloutItem[]; scene: TownScene | null }) {
-  const { items, scene } = props;
+/** `top`: the highest a label may sit, below whatever overlays the map's top (the New run tool rows, say). */
+export default function Callouts(props: { items: CalloutItem[]; scene: TownScene | null; top?: number }) {
+  const { items, scene, top = 0 } = props;
   const root = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -40,7 +41,7 @@ export default function Callouts(props: { items: CalloutItem[]; scene: TownScene
         boxes[i].style.visibility = marks[i].style.visibility = a ? '' : 'hidden';
         if (a) ins.push({ id: it.id, x: a[0], y: a[1], w: boxes[i].offsetWidth, h: boxes[i].offsetHeight });
       });
-      for (const o of layoutCallouts(ins, el.clientWidth, el.clientHeight, CALLOUT_MARGIN, 8, scene.centreX())) {
+      for (const o of layoutCallouts(ins, el.clientWidth, el.clientHeight, CALLOUT_MARGIN, 8, scene.centreX(), top)) {
         const i = index.get(o.id)!;
         boxes[i].style.left = `${o.left}px`;
         boxes[i].style.top = `${o.top}px`;
@@ -53,7 +54,7 @@ export default function Callouts(props: { items: CalloutItem[]; scene: TownScene
     };
     lay();
     return scene.onFrame(lay);
-  }, [items, scene]);
+  }, [items, scene, top]);
 
   return (
     <div ref={root} className="callouts" aria-hidden="true">

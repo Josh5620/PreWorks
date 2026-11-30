@@ -908,12 +908,13 @@ a.guidesign:hover {
 .tip.map span {
   color: rgba(255, 255, 255, 0.78);
 }
+/* the toast often sits over the light 3D town, so it takes the map's dark ink like the map tooltip */
 .toast {
   position: fixed;
   left: 50%;
   bottom: 28px;
   transform: translateX(-50%);
-  background: var(--ink);
+  background: var(--map-ink);
   color: #fff;
   border-radius: 6px;
   padding: 12px 16px;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConfigDisruption } from '../api';
 import { isActive, placesById, signTiles } from '../lib/geometry';
 import type { WorstMoment } from '../lib/peek';
-import { NoWebGL } from '../lib/town3d';
+import { NO_WEBGL_TEXT, NoWebGL } from '../lib/town3d';
 import { renderStill } from '../lib/town3d/still';
 import { homeUpsetOf, streetHeat } from '../lib/upset';
 import { useSize } from '../lib/useSize';
@@ -15,6 +15,9 @@ export default function MiniTown({ moment, disruptions, label }: { moment: Worst
   const { w } = useSize(() => box.current);
   const [noGL, setNoGL] = useState(false);
   const places = useMemo(() => placesById(map), [map]);
+  // keyed on content: a page that polls hands over an equal but new list every time, and each redraw is a full scene
+  const disKey = JSON.stringify(disruptions);
+  const signs = useMemo(() => disruptions, [disKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const h = w ? (w * map.height) / map.width : 0;
   useEffect(() => {
@@ -29,7 +32,7 @@ export default function MiniTown({ moment, disruptions, label }: { moment: Worst
       {
         homeUpset: agents && homes ? homeUpsetOf(agents, homes) : undefined,
         heat: agents ? streetHeat(frame, agents.length) : undefined,
-        signs: tick === null ? [] : disruptions.filter((d) => isActive(d, tick)).map((d) => ({ tiles: signTiles(d, places), kind: d.kind, state: 'on' as const })),
+        signs: tick === null ? [] : signs.filter((d) => isActive(d, tick)).map((d) => ({ tiles: signTiles(d, places), kind: d.kind, state: 'on' as const })),
       },
       w,
       h,
@@ -45,12 +48,12 @@ export default function MiniTown({ moment, disruptions, label }: { moment: Worst
     canvas.height = image.height;
     canvas.getContext('2d')!.drawImage(image, 0, 0);
     canvas.dataset.ready = '1';
-  }, [map, tick, agents, homes, frame, disruptions, places, w, h]);
+  }, [map, tick, agents, homes, frame, signs, places, w, h]);
 
   return (
     <div className="minitown" ref={box} style={{ aspectRatio: `${map.width} / ${map.height}` }}>
       <canvas ref={canvasRef} role="img" aria-label={label} data-tick={tick ?? ''} hidden={noGL} />
-      {noGL && <p className="hintsign bad">This computer can't show the 3D map.</p>}
+      {noGL && <p className="hintsign bad">{NO_WEBGL_TEXT}</p>}
     </div>
   );
 }

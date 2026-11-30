@@ -12,6 +12,9 @@ import { PALETTE as P } from './palette';
 
 export type DragMode = 'look' | 'tool';
 
+/** The one wording every map shows when it cannot draw the town. */
+export const NO_WEBGL_TEXT = "This computer can't show the 3D map. Try another browser or update the graphics driver.";
+
 export class NoWebGL extends Error {
   constructor() {
     super('This computer could not start 3D drawing (WebGL).');
@@ -45,6 +48,8 @@ export class TownScene {
   readonly canvas: HTMLCanvasElement;
   /** Dev builds only: for forcing a context loss from the console. */
   __debugRenderer?: THREE.WebGLRenderer;
+  /** Live maps: told true when the drawing context has been gone for 3 s (the canvas is hidden), false when it is back. */
+  onGone?: (gone: boolean) => void;
 
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -78,6 +83,7 @@ export class TownScene {
   private dragging = false;
   private dirty = true;
   private last = 0;
+  private lostTimer = 0;
 
   constructor(
     private host: HTMLElement,
@@ -101,8 +107,8 @@ export class TownScene {
       host.prepend(this.canvas);
     }
     if (import.meta.env.DEV) this.__debugRenderer = r;
-    // test hook: the browser tests click a tile at a point that picks back to it
-    (this.canvas as HTMLCanvasElement & { townPoint?: (tile: number) => [number, number] | null }).townPoint = (t) => this.townPoint(t);
+    // test hook: the browser tests click a tile at a point that picks back to it (live maps only: a still's canvas is shared)
+    if (!this.shared) (this.canvas as HTMLCanvasElement & { townPoint?: (tile: number) => [number, number] | null }).townPoint = (t) => this.townPoint(t);
 
     this.geos = {
       box: new THREE.BoxGeometry(1, 1, 1),
@@ -165,13 +171,14 @@ export class TownScene {
     this.dirty = true;
   };
 
-  setMap(map: CityMap): void {
+  /** keepView: the same town with edits, so the camera stays put even if never moved (the builder's next stroke lands
+   *  where the person aims). Otherwise a new town, or an untouched view, is fitted again. */
+  setMap(map: CityMap, opts: { keepView?: boolean } = {}): void {
     const prev = this.map;
     this.map = map;
     this.build();
     this.setMovers(...this.lastMovers); // the town's centre moved
-    // A new town (or an untouched view) is fitted again; edits to the same town keep the camera.
-    if (!prev || prev.width !== map.width || prev.height !== map.height || !this.moved) this.resetView();
+    if (!prev || prev.width !== map.width || prev.height !== map.height || (!this.moved && !opts.keepView)) this.resetView();
   }
 
   setDragMode(m: DragMode): void {
@@ -194,7 +201,6 @@ export class TownScene {
     this.invalidate();
   }
 
-  /** Replace every data layer drawn on the town (heat, upset, signs, route, editor marks...). */
   /** Residents and cars (from moversAt) and the selected resident's id; call on every playback step. */
   setMovers(m: Mover[], selected: number | null): void {
     this.lastMovers = [m, selected];
@@ -202,6 +208,7 @@ export class TownScene {
     this.invalidate();
   }
 
+  /** Replace every data layer drawn on the town (heat, upset, signs, route, editor marks...). */
   setOverlays(o: Overlays): void {
     this.overlays = o;
     if (this.map) this.drawOverlays();
@@ -304,6 +311,7 @@ export class TownScene {
     this.observer.disconnect();
     this.controls.dispose();
     if (!this.shared) {
+      window.clearTimeout(this.lostTimer);
       this.canvas.removeEventListener('webglcontextlost', this.onLost);
       this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     }
@@ -351,9 +359,20 @@ export class TownScene {
     this.invalidate();
   };
 
-  private onLost = (e: Event) => e.preventDefault();
+  // preventDefault asks the browser to give the context back; if it never does, the map says so instead of going blank
+  private onLost = (e: Event) => {
+    e.preventDefault();
+    window.clearTimeout(this.lostTimer);
+    this.lostTimer = window.setTimeout(() => {
+      this.canvas.style.display = 'none';
+      this.onGone?.(true);
+    }, 3000);
+  };
 
   private onRestored = () => {
+    window.clearTimeout(this.lostTimer);
+    this.canvas.style.display = 'block';
+    this.onGone?.(false);
     if (this.map) this.build(false);
     this.invalidate();
   };

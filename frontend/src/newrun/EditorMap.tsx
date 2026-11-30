@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { KIND_LABELS, TILE_ROAD, type CityMap, type MapEdit } from '../api';
-import { disruptionAt, placeAtTile, placesById, tilesOf, xyOf } from '../lib/geometry';
+import { areaTiles, disruptionAt, placeAtTile, placesById, signTiles, tilesOf, xyOf } from '../lib/geometry';
 import { disruptionTitle } from '../lib/names';
 import { streetsToName } from '../lib/streetLabels';
-import { NoWebGL, TownScene, type Insets, type Square } from '../lib/town3d';
+import { NO_WEBGL_TEXT, NoWebGL, TownScene, type Insets, type Square } from '../lib/town3d';
 import Callouts, { withGutters, type CalloutItem } from '../ui/Callouts';
-import { areaTiles, signTiles } from '../lib/geometry';
 import type { BuildKind } from './brush';
 import type { DraftDisruption } from './draft';
 
@@ -23,6 +22,8 @@ const PICK_W = 150;
 
 interface Props {
   map: CityMap;
+  /** The street plan and building mix: while it stays the same, a new map is the same town edited and keeps the view. */
+  plan: string;
   list: DraftDisruption[];
   /** Whether a click places something (a tool is picked, or a disruption is being moved). */
   placing: boolean;
@@ -88,6 +89,7 @@ export default function EditorMap(p: Props) {
     s.canvas.className = 'mapcanvas';
     s.canvas.tabIndex = 0;
     s.canvas.setAttribute('role', 'application');
+    s.onGone = setNoGL;
     setScene(s);
     return () => {
       setScene(null);
@@ -95,7 +97,13 @@ export default function EditorMap(p: Props) {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => scene?.setMap(map), [scene, map]);
+  // an edit keeps the camera where it is, so the next stroke lands where it is aimed; a new plan is fitted
+  const shownPlan = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scene) return;
+    scene.setMap(map, { keepView: shownPlan.current === p.plan });
+    shownPlan.current = p.plan;
+  }, [scene, map]); // eslint-disable-line react-hooks/exhaustive-deps
   // the room round the town follows the page (the tool rows can grow after mount); a moved camera is left alone
   const { top, right, bottom, left } = p.insets;
   useEffect(() => scene?.setInsets(withGutters({ top, right, bottom, left })), [scene, top, right, bottom, left]);
@@ -108,7 +116,8 @@ export default function EditorMap(p: Props) {
   useEffect(() => {
     if (p.lifted !== null) pickerRef.current?.querySelector('button')?.focus();
   }, [p.lifted]);
-  useEffect(() => setCursor(null), [map]);
+  // the keyboard cursor stays put through edits; only a different town sends it back to the middle
+  useEffect(() => setCursor(null), [map.width, map.height, p.plan]);
   /** Throw the stroke being drawn away: nothing is applied and its ghosts go. */
   const drop = () => {
     strokeRef.current = null;
@@ -174,7 +183,7 @@ export default function EditorMap(p: Props) {
       out.push({
         id: `d${d.key}`,
         tone: 'sign',
-        title: `${i + 1} · ${KIND_LABELS[d.kind]}`,
+        title: `${i + 1}. ${KIND_LABELS[d.kind]}`,
         sub: title === KIND_LABELS[d.kind] ? undefined : title,
         anchor: spot(at[1] * map.width + at[0], d.kind === 'construction' ? undefined : 0.3),
       });
@@ -344,12 +353,18 @@ export default function EditorMap(p: Props) {
         onBlur={() => setFocused(false)}
         onKeyDown={onKey}
       >
-        {noGL && <p className="hintsign bad">This computer can't show the 3D map. Try another browser or update the graphics driver.</p>}
+        {noGL && (
+          <p className="hintsign bad" style={{ margin: `${p.insets.top}px auto 0` }}>
+            {NO_WEBGL_TEXT}
+          </p>
+        )}
       </div>
-      {/* the labels keep clear of the map's foot */}
-      <div className="maphost" style={{ bottom: p.insets.bottom, pointerEvents: 'none' }}>
-        <Callouts items={items} scene={scene} />
-      </div>
+      {/* the labels keep clear of the map's foot and the tool rows */}
+      {!noGL && (
+        <div className="maphost" style={{ bottom: p.insets.bottom, pointerEvents: 'none' }}>
+          <Callouts items={items} scene={scene} top={p.insets.top} />
+        </div>
+      )}
       {p.lifted !== null && picker()}
       {tip && (
         <div className="tip wide map" style={{ left: Math.min(window.innerWidth - 360, tip.x + 14), top: tip.y + 16 }}>

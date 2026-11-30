@@ -766,6 +766,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
         {map && (
           <EditorMap
             map={map}
+            plan={`${draft.layout} ${draft.town}`}
             list={list}
             placing={kindNow !== null}
             pending={pending}
