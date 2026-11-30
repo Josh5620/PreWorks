@@ -658,6 +658,74 @@ test('the map can be edited from the keyboard', async ({ page, request }) => {
   expect(await homesNow(page)).toBe(homes - 1);
 });
 
+test('a run on a hand-built town shows that town in the Viewer', async ({ page, request }) => {
+  // A short dead-end road painted out from town2's edge into empty ground, homes along one side.
+  const base: MapView = await (await request.get(`${API}/map?layout=town2&seed=1`)).json();
+  const W = base.width;
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= base.height ? -1 : base.tiles[y * W + x]);
+  let spur: { road: number[]; homes: number[] } | null = null;
+  for (let i = 0; i < base.tiles.length && !spur; i++) {
+    const x = i % W;
+    const y = Math.floor(i / W);
+    if (at(x, y) !== ROAD) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const clear = [1, 2, 3, 4].every((k) => at(x + dx * k, y + dy * k) === 0) && [1, 2, 3].every((k) => at(x + dx * k + dy, y + dy * k + dx) === 0);
+      if (!clear) continue;
+      spur = { road: [1, 2, 3].map((k) => (y + dy * k) * W + x + dx * k), homes: [1, 2, 3].map((k) => (y + dy * k + dx) * W + x + dx * k + dy) };
+      break;
+    }
+  }
+  if (!spur) throw new Error('no empty ground beside a road');
+  const edits = [...spur.road.map((tile) => ({ tile, kind: 'road' })), ...spur.homes.map((tile) => ({ tile, kind: 'home' }))];
+
+  // A roadblock on the first named street where it leaves the roads in one piece.
+  const built: CityMap = await (await request.post(`${API}/map/preview`, { data: { layout: 'town2', seed: 1, edits } })).json();
+  let runId: string | null = null;
+  for (const s of built.streets ?? []) {
+    const response = await request.post(`${API}/runs`, {
+      data: {
+        name: 'Hand-built town',
+        seed: 1,
+        map_layout: 'town2',
+        map_seed: 1,
+        map_edits: edits,
+        ticks: 8,
+        distance_rule: true,
+        disruptions: [{ kind: 'roadblock', tiles: [s.tiles[Math.floor(s.tiles.length / 2)]], severity: 0.8, start_tick: 0, duration: 8 }],
+      },
+    });
+    if (response.status() === 202) {
+      runId = (await response.json()).run_id;
+      break;
+    }
+  }
+  if (!runId) throw new Error('no roadblock the town accepts');
+  await expect
+    .poll(async () => (await (await request.get(`${API}/runs/${runId}`)).json()).status, { timeout: 60_000 })
+    .toBe('complete');
+
+  await page.goto(`/#/runs/${runId}`);
+  await expect(page.locator('canvas.mapcanvas[data-ready="1"]')).toBeVisible();
+  // the painted homes stand in the 3D town and open as homes
+  await clickTile(page, spur.homes[1]);
+  await expect(page.locator('.placecard')).toBeVisible();
+  await expect(page.locator('.placecard b')).toHaveText('Home');
+  await page.keyboard.press('Escape');
+
+  // pointing at the painted road names no street: it belongs to none
+  const labels = await page.locator('.callouts').innerText();
+  const road = (await Promise.all(spur.road.map(async (t) => ((await inView(page, t)) ? t : null)))).find((t) => t !== null);
+  if (road == null) throw new Error('the painted road is hidden');
+  const point = await page.locator('canvas.mapcanvas').evaluate((c, t) => {
+    const p = (c as HTMLCanvasElement & { townPoint: (t: number) => [number, number] | null }).townPoint(t)!;
+    const r = c.parentElement!.getBoundingClientRect();
+    return [r.x + p[0], r.y + p[1]];
+  }, road);
+  await page.mouse.move(point[0], point[1]);
+  await page.waitForTimeout(300);
+  expect(await page.locator('.callouts').innerText()).toBe(labels);
+});
+
 test('the look holds offline, upright and quiet', async ({ page }) => {
   const outside: string[] = [];
   page.on('request', (r) => {

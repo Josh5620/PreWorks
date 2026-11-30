@@ -199,4 +199,17 @@ test.describe('street names', () => {
     const { map, a, b, only } = await load(request);
     expect(streetsToName(map, [only(a)], only(b)).map((s) => s.name)).toEqual([a.name, b.name]);
   });
+  test('a road painted by hand belongs to no street, so pointing at it names nothing', async ({ request }) => {
+    const { map } = await load(request);
+    // a road tile with empty ground beyond it, painted one tile further out
+    const W = map.width;
+    const from = map.tiles.findIndex((t, i) => t === 1 && i % W > 0 && map.tiles[i - 1] === 0 && map.tiles[i - 2] === 0);
+    const painted = from - 1;
+    const edited: CityMap = await (
+      await request.post(`${API}/map/preview`, { data: { layout: 'town2', seed: 1, edits: [{ tile: painted, kind: 'road' }] } })
+    ).json();
+    expect(edited.tiles[painted]).toBe(1);
+    expect(edited.streets!.some((s) => s.tiles.includes(painted))).toBe(false);
+    expect(streetsToName(edited, [], painted)).toEqual([]);
+  });
 });
