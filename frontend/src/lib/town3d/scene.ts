@@ -160,6 +160,12 @@ export class TownScene {
         : { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
   }
 
+  /** New room round the town (a tool row grew, say). Refits only while the person has not moved the camera. */
+  setInsets(i: Insets): void {
+    this.insets = i;
+    if (this.map && !this.moved) this.resetView();
+  }
+
   setRaised(tile: number | null): void {
     if (tile === this.raised) return;
     this.raised = tile;

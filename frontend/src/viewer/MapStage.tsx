@@ -7,7 +7,7 @@ import { moversAt } from '../lib/movers';
 import { streetsToName } from '../lib/streetLabels';
 import { NoWebGL, TownScene, type Insets, type SignState } from '../lib/town3d';
 import { homeUpsetOf, streetHeat } from '../lib/upset';
-import Callouts, { CALLOUT_GUTTER, type CalloutItem } from '../ui/Callouts';
+import Callouts, { withGutters, type CalloutItem } from '../ui/Callouts';
 
 export type { Insets };
 
@@ -86,11 +86,11 @@ export default function MapStage(props: Props) {
     return m ? Math.floor(m.gy) * map.width + Math.floor(m.gx) : null;
   }, [callout, homes, places, mv, map]);
 
-  // one scene per mounted map; the insets are fixed per page, widened to the gutters so the label columns sit beside the town
+  // one scene per mounted map, its insets widened to the gutters so the label columns sit beside the town
   useEffect(() => {
     let s: TownScene;
     try {
-      s = new TownScene(hostRef.current!, { insets: { ...insets, left: Math.max(insets.left, CALLOUT_GUTTER), right: Math.max(insets.right, CALLOUT_GUTTER) } });
+      s = new TownScene(hostRef.current!, { insets: withGutters(insets) });
     } catch (e) {
       if (!(e instanceof NoWebGL)) throw e;
       setNoGL(true);
@@ -107,6 +107,9 @@ export default function MapStage(props: Props) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => scene?.setMap(map), [scene, map]);
+  // the room round the town follows the page (the tool rows can grow after mount); a moved camera is left alone
+  const { top, right, bottom, left } = insets;
+  useEffect(() => scene?.setInsets(withGutters({ top, right, bottom, left })), [scene, top, right, bottom, left]);
   useEffect(() => scene?.canvas.setAttribute('aria-label', label), [scene, label]);
   useEffect(() => scene?.setMovers(mv.movers, selected), [scene, mv, selected]);
   useEffect(() => {
@@ -341,7 +344,7 @@ export default function MapStage(props: Props) {
       </div>
       {open !== null && places.has(open) && card()}
       {tip && (
-        <div className="tip" style={{ left: tip.x + 14, top: tip.y - 46 }}>
+        <div className="tip map" style={{ left: tip.x + 14, top: tip.y - 46 }}>
           {tip.text}
           <span>{tip.sub}</span>
         </div>

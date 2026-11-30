@@ -5,7 +5,7 @@ import { disruptionTitle } from '../lib/names';
 import { streetsToName } from '../lib/streetLabels';
 import { tilesOf } from '../lib/town';
 import { NoWebGL, TownScene, type Insets, type Square } from '../lib/town3d';
-import Callouts, { CALLOUT_GUTTER, type CalloutItem } from '../ui/Callouts';
+import Callouts, { withGutters, type CalloutItem } from '../ui/Callouts';
 import { areaTiles, signTiles } from '../viewer/MapStage';
 import type { BuildKind } from './brush';
 import type { DraftDisruption } from './draft';
@@ -80,7 +80,7 @@ export default function EditorMap(p: Props) {
     let s: TownScene;
     const { insets } = p;
     try {
-      s = new TownScene(hostRef.current!, { insets: { ...insets, left: Math.max(insets.left, CALLOUT_GUTTER), right: Math.max(insets.right, CALLOUT_GUTTER) } });
+      s = new TownScene(hostRef.current!, { insets: withGutters(insets) });
     } catch (e) {
       if (!(e instanceof NoWebGL)) throw e;
       setNoGL(true);
@@ -97,6 +97,9 @@ export default function EditorMap(p: Props) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => scene?.setMap(map), [scene, map]);
+  // the room round the town follows the page (the tool rows can grow after mount); a moved camera is left alone
+  const { top, right, bottom, left } = p.insets;
+  useEffect(() => scene?.setInsets(withGutters({ top, right, bottom, left })), [scene, top, right, bottom, left]);
   useEffect(() => {
     scene?.canvas.setAttribute('aria-label', p.label);
     scene?.canvas.setAttribute('aria-describedby', p.describedBy);
@@ -107,11 +110,17 @@ export default function EditorMap(p: Props) {
     if (p.lifted !== null) pickerRef.current?.querySelector('button')?.focus();
   }, [p.lifted]);
   useEffect(() => setCursor(null), [map]);
-  // a stroke never outlives its tool
-  useEffect(() => {
+  /** Throw the stroke being drawn away: nothing is applied and its ghosts go. */
+  const drop = () => {
     strokeRef.current = null;
     setStroke(null);
-  }, [p.brush]);
+  };
+  // a stroke never outlives its tool, and the window losing focus mid-drag drops it
+  useEffect(drop, [p.brush]);
+  useEffect(() => {
+    window.addEventListener('blur', drop);
+    return () => window.removeEventListener('blur', drop);
+  }, []);
 
   const target = focused && cursor !== null ? cursor : hover;
   const refused = target === null ? null : p.brush ? p.brushWhy(target, stroke ?? NONE) : p.placing ? p.why(target) : null;
@@ -202,16 +211,17 @@ export default function EditorMap(p: Props) {
     strokeRef.current = s;
     setStroke(new Map(s.tiles));
   };
-  const onUp = () => {
+  /** Only a real release of the primary button applies the stroke. */
+  const onUp = (e: PointerEvent) => {
     const s = strokeRef.current;
-    if (!s) return;
-    strokeRef.current = null;
-    setStroke(null);
-    if (s.tiles.size) p.onStroke([...s.tiles.keys()]);
+    drop();
+    if (s && e.button === 0 && s.tiles.size) p.onStroke([...s.tiles.keys()]);
   };
   const onMove = (e: PointerEvent) => {
     if (!scene) return;
     setFocused(false);
+    // a stroke whose button is no longer down (its release was never seen) is dropped, not applied
+    if (strokeRef.current && !(e.buttons & 1)) drop();
     if (strokeRef.current) paintTo(e.clientX, e.clientY);
     // a held button without a stroke is a camera drag: nothing is pointed at
     else if (e.buttons) return setTip(null);
@@ -315,7 +325,8 @@ export default function EditorMap(p: Props) {
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
-        onPointerCancel={onUp}
+        onPointerCancel={drop}
+        onLostPointerCapture={drop}
         onPointerLeave={() => {
           setHover(null);
           setTip(null);
@@ -342,7 +353,7 @@ export default function EditorMap(p: Props) {
       </div>
       {p.lifted !== null && picker()}
       {tip && (
-        <div className="tip wide" style={{ left: Math.min(window.innerWidth - 360, tip.x + 14), top: tip.y + 16 }}>
+        <div className="tip wide map" style={{ left: Math.min(window.innerWidth - 360, tip.x + 14), top: tip.y + 16 }}>
           Can’t place here
           <span>{tip.text}</span>
         </div>

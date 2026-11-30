@@ -535,6 +535,18 @@ test('a builder can paint the town a stroke at a time, and undo it', async ({ pa
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.townline')).not.toContainText('hand edit');
 
+  // a stroke the browser cancels half way (a touch taken over, an alert) is thrown away, not applied
+  await tool('Build', 'Road').click();
+  const asked = previews;
+  await page.mouse.move(...points[0]);
+  await page.mouse.down();
+  await page.mouse.move(...points[1], { steps: 5 });
+  await canvas.evaluate((c) => c.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })));
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  expect(previews).toBe(asked);
+  await expect(page.locator('.townline')).not.toContainText('hand edit');
+
   // with a sign held, a right-drag turns the town and places nothing; a click with a 2 px wobble still places
   await tool('Tool', 'Roadblock').click();
   /** A road a roadblock may go on (closing it leaves the roads in one piece) that is in view, and its spot. */

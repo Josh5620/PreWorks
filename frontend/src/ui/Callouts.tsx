@@ -2,7 +2,7 @@
 // React renders the boxes; their places are set directly on every frame the scene draws, so rotating keeps them tidy.
 import { useLayoutEffect, useRef } from 'react';
 import { layoutCallouts, type CalloutIn } from '../lib/callouts';
-import type { TownScene } from '../lib/town3d';
+import type { Insets, TownScene } from '../lib/town3d';
 
 /** A label's widest box (the quote's title, "Resident 17 · Day 3, midday", just fits), the column's distance from the
  *  map's edge, and the room a column takes at each side. The map frames its built town between these fixed gutters
@@ -10,6 +10,8 @@ import type { TownScene } from '../lib/town3d';
 export const CALLOUT_W = 170;
 export const CALLOUT_MARGIN = 10;
 export const CALLOUT_GUTTER = CALLOUT_MARGIN + CALLOUT_W;
+/** A map's insets widened at the sides to the label gutters. */
+export const withGutters = (i: Insets): Insets => ({ ...i, left: Math.max(i.left, CALLOUT_GUTTER), right: Math.max(i.right, CALLOUT_GUTTER) });
 
 export interface CalloutItem {
   id: string;

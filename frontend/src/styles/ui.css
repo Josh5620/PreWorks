@@ -901,6 +901,13 @@ a.guidesign:hover {
   font: 400 var(--fs-label)/1.4 var(--mono);
   color: rgba(255, 255, 255, 0.7);
 }
+/* a tooltip over the light 3D town takes the map's own dark ink, so its white text reads */
+.tip.map {
+  background: var(--map-ink);
+}
+.tip.map span {
+  color: rgba(255, 255, 255, 0.78);
+}
 .toast {
   position: fixed;
   left: 50%;
