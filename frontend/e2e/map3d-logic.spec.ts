@@ -133,4 +133,22 @@ test.describe('movers', () => {
     expect(movers).toEqual([]);
     expect(indoors.get(7)).toBe(0);
   });
+  test('standing still keeps the heading from the tile before', () => {
+    const { movers } = moversAt(map, frame([[at(1, 1)], [at(2, 1)]]), [agents[0]], 1);
+    const m = movers[0];
+    expect([m.ux, m.uy]).toEqual([1, 0]);
+    expect(m.gx).toBeCloseTo(2.5);
+    expect(m.gy).toBeCloseTo(1.5 - 0.2);
+  });
+  test('step 59 and step 60 both sit at the step-59 tile, with no slide', () => {
+    const rows = Array.from({ length: 60 }, (_, k) => [k < 59 ? at(3, 1) : at(4, 1)]);
+    for (const step of [59, 60]) {
+      const { movers, indoors } = moversAt(map, { tick: 0, steps: rows }, [agents[0]], step);
+      expect(indoors.size).toBe(0);
+      expect(movers).toHaveLength(1);
+      expect([movers[0].ux, movers[0].uy]).toEqual([1, 0]);
+      expect(movers[0].gx).toBeCloseTo(4.5);
+      expect(movers[0].gy).toBeCloseTo(1.5 - 0.2);
+    }
+  });
 });
