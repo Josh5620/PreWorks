@@ -241,11 +241,12 @@ test.describe('heat over the run', () => {
     expect(heatRenderOrder({ heat: new Map() })).toBe(0);
     expect(heatRenderOrder({ heat: new Map(), heatMax: 4, dim: true })).toBe(WASH_ORDER + 1);
   });
-  test('steps scale to the busiest road so far', () => {
+  test('steps spread on a square-root scale of the busiest road, so a few jams do not push the rest to the lightest', () => {
     expect(scaledHeatStep(0, 9)).toBe(0);
-    expect(scaledHeatStep(3, 9)).toBe(1);
-    expect(scaledHeatStep(6, 9)).toBe(2);
-    expect(scaledHeatStep(7, 9)).toBe(3);
+    expect(scaledHeatStep(1, 9)).toBe(1);
+    expect(scaledHeatStep(2, 9)).toBe(2);
+    expect(scaledHeatStep(4, 9)).toBe(2);
+    expect(scaledHeatStep(5, 9)).toBe(3);
     expect(scaledHeatStep(1, 1)).toBe(3);
   });
 });

@@ -74,7 +74,7 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** Each kind's roof colour, as drawn in lib/town3d/buildings.ts. */
 const ROOF = { home: PALETTE.roof.home[0], shop: PALETTE.roof.shop[0], work: PALETTE.glass, civic: PALETTE.dome, park: PALETTE.park };
 
-/** The heat view's key: where everyone lost steps from day 1 to now, in thirds of the busiest road. */
+/** The heat view's key: where everyone lost steps from day 1 to now, scaled to the busiest road. */
 export function HeatKey() {
   return (
     <span className="ukt heatkey view">

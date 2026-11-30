@@ -73,9 +73,11 @@ export function heatShown(
   return last && last.t <= t ? { t: last.t, total: last.total, loading: true } : { t, total: null, loading: true };
 }
 
-/** Steps lost as none (0) or one of three steps, in thirds of the busiest road's count. */
+/** Steps lost as none (0) or one of three steps, in thirds of the square root of n against the busiest road's count,
+ *  so a few bad jams don't push every other road into the lightest step. */
 export function scaledHeatStep(n: number, max: number): 0 | 1 | 2 | 3 {
-  return n < 1 ? 0 : n <= max / 3 ? 1 : n <= (2 * max) / 3 ? 2 : 3;
+  const r = Math.sqrt(n / max);
+  return n < 1 ? 0 : r <= 1 / 3 ? 1 : r <= 2 / 3 ? 2 : 3;
 }
 
 /** Steps lost on a tile as none (0) or one of three heat steps: 1-2, 3-5, 6+ (drawn as deeper dark orange). */
