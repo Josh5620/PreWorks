@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { DECIDER_LABELS, KIND_LABELS, dayOf, plainRefs, runLabel, tickLabel, townFacts, type RunListItem } from '../api';
 import { mostUpsetQuote, useWorstMoment } from '../lib/peek';
 import { peakOf } from '../lib/upset';
-import { facts, madeText } from '../lib/words';
+import { madeText } from '../lib/words';
 import { href } from '../router';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, StatusBadge } from '../ui/kit';
@@ -18,15 +18,15 @@ export function RunFacts({ run, more = [] }: { run: RunListItem; more?: string[]
       <span className="signs" role="img" aria-label={kinds.length ? kinds.map((k) => KIND_LABELS[k]).join(', ') : 'No disruptions'}>
         {kinds.length ? kinds.map((k, i) => <SignIcon key={i} name={SIGN[k]} />) : 'No disruptions'}
       </span>
-      <span>
-        {facts([
-          `${run.config.n_agents ?? '?'} residents`,
-          `${days} day${days === 1 ? '' : 's'}`,
-          `residents seed ${run.config.seed ?? '?'}`,
-          ...townFacts(run.config),
-          ...more,
-        ])}
-      </span>
+      {[
+        `${run.config.n_agents ?? '?'} residents`,
+        `${days} day${days === 1 ? '' : 's'}`,
+        `residents seed ${run.config.seed ?? '?'}`,
+        ...townFacts(run.config),
+        ...more,
+      ].map((f, i) => (
+        <span key={i}>{f}</span>
+      ))}
     </span>
   );
 }
@@ -41,7 +41,7 @@ function Spark({ series, peak }: { series: [number, number][]; peak: number }) {
   const line = series.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t).toFixed(2)} ${y(v).toFixed(2)}`).join('');
   return (
     <div className="spark">
-      <div className="plot">
+      <div className="plot notebook">
         <svg viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
           <path className="area" d={`${line}L${x(series[series.length - 1][0])} 56L${x(series[0][0])} 56Z`} />
           <path className="line" d={line} vectorEffect="non-scaling-stroke" />
@@ -88,7 +88,7 @@ export default function RunPreview({ run, series, noIndex = false }: { run: RunL
         : null;
 
   return (
-    <section className="card preview" aria-label="Run preview">
+    <section className="entry preview" aria-label="Run preview">
       <header>
         <div className="top">
           <h2>{label}</h2>
@@ -104,6 +104,30 @@ export default function RunPreview({ run, series, noIndex = false }: { run: RunL
       </header>
 
       <figure>
+        <figcaption>
+          {peak !== null && worst !== null ? (
+            <span className="worst">
+              <span className="lab">Worst moment</span>
+              <span className="when">{tickLabel(peak)}</span>
+              <span className="fig">
+                <span className="lab">index</span>
+                <b className="reading">{worst}</b>
+                <span className="unit">of 100</span>
+              </span>
+            </span>
+          ) : live ? (
+            'Still running: the worst moment shows once it finishes.'
+          ) : noIndex && !ended ? (
+            <span className="err" role="alert">
+              <Icon name="alert" small />
+              <span>
+                <ErrText what="Couldn’t load this run’s index, so its worst moment is unknown." fix="Check the simulator is running, then reload this page." />
+              </span>
+            </span>
+          ) : (
+            (ended ?? 'Finding the worst moment…')
+          )}
+        </figcaption>
         {moment === 'failed' ? (
           <p className="err" role="alert">
             <Icon name="alert" small />
@@ -120,24 +144,6 @@ export default function RunPreview({ run, series, noIndex = false }: { run: RunL
         ) : (
           <div className="minitown loading" />
         )}
-        <figcaption>
-          {peak !== null && worst !== null ? (
-            <>
-              Worst moment: {tickLabel(peak)} · index <b>{worst}</b> of 100
-            </>
-          ) : live ? (
-            'Still running: the worst moment shows once it finishes.'
-          ) : noIndex && !ended ? (
-            <span className="err" role="alert">
-              <Icon name="alert" small />
-              <span>
-                <ErrText what="Couldn’t load this run’s index, so its worst moment is unknown." fix="Check the simulator is running, then reload this page." />
-              </span>
-            </span>
-          ) : (
-            (ended ?? 'Finding the worst moment…')
-          )}
-        </figcaption>
       </figure>
 
       {series && peak !== null && series.length > 1 && <Spark series={series} peak={peak} />}
@@ -154,7 +160,7 @@ export default function RunPreview({ run, series, noIndex = false }: { run: RunL
             <figure>
               <blockquote className="voice">“{plainRefs(quote.text, moment && moment !== 'failed' ? moment.map : null)}”</blockquote>
               <figcaption>
-                Resident {quote.agentId}, {tickLabel(quote.tick)}
+                <span className="who">Resident {quote.agentId}</span>, {tickLabel(quote.tick)}
               </figcaption>
             </figure>
           )}

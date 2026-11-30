@@ -20,7 +20,7 @@ export default function DisruptionList(p: Props) {
       {list.length === 0 ? (
         <p className="empty">This run has no disruptions.</p>
       ) : (
-        <ul>
+        <ul className="ruled">
           {list.map((d, i) => {
             const state = isActive(d, p.tick) ? 'On now' : p.tick < d.start_tick ? 'Not started' : 'Ended';
             return (

@@ -15,7 +15,7 @@ import { href } from '../router';
 import { linePoints, niceMax } from '../lib/chart';
 import { RUN_SLOTS, token } from '../lib/colour';
 import { useSize } from '../lib/useSize';
-import { facts, strengthWord } from '../lib/words';
+import { strengthWord } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Note } from '../ui/kit';
 import '../styles/report.css';
@@ -101,6 +101,17 @@ function PlansChart({ runs }: { runs: Compared[] }) {
   );
 }
 
+/** Short facts side by side, laid out with a gap rather than joined with dots. */
+function Facts({ parts, className }: { parts: string[]; className?: string }) {
+  return (
+    <span className={className ? `facts ${className}` : 'facts'}>
+      {parts.map((p, i) => (
+        <span key={i}>{p}</span>
+      ))}
+    </span>
+  );
+}
+
 function Pips({ n }: { n: number }) {
   return (
     <span className="pips" aria-hidden="true">
@@ -180,20 +191,22 @@ function NumbersTable({ runs }: { runs: Compared[] }) {
                     </td>
                   );
                 })}
-                {two && <td className="n num">{diff === null || diff === 0 ? '–' : `${diff > 0 ? '+' : '−'}${row.show(Math.abs(diff))}`}</td>}
+                {two && <td className={diff === null || diff === 0 ? 'n num' : diff < 0 ? 'n num diff better' : 'n num diff worse'}>{diff === null || diff === 0 ? '–' : `${diff > 0 ? '+' : '−'}${row.show(Math.abs(diff))}`}</td>}
               </tr>
             );
           })}
         </tbody>
       </table>
       <p className="tiny foot">
-        {facts([
-          'Lower is better on every row',
-          'Index out of 100',
-          'Upset means 5 or more out of 10',
-          'Time lost in steps, on days with a disruption',
-          ...(runs.length === 2 ? ['Difference: first run minus second'] : []),
-        ])}
+        <Facts
+          parts={[
+            'Lower is better on every row',
+            'Index out of 100',
+            'Upset means 5 or more out of 10',
+            'Time lost in steps, on days with a disruption',
+            ...(runs.length === 2 ? ['Difference: first run minus second'] : []),
+          ]}
+        />
       </p>
     </div>
   );
@@ -228,7 +241,7 @@ function RunBlock({ c, slot }: { c: Compared; slot: number }) {
                       <SignIcon name={SIGN[d.kind]} />
                       <span>
                         <b>{d.where ?? KIND_LABELS[d.kind]}</b>
-                        <span className="tiny">{facts([KIND_LABELS[d.kind], strengthWord(d.severity)])}</span>
+                        <Facts className="tiny" parts={[KIND_LABELS[d.kind], strengthWord(d.severity)]} />
                       </span>
                     </span>
                   </td>
@@ -249,7 +262,9 @@ function RunBlock({ c, slot }: { c: Compared; slot: number }) {
         <figure className="quote">
           <p className="tiny">The most upset resident who spoke</p>
           <blockquote className="voice">“{q.text}”</blockquote>
-          <figcaption className="tiny">{facts([`Resident ${q.agent_id}`, q.street, tickLabel(q.tick)].filter((x): x is string => !!x))}</figcaption>
+          <figcaption className="tiny">
+            <Facts parts={[`Resident ${q.agent_id}`, q.street, tickLabel(q.tick)].filter((x): x is string => !!x)} />
+          </figcaption>
         </figure>
       ) : (
         <p className="subtle">No resident spoke in this run.</p>
@@ -339,7 +354,7 @@ export default function ComparisonReportPage({ runIds }: { runIds: string[] }) {
   const runs = rep.runs;
   const slotOf = new Map(runs.map((c, i) => [c.run.run_id, i]));
   const nameOf = new Map(runs.map((c) => [c.run.run_id, labelOf(c)]));
-  const setup = facts([`${runs.length} runs`, `${Math.max(...runs.map((c) => daysOf(c.run.n_ticks)))} days`, `${runs[0].report.residents} residents`]);
+  const setup = [`${runs.length} runs`, `${Math.max(...runs.map((c) => daysOf(c.run.n_ticks)))} days`, `${runs[0].report.residents} residents`];
 
   let written: ReactNode;
   if (a)
@@ -405,7 +420,9 @@ export default function ComparisonReportPage({ runIds }: { runIds: string[] }) {
         <header className="rhead">
           <div className="rtitle">
             <h1>Comparison report</h1>
-            <p className="setup">{setup}</p>
+            <p className="setup">
+              <Facts parts={setup} />
+            </p>
             <p className="headline">{runs.map(labelOf).join(' against ')}</p>
           </div>
           <div className="ractions noprint">

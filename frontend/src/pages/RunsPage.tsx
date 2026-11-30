@@ -186,7 +186,16 @@ export default function RunsPage() {
       <div className="pagehead">
         <h1>Runs</h1>
         <span className="count">
-          {unloaded ? 'Not loaded' : runs === null ? 'Loading runs…' : `${listed} run${listed === 1 ? '' : 's'}${q ? ` · ${shown.length} shown` : ''}`}
+          {unloaded ? (
+            'Not loaded'
+          ) : runs === null ? (
+            'Loading runs…'
+          ) : (
+            <>
+              <span>{`${listed} run${listed === 1 ? '' : 's'}`}</span>
+              {q && <span>{`${shown.length} shown`}</span>}
+            </>
+          )}
         </span>
         {/* An empty list has its own way forward, the guide sign, so one filled button is enough. */}
         {!empty && (
@@ -295,7 +304,7 @@ export default function RunsPage() {
                         <span className="sk" style={{ width: 280, height: 10, marginTop: 8 }} />
                       </td>
                       <td>
-                        <span className="sk" style={{ width: 90, height: 22, borderRadius: 999 }} />
+                        <span className="sk" style={{ width: 90, height: 22 }} />
                       </td>
                       <td>
                         <span className="sk" style={{ width: 80, height: 12 }} />
@@ -430,7 +439,7 @@ export default function RunsPage() {
                         </td>
                         <td>
                           <div className="acts">
-                            <a className="btn small" href={href({ name: 'run', id: r.run_id })}>
+                            <a className="btn small quiet" href={href({ name: 'run', id: r.run_id })}>
                               {live ? 'Watch' : 'Open'}
                             </a>
                             <button

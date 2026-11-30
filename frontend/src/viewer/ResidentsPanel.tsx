@@ -184,7 +184,7 @@ function ResidentsPanel(p: Props) {
       <button
         key={`${d.agent_id}-${d.call_kind}`}
         type="button"
-        className="entry"
+        className="entry said"
         data-agent={d.agent_id}
         aria-label={`Resident ${d.agent_id} ${decisionText(d, p.map)}`}
         onClick={(e) => p.onSelect(d.agent_id, e.currentTarget)}
@@ -204,7 +204,7 @@ function ResidentsPanel(p: Props) {
           <h2 ref={heading} tabIndex={-1}>
             What residents said
           </h2>
-          <div className="when mono">{tickLabel(p.tick)}</div>
+          <div className="when">{tickLabel(p.tick)}</div>
         </div>
         {finder}
       </header>
@@ -271,7 +271,7 @@ function ResidentsPanel(p: Props) {
         <div className="react" key={`${r.tick}-${r.decision.call_kind}`}>
           <div className="top">
             {decisionText(r.decision, p.map).replace(/^./, (c) => c.toUpperCase())}
-            <span className="mono">
+            <span className="at">
               <button type="button" className="ticklink" onClick={() => p.onSeek(r.tick)}>
                 {tickLabel(r.tick)}
               </button>
@@ -288,12 +288,12 @@ function ResidentsPanel(p: Props) {
         </div>
       );
       body = (
-        <>
+        <div className="entry story">
           <h3 className="sub">
-            How upset they were<span className="mono">now {Math.round(now * 10)} of 10</span>
+            How upset they were<span className="num">now {Math.round(now * 10)} of 10</span>
           </h3>
           <svg
-            className="uchart"
+            className="uchart notebook"
             viewBox={`0 0 ${cw} ${ch}`}
             ref={chartBox}
             role="group"
@@ -359,13 +359,13 @@ function ResidentsPanel(p: Props) {
               );
             })}
           </svg>
-          <div className="uaxis mono" aria-hidden="true">
+          <div className="uaxis" aria-hidden="true">
             <span>Day 1</span>
             <span>10 of 10 at the top</span>
             <span>Day {Math.ceil(daysOf(p.nTicks))}</span>
           </div>
           <h3 className="sub">
-            Reactions so far<span className="mono">{past.length} of {past.length + future.length}</span>
+            Reactions so far<span className="num">{past.length} of {past.length + future.length}</span>
           </h3>
           {past.length ? past.map((r) => react(r, false)) : <p className="empty">No reactions yet at this moment.</p>}
           {future.length > 0 &&
@@ -385,7 +385,7 @@ function ResidentsPanel(p: Props) {
           {mems.length ? (
             mems.map((m) => (
               <div className="mem" key={m.memory_id}>
-                <b className="mono">{memoryLabel(m.kind, m.content)}</b>
+                <b>{memoryLabel(m.kind, m.content)}</b>
                 <span>{plainRefs(m.content, p.map)}</span>
               </div>
             ))
@@ -394,15 +394,15 @@ function ResidentsPanel(p: Props) {
           )}
           {later > 0 && <p className="more">{later} more memor{later === 1 ? 'y forms' : 'ies form'} later in the run</p>}
           <h3 className="sub">About this resident</h3>
-            <dl className="traits">
-              {detail.traits.map((t) => (
-                <div key={t.name}>
-                  <dt className="mono">{t.name}</dt>
-                  <dd>{t.value}</dd>
-                </div>
-              ))}
-            </dl>
-        </>
+          <dl className="traits">
+            {detail.traits.map((t) => (
+              <div key={t.name}>
+                <dt>{t.name}</dt>
+                <dd>{t.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       );
     }
   }

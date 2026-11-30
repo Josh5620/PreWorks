@@ -1,12 +1,17 @@
+/* Base: the sheet, the type and the few rules every screen shares. */
 /* page switch: a short cross-fade (view transitions), off for reduced motion */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 180ms;
 }
+/* the fade never eats a click: pointer events reach the new page underneath */
+::view-transition {
+  pointer-events: none;
+}
 /* the tab marker slides from the old tab to the new one */
 ::view-transition-group(navmark) {
   animation-duration: 250ms;
-  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  animation-timing-function: var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root),
@@ -15,7 +20,9 @@
     animation: none;
   }
 }
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -25,13 +32,18 @@ body,
 #root {
   height: 100%;
 }
+html,
+body {
+  overflow-x: clip;
+}
 html {
   font-synthesis: none;
+  scrollbar-color: var(--color-grid-strong) var(--color-paper);
 }
 body {
-  background: var(--ground);
+  background: var(--color-paper);
   color: var(--ink);
-  font: 400 var(--fs-body)/1.45 var(--ui);
+  font: 400 var(--fs-body)/1.5 var(--ui);
   caret-color: var(--action);
   -webkit-font-smoothing: antialiased;
 }
@@ -43,9 +55,29 @@ var,
 address {
   font-style: normal;
 }
+/* Heads: Host Grotesk 500, one weight, sentence case, tight. */
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.05;
+  color: var(--ink);
+}
+p {
+  text-wrap: pretty;
+}
 ::selection {
-  background: var(--action);
-  color: var(--on-action);
+  background: color-mix(in oklab, var(--color-accent) 25%, transparent);
+  color: var(--ink);
 }
 button,
 select,
@@ -60,42 +92,53 @@ button {
   cursor: pointer;
 }
 a {
-  color: var(--action);
-  text-underline-offset: 3px;
+  color: var(--ink);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  text-decoration-color: transparent;
 }
 :focus-visible {
-  outline: 2px solid var(--action);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
-  border-radius: 4px;
-}
-.band :focus-visible {
-  outline-color: var(--action-on-bar);
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--field) transparent;
+  scrollbar-color: var(--color-grid-strong) transparent;
 }
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--field);
-  border-radius: 8px;
+  background: var(--color-grid-strong);
 }
 .num {
   font-variant-numeric: tabular-nums;
 }
+/* what the simulation measured: a reading with its unit, a seed, a cost, an id */
 .mono {
   font-family: var(--mono);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+/* a single reading at display size: the loudest thing on a screen, in the text face with even figures */
+.reading {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: var(--fs-big);
+  letter-spacing: -0.03em;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 .sr {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 [hidden] {
@@ -107,7 +150,7 @@ svg.i {
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -128,4 +171,34 @@ svg.sign-icon {
 .app > main {
   flex: 1;
   min-height: 0;
+}
+
+/* Ruled list: a seam over it and between its rows, open on the ground. */
+.ruled {
+  border-top: var(--rule-hair) solid var(--line);
+}
+.ruled > * {
+  border-bottom: var(--rule-hair) solid var(--hair);
+}
+/* Seams: panels cut from one surface, parted by 1px seams; no boxes floating apart. */
+.seams {
+  display: grid;
+  gap: var(--rule-hair);
+  background: var(--color-rule);
+  border-block: var(--rule-hair) solid var(--color-rule);
+}
+.seams > * {
+  background: var(--color-paper);
+}
+/* The instrument grid: only under a chart of real data. */
+.notebook {
+  background:
+    linear-gradient(var(--color-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--color-paper-3);
+}
+/* The record in focus (the latest run, an open resident): one step up, a seam on its edge, nothing floating. */
+.entry {
+  background: var(--color-paper-2);
+  border-left: var(--rule-heavy) solid var(--color-accent);
 }

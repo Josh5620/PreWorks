@@ -241,7 +241,7 @@ export function Range({
         onChange={(e) => onChange(Number(e.target.value))}
       />
       <span className="rangeval">
-        {value.toFixed(2)} · {word(value)}
+        <span className="mono">{value.toFixed(2)}</span> <span>{word(value)}</span>
       </span>
     </div>
   );

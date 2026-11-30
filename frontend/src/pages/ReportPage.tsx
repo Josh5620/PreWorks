@@ -27,7 +27,7 @@ import { roadNeighbours } from '../lib/roads';
 import { placesById } from '../lib/geometry';
 import { drawSigns, drawTown, fitView, palette, prepCanvas } from '../lib/town';
 import { useSize } from '../lib/useSize';
-import { facts, madeText, strengthWord } from '../lib/words';
+import { madeText, strengthWord } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Note } from '../ui/kit';
 import '../styles/report.css';
@@ -155,12 +155,23 @@ function IndexChart({ values, nTicks, disruptions }: { values: number[]; nTicks:
         })}
         {values.length > 0 && (
           <>
-            <polyline points={pts} fill="none" stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
-            <circle cx={x(peak + 0.5)} cy={y(top)} r={4} fill="#fff" stroke={ink} strokeWidth={2} />
+            <polyline className="trace" points={pts} fill="none" stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
+            <circle cx={x(peak + 0.5)} cy={y(top)} r={4} fill={token('--color-sheet')} stroke={ink} strokeWidth={2} />
           </>
         )}
       </svg>
     </div>
+  );
+}
+
+/** Short facts side by side, laid out with a gap rather than joined with dots. */
+function Facts({ parts, className }: { parts: string[]; className?: string }) {
+  return (
+    <span className={className ? `facts ${className}` : 'facts'}>
+      {parts.map((p, i) => (
+        <span key={i}>{p}</span>
+      ))}
+    </span>
   );
 }
 
@@ -280,14 +291,14 @@ export default function ReportPage({ runId }: { runId: string }) {
   const ratings = new Map((a?.feasibility ?? []).map((r) => [r.disruption_id, r]));
   const overall = a && a.feasibility.length ? a.feasibility.reduce((s, r) => s + r.rating, 0) / a.feasibility.length : null;
   const decider = run.decider === 'live' ? `AI model ${run.model ?? ''}`.trim() : DECIDER_LABELS[run.decider];
-  const setup = facts([
+  const setup = [
     `${daysOf(run.n_ticks)} days`,
     `${rep.residents} residents`,
     `${rep.disruptions.length} disruption${rep.disruptions.length === 1 ? '' : 's'}`,
     decider,
     `seed ${run.config.seed ?? '?'}`,
     madeText(run.created_at),
-  ]);
+  ];
   // the street hit hardest, which the number cards below do not already say
   const top = rep.streets[0];
   // one upset home is not a street "hit hardest"
@@ -308,7 +319,9 @@ export default function ReportPage({ runId }: { runId: string }) {
       <header className="rhead">
         <div className="rtitle">
           <h1>{runLabel(run)}</h1>
-          <p className="setup">{setup}</p>
+          <p className="setup">
+            <Facts parts={setup} />
+          </p>
           {plainHeadline && <p className="headline">{plainHeadline}</p>}
         </div>
         <div className="ractions noprint">
@@ -509,7 +522,9 @@ export default function ReportPage({ runId }: { runId: string }) {
                 return (
                   <figure key={streets[i].name} className={picked === i ? 'quote on' : 'quote'}>
                     <blockquote className="voice">“{plainRefs(q.text, map)}”</blockquote>
-                    <figcaption className="tiny">{facts([`${i + 1}. ${streets[i].name}`, `Resident ${q.agent_id}`, tickLabel(q.tick)])}</figcaption>
+                    <figcaption className="tiny">
+                      <Facts parts={[`${i + 1}. ${streets[i].name}`, `Resident ${q.agent_id}`, tickLabel(q.tick)]} />
+                    </figcaption>
                   </figure>
                 );
               })}
@@ -543,7 +558,7 @@ export default function ReportPage({ runId }: { runId: string }) {
                       <SignIcon name={SIGN[d.kind]} />
                       <span>
                         <b>{titleOf(d.disruption_id)}</b>
-                        <span className="tiny">{facts([KIND_LABELS[d.kind], strengthWord(d.severity)])}</span>
+                        <Facts className="tiny" parts={[KIND_LABELS[d.kind], strengthWord(d.severity)]} />
                       </span>
                     </span>
                   </td>
@@ -560,11 +575,13 @@ export default function ReportPage({ runId }: { runId: string }) {
           </table>
         </div>
         <p className="tiny foot">
-          {facts([
-            residentsLabel(run.config),
-            'Reached: home, work or usual shops within reach of the disruption',
-            'upset means 5 or more out of 10',
-          ])}
+          <Facts
+            parts={[
+              residentsLabel(run.config),
+              'Reached: home, work or usual shops within reach of the disruption',
+              'upset means 5 or more out of 10',
+            ]}
+          />
         </p>
       </section>
       </article>

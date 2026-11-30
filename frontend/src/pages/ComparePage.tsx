@@ -17,7 +17,6 @@ import {
   type RunStatusResponse,
 } from '../api';
 import { href } from '../router';
-import { facts } from '../lib/words';
 import { RUN_SLOTS, token } from '../lib/colour';
 import { useHealth } from '../lib/health';
 import { useWorstMoment } from '../lib/peek';
@@ -62,11 +61,16 @@ function TownCard({ c, slot }: { c: CompareRun; slot: number }) {
   const moment = useWorstMoment(r.run_id, r.config, peak);
   const label = runLabel(r);
   return (
-    <div className="card town">
+    <div className={`town s${slot + 1}`}>
       <h3>
         <LineKey slot={slot} />
         <span>{label}</span>
       </h3>
+      <p className="fig">
+        <span className="lab">Average</span>
+        <b className="num">{c.summary.all.mean.toFixed(1)}</b>
+        <span className="unit">of 100</span>
+      </p>
       {moment === 'failed' ? (
         <p className="err" role="alert">
           <Icon name="alert" small />
@@ -80,7 +84,8 @@ function TownCard({ c, slot }: { c: CompareRun; slot: number }) {
         <div className="minitown loading" />
       )}
       <p className="cap">
-        Worst: {tickLabel(peak)} · {Math.round(c.summary.all.peak)} of 100
+        <span>Worst: {tickLabel(peak)}</span>
+        <span className="num">{Math.round(c.summary.all.peak)} of 100</span>
       </p>
     </div>
   );
@@ -100,6 +105,17 @@ function verdict(runs: CompareRun[]): string {
   if (d < TIE) return `Overall, ${runs.length === 2 ? 'the two runs were' : 'the runs were all'} about the same, ${runs.length === 2 ? 'both ' : ''}averaging ${m(hi)}.`;
   if (runs.length === 2) return `Overall, ${runLabel(asRun(hi))} was worse by ${d.toFixed(1)} points, averaging ${m(hi)} against ${m(lo)}.`;
   return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}, ${d.toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
+}
+
+/** The verdict as a reading: the gap between the highest and lowest average as shown,
+ *  signed as a diff of the later-picked run against the earlier one, so worse reads + and bad. */
+function lead(runs: CompareRun[]) {
+  const order = [...runs].sort((a, b) => b.summary.all.mean - a.summary.all.mean);
+  const hi = runs.indexOf(order[0]);
+  const lo = runs.indexOf(order[order.length - 1]);
+  const d = gapShown(order[0].summary.all.mean, order[order.length - 1].summary.all.mean);
+  const up = hi > lo;
+  return { d, up, a: up ? hi : lo, b: up ? lo : hi };
 }
 
 /** What else differs between the runs, besides their disruptions. */
@@ -235,7 +251,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                 const why = whyNot(r);
                 const slot = picked.indexOf(r.run_id);
                 return (
-                  <div key={r.run_id} className={why ? 'item off' : 'item'}>
+                  <div key={r.run_id} className={why ? 'item off' : slot >= 0 ? 'item on' : 'item'}>
                     <label className="check">
                       <input
                         type="checkbox"
@@ -257,7 +273,9 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                         </span>
                       ) : (
                         <span className="m" id={`why-${r.run_id}`}>
-                          {facts([deciderWord(r), `residents seed ${r.config.seed ?? '?'}`, `${daysOf(r.n_ticks)} days`])}
+                          <span>{deciderWord(r)}</span>
+                          <span>residents seed {r.config.seed ?? '?'}</span>
+                          <span>{daysOf(r.n_ticks)} days</span>
                         </span>
                       )}
                     </span>
@@ -298,9 +316,30 @@ export default function ComparePage({ initial }: { initial: string[] }) {
             <>
               <section className="verdict" aria-label="Verdict">
                 <span className="lab">Disruption index, averaged over the run</span>
+                {(() => {
+                  const g = lead(shown);
+                  const same = g.d < TIE;
+                  return (
+                    <div className={same ? 'gap same' : g.up ? 'gap bad' : 'gap ok'}>
+                      <b className="reading">{same ? '0.0' : `${g.up ? '+' : '−'}${g.d.toFixed(1)}`}</b>
+                      <span className="unit">points</span>
+                      <span className="pair">
+                        <span className="who">
+                          <LineKey slot={g.a} />
+                          <span>{runLabel(asRun(shown[g.a]))}</span>
+                        </span>
+                        <span>against</span>
+                        <span className="who">
+                          <LineKey slot={g.b} />
+                          <span>{runLabel(asRun(shown[g.b]))}</span>
+                        </span>
+                      </span>
+                    </div>
+                  );
+                })()}
                 <p>{verdict(shown)}</p>
                 <span className="sub">The index is how upset the whole town is, from 0 to 100.</span>
-                <span>
+                <span className="go">
                   <a className="btn" href={href({ name: 'compareReport', runs: picked })}>
                     <Icon name="report" small />
                     Comparison report
@@ -313,6 +352,14 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                 </Note>
               )}
               <Note>Before trusting a small difference, repeat each run with two or three other residents seeds and compare again.</Note>
+              <section className="towns" aria-labelledby="towns-title">
+                <h2 id="towns-title">The towns at their worst moments</h2>
+                <div className="grid" style={{ ['--n' as string]: shown.length }}>
+                  {shown.map((c, i) => (
+                    <TownCard key={c.run.run_id} c={c} slot={i} />
+                  ))}
+                </div>
+              </section>
               <section className="card chartcard" aria-labelledby="chart-title">
                 <header>
                   <h2 id="chart-title">Disruption index over the run</h2>
@@ -320,19 +367,11 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                     {shade ? (shade.length ? 'Shaded: when the disruptions were on' : 'No disruptions in these runs') : 'Disruptions differ between these runs, so they aren’t shaded'}
                   </span>
                 </header>
-                <div className="body">
+                <div className="body notebook">
                   <CompareChart runs={shown} shaded={shade} />
                 </div>
               </section>
-              <section className="towns" aria-labelledby="towns-title">
-                <h2 id="towns-title">The towns at their worst moments</h2>
-                <div className="grid">
-                  {shown.map((c, i) => (
-                    <TownCard key={c.run.run_id} c={c} slot={i} />
-                  ))}
-                </div>
-              </section>
-              <section className="card" aria-labelledby="side-title">
+              <section className="card register" aria-labelledby="side-title">
                 <header>
                   <h2 id="side-title">Side by side</h2>
                 </header>
@@ -375,9 +414,9 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                             </td>
                             <td className="n num">{s.mean.toFixed(1)}</td>
                             <td className="n num">{Math.round(s.peak)}</td>
-                            <td className="mono small">{tickLabel(s.peak_tick)}</td>
+                            <td>{tickLabel(s.peak_tick)}</td>
                             {other !== null && (
-                              <td className="n num">{gapShown(s.mean, other) >= TIE ? `+${gapShown(s.mean, other).toFixed(1)}` : '–'}</td>
+                              <td className={gapShown(s.mean, other) >= TIE ? 'n num up' : 'n num'}>{gapShown(s.mean, other) >= TIE ? `+${gapShown(s.mean, other).toFixed(1)}` : '–'}</td>
                             )}
                             <td>{deciderWord(r)}</td>
                             <td className="mono small">{r.config.seed ?? '?'}</td>

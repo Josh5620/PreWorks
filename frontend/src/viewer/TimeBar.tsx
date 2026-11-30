@@ -89,7 +89,7 @@ function TimeBar(p: Props) {
             <rect width="5" height="9" fill={token('--red')} />
           </pattern>
           <pattern id="ch-notyet" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" fill="#fff" />
+            <rect width="6" height="6" fill={token('--color-paper-3')} />
             <rect width="2" height="6" fill={ink} opacity=".08" />
           </pattern>
         </defs>
@@ -104,8 +104,8 @@ function TimeBar(p: Props) {
         ))}
         {p.index.length > 0 && (
           <>
-            <polygon points={`${cx(0)},${y(0)} ${pts} ${cx(p.index.length)},${y(0)}`} fill={token('--u2')} opacity={0.18} />
-            <polyline points={pts} fill="none" stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
+            <polygon points={`${cx(0)},${y(0)} ${pts} ${cx(p.index.length)},${y(0)}`} fill={token('--instrument')} opacity={0.14} />
+            <polyline points={pts} fill="none" stroke={token('--instrument')} strokeWidth={1.6} strokeLinejoin="round" />
           </>
         )}
         {p.done < p.nTicks && (
@@ -117,7 +117,7 @@ function TimeBar(p: Props) {
           </>
         )}
         {p.peak !== null && (
-          <circle cx={cx(p.peak + 0.5)} cy={y(p.index[p.peak] ?? 0)} r={4.5} fill="#fff" stroke={ink} strokeWidth={2} />
+          <circle cx={cx(p.peak + 0.5)} cy={y(p.index[p.peak] ?? 0)} r={4.5} fill={token('--color-paper-3')} stroke={token('--instrument')} strokeWidth={2} />
         )}
         {p.disruptions.map((d, k) => {
           const yy = TOP + LINE_H + 7 + k * 14;
@@ -126,7 +126,7 @@ function TimeBar(p: Props) {
           const title = disruptionTitle(p.map, d);
           return (
             <g key={k}>
-              <rect x={x1} y={yy} width={Math.max(2, x2 - x1)} height={8} rx={2} fill={fill[d.kind]} stroke={ink} strokeWidth={1} />
+              <rect x={x1} y={yy} width={Math.max(2, x2 - x1)} height={8} fill={fill[d.kind]} stroke={ink} strokeWidth={1} />
               {/* about 6.8 px a letter at 12 px */}
               {x2 + 12 + title.length * 6.8 < w && (
                 <text x={x2 + 6} y={yy + 8.5} className="strip-label">
@@ -204,12 +204,13 @@ function TimeBar(p: Props) {
               onClick={() => p.onJump(p.peak!)}
             >
               <SignIcon name="worst" />
-              Worst moment · {tickLabel(p.peak).replace('Day', 'day')}
+              <span>Worst moment</span>
+              <span>{tickLabel(p.peak).replace('Day', 'day')}</span>
             </button>
           )}
-          <span className="readout mono">
-            {tickLabel(p.tick)}
-            {isNight(p.tick) ? ' · everyone is home' : ''}
+          <span className="readout">
+            <span>{tickLabel(p.tick)}</span>
+            {isNight(p.tick) && <span> everyone is home</span>}
           </span>
         </div>
         <div
@@ -239,13 +240,13 @@ function TimeBar(p: Props) {
             {chart}
             <g transform={`translate(${playX},0)`}>
               <line x1={0} x2={0} y1={0} y2={h} stroke={token('--action')} strokeWidth={2} />
-              <rect x={-17} y={0} width={34} height={18} rx={4} fill={token('--action')} />
+              <rect x={-17} y={0} width={34} height={18} fill={token('--action')} />
               <text x={0} y={13} textAnchor="middle" className="tab">
                 {value === undefined ? '–' : Math.round(value)}
               </text>
             </g>
           </svg>
-          <div className="days mono" aria-hidden="true">
+          <div className="days" aria-hidden="true">
             {dayMarks(Math.ceil(daysOf(p.nTicks)), (span * 4) / p.nTicks, Math.ceil(daysOf(p.nTicks)) >= 100 ? 64 : 52, false)
               // "Day 1" is left-aligned and the rest are centred, so the label after it needs more room.
               .filter((d, i, all) => i === 0 || (cx((d - 1) * 4) - cx((all[i - 1] - 1) * 4) > (all[i - 1] === 1 ? 66 : 44)))

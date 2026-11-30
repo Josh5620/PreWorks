@@ -1,5 +1,8 @@
-/* The run viewer: the map with its time bar on the left, disruptions and residents in a column on the right.
-   .stage, .mapcanvas and .toprow are shared with New run; every Viewer layout rule sits under .stage.viewer. */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (graphite, square) · redesign: full · scope: app · screen: viewer */
+/* The run viewer: instrument readings in a seam-ruled column left of the map, the index trace under it on the deepest step,
+   and the residents' words as a trail in the side column. The open resident is the entry (one step up, amber edge).
+   .stage, .mapcanvas and .toprow are shared with New run; every Viewer rule sits under .stage.viewer, the band's run plate,
+   .panel or .placecard so nothing leaks onto other screens. */
 .stage {
   position: relative;
   height: calc(100vh - var(--band-h));
@@ -8,16 +11,19 @@
 }
 .stage.viewer {
   display: grid;
-  /* the town gets most of the screen: a narrow stat column left of it, a slim side column right */
-  grid-template-columns: 140px minmax(0, 1fr) clamp(320px, 23vw, 340px);
+  /* a ruled column of readings, the town, then the residents' words with room to read */
+  grid-template-columns: 176px minmax(0, 1fr) var(--side-w);
   grid-template-rows: minmax(0, 1fr) auto;
+  background: var(--color-paper);
 }
+/* the map, as painted, framed square on the deepest step */
 .stage.viewer > .mapcell {
   position: relative;
   grid-column: 2;
   grid-row: 1;
   min-width: 0;
   min-height: 0;
+  background: var(--color-paper-3);
 }
 .mapcanvas {
   position: absolute;
@@ -33,40 +39,44 @@
   min-width: 120px; /* never collapse to an empty box on a narrow screen */
 }
 button.runplate {
-  color: #fff;
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
+  min-height: 38px;
 }
 button.runplate:hover,
 button.runplate[aria-expanded='true'] {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-paper);
+  border-color: var(--color-muted);
 }
-.band .popover :focus-visible {
-  outline-color: var(--action);
+button.runplate:active {
+  background: var(--color-paper-3);
 }
 .rundetails {
-  top: calc(100% + 12px);
+  top: calc(100% + var(--space-sm));
   right: 0;
   width: 440px;
-  padding: 16px 18px 18px;
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
   color: var(--ink);
   display: grid;
-  gap: 14px;
+  gap: var(--space-md);
 }
 .rundetails .dhead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-sm);
 }
 .rundetails h2 {
-  font: 500 var(--fs-head)/1.25 var(--ui);
+  font: var(--display-weight) var(--fs-sub)/1.1 var(--display);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .rundetails .renamebox {
   display: flex;
-  gap: 8px;
+  gap: var(--space-xs);
   width: 100%;
 }
 .rundetails .renamebox .input {
@@ -75,12 +85,15 @@ button.runplate[aria-expanded='true'] {
 }
 .rundetails dl.details {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-sm) var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--line);
 }
 .rundetails dl.details > div {
   display: grid;
-  gap: 3px;
+  align-content: start;
+  gap: var(--space-2xs);
   min-width: 0;
 }
 .rundetails dl.details > .wide {
@@ -88,14 +101,14 @@ button.runplate[aria-expanded='true'] {
 }
 .rundetails dt {
   font: 500 var(--fs-label)/1.2 var(--ui);
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 .rundetails dd {
   font: 400 var(--fs-body)/1.4 var(--ui);
   overflow-wrap: anywhere;
 }
 .rundetails dd.mono {
-  font: 400 var(--fs-body)/1.4 var(--mono);
+  font: 400 var(--fs-label)/1.5 var(--mono);
 }
 .rundetails .dline {
   display: block;
@@ -103,10 +116,16 @@ button.runplate[aria-expanded='true'] {
 .rundetails .dacts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 4px;
-  border-top: 1px solid var(--divider);
-  padding-top: 14px;
+  gap: var(--space-xs);
+  padding-top: var(--space-md);
+  border-top: var(--rule-hair) solid var(--hair);
+}
+/* facts that used to be joined by middle dots: separate spans with a gap */
+.rundetails .parts,
+.placecard .parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-sm);
 }
 
 /* ---------- New run's top row of signs ---------- */
@@ -116,7 +135,7 @@ button.runplate[aria-expanded='true'] {
   right: 16px;
   top: 16px;
   display: flex;
-  gap: 12px;
+  gap: var(--space-sm);
   align-items: stretch;
   z-index: 6;
   pointer-events: none;
@@ -125,84 +144,101 @@ button.runplate[aria-expanded='true'] {
   pointer-events: auto;
 }
 
-/* ---------- the town now: a narrow column left of the map ---------- */
+/* ---------- the town now: a ruled column of figures left of the map ---------- */
 .statcol {
   grid-column: 1;
   grid-row: 1;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 14px 14px 12px;
+  padding: var(--space-lg) var(--space-md) var(--space-xl);
   min-height: 0;
   overflow: auto;
-  background: var(--paper);
-  border-right: 1px solid var(--hair);
+  background: var(--color-paper);
+  border-right: var(--rule-hair) solid var(--hair);
+}
+.statcol > * {
+  padding: var(--space-md) 0;
+  border-bottom: var(--rule-hair) solid var(--hair);
+}
+.statcol > :first-child {
+  padding-top: 0;
+  padding-bottom: var(--space-lg);
+}
+.statcol > :last-child {
+  border-bottom: 0;
 }
 .statcol .ix {
   display: grid;
-  gap: 4px;
+  gap: var(--space-sm);
 }
-.statcol .lab {
-  font: 500 var(--fs-label)/1.2 var(--ui);
-  color: var(--ink-2);
+.statcol .lab,
+.statcol dt {
+  font: 500 var(--fs-label)/1.25 var(--ui);
+  color: var(--ink-3);
 }
 .statcol .big {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-.statcol .big b {
-  font: 500 var(--fs-title)/1 var(--ui);
-  letter-spacing: -0.01em;
-}
-.statcol .big small,
-
-.statcol .err {
-  font-size: var(--fs-label);
-}
-.statcol .counts {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2xs);
+}
+/* the screen's one reading: the index, in the measured face, cool for the instrument */
+.statcol .big b.reading {
+  font-size: var(--fs-big);
+  color: var(--instrument);
+}
+.statcol .big small {
+  font: 500 var(--fs-label)/1 var(--ui);
+  color: var(--ink-3);
+}
+.statcol .err {
+  display: flex;
+  gap: var(--space-2xs);
+  font: 400 var(--fs-label)/1.4 var(--ui);
+  color: var(--ink-2);
 }
 .statcol .counts > div {
   display: grid;
-  gap: 2px;
-}
-.statcol dt {
-  font: 400 var(--fs-label)/1.3 var(--ui);
-  color: var(--ink-2);
+  gap: var(--space-xs);
 }
 .statcol dd {
-  font: 400 var(--fs-label)/1.3 var(--ui);
+  font: 500 var(--fs-label)/1 var(--ui);
   color: var(--ink-3);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .statcol dd b {
-  font: 500 var(--fs-body)/1 var(--ui);
+  font: 500 var(--fs-title)/1 var(--display);
+  letter-spacing: -0.02em;
   color: var(--ink);
+  margin-right: var(--space-2xs);
+}
+.statcol dd .num {
+  font-family: var(--display);
 }
 .statcol .when {
   display: grid;
-  gap: 2px;
+  gap: var(--space-2xs);
 }
 .statcol .when b {
-  font: 500 var(--fs-body)/1 var(--ui);
+  font: var(--display-weight) var(--fs-head)/1.1 var(--display);
+  letter-spacing: var(--tracking-display);
 }
 .statcol .when span {
-  font: 400 var(--fs-label)/1 var(--ui);
-  color: var(--ink-2);
+  font: 500 var(--fs-label)/1.25 var(--ui);
+  color: var(--ink-3);
 }
-/* the five kinds of building, as their slight cell tints */
+
+/* ---------- map key (in the menu under the map) ---------- */
+/* the five kinds of building, as their roof colours */
 .kindkey {
   display: grid;
-  gap: 5px;
+  gap: var(--space-2xs);
   font: 400 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-2);
 }
 .kindkey span {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-xs);
 }
 .kindkey i {
   width: 14px;
@@ -213,18 +249,18 @@ button.runplate[aria-expanded='true'] {
 .heatkey {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-xs);
 }
 .heatkey i {
+  flex: none;
   width: 22px;
   height: 3px;
-  border-radius: 2px;
   background: linear-gradient(90deg, var(--yellow), var(--orange), var(--red));
 }
 /* how upset shows on the map: home rings and street colour, four steps each */
 .ukey {
   display: grid;
-  gap: 6px;
+  gap: var(--space-xs);
 }
 .ukt {
   font: 400 var(--fs-body)/1.4 var(--ui);
@@ -232,73 +268,131 @@ button.runplate[aria-expanded='true'] {
 }
 .uks {
   display: grid;
-  gap: 4px;
+  gap: var(--space-2xs);
   align-items: end;
   font: 400 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 .uks > span {
   display: grid;
-  gap: 4px;
-  /* "8–10" stays on one line in the narrow 1024 px column */
+  gap: var(--space-2xs);
   white-space: nowrap;
 }
 .uks i {
   height: 8px;
-  border-radius: 2px;
   background: var(--c);
-  box-shadow: inset 0 0 0 1px rgba(30, 43, 36, 0.18);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-ink) 18%, transparent);
 }
 .uks i.ring {
   height: 12px;
-  background: var(--paper);
-  box-shadow:
-    inset 0 0 0 2.5px var(--c),
-    0 0 0 1px rgba(30, 43, 36, 0.18);
+  background: var(--color-paper-2);
+  box-shadow: inset 0 0 0 2.5px var(--c);
+  outline: 1px solid color-mix(in oklab, var(--color-ink) 30%, transparent);
 }
-/* ---------- side column: disruptions, then what residents said ---------- */
+
+/* ---------- side column: the residents' words, and the disruptions tab ---------- */
 .stage.viewer > .sidecol {
   grid-column: 3;
   grid-row: 1 / span 2;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--paper);
-  border-left: 1px solid var(--hair);
+  background: var(--color-paper);
+  border-left: var(--rule-hair) solid var(--hair);
 }
+.stage.viewer > .sidecol .sidetabs {
+  display: flex;
+  gap: var(--space-lg);
+  padding: 0 var(--space-lg);
+  border-bottom: var(--rule-hair) solid var(--hair);
+}
+.sidetabs button {
+  position: relative;
+  min-height: 44px;
+  font: 500 var(--fs-body)/1 var(--ui);
+  color: var(--ink-3);
+  transition: color var(--dur) var(--ease);
+}
+.sidetabs button:hover {
+  color: var(--ink);
+}
+.sidetabs button:active {
+  color: var(--ink-2);
+}
+.sidetabs button:focus-visible {
+  outline-offset: -4px;
+}
+.sidetabs button[aria-selected='true'] {
+  color: var(--ink);
+}
+/* the selected tab: a 2px ink line on the seam (amber stays for people and Play) */
+.sidetabs button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ink);
+}
+.sidepane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sidepane[hidden] {
+  display: none;
+}
+
+/* the disruptions tab: a ruled list, each row jumps to its start */
 .disruptions {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--hair);
+  padding: var(--space-lg) var(--space-lg) var(--space-xl);
+}
+.disruptions li {
+  border-bottom-color: var(--hair);
 }
 .disruptions h2 {
-  font: 500 var(--fs-head)/1.25 var(--ui);
-  margin-bottom: 8px;
+  font: var(--display-weight) var(--fs-sub)/1.1 var(--display);
+  letter-spacing: var(--tracking-display);
+  margin-bottom: var(--space-md);
 }
 .disruptions ul {
   list-style: none;
-  display: grid;
-  gap: 4px;
 }
 .disruptions button {
   width: 100%;
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 8px;
-  margin: 0 -8px;
-  box-sizing: content-box;
-  border-radius: 6px;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
   text-align: left;
+  transition: background-color var(--dur) var(--ease);
 }
 .disruptions button:hover:not(:disabled) {
-  background: var(--ground);
+  background: var(--color-paper-2);
+}
+.disruptions button:active:not(:disabled) {
+  background: var(--color-grid-strong);
+}
+.disruptions button:focus-visible {
+  outline-offset: -2px;
 }
 .disruptions button:disabled {
-  cursor: default;
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.disruptions button:disabled .what b {
+  text-decoration: underline dashed var(--color-rule-2);
+  text-underline-offset: 0.2em;
+}
+.disruptions button:disabled .what b {
+  color: var(--ink-3);
 }
 .disruptions svg.sign-icon {
   width: 20px;
@@ -306,16 +400,16 @@ button.runplate[aria-expanded='true'] {
 }
 .disruptions .what {
   display: grid;
-  gap: 2px;
+  gap: var(--space-2xs);
   min-width: 0;
 }
 .disruptions .what b {
   font: 500 var(--fs-body)/1.25 var(--ui);
 }
 .disruptions button:hover:not(:disabled) .what b {
-  color: var(--action);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 .disruptions .what span {
   font: 400 var(--fs-label)/1.3 var(--ui);
@@ -328,425 +422,531 @@ button.runplate[aria-expanded='true'] {
 }
 .disruptions .stateword.on {
   color: var(--ink);
-  font-weight: 500;
-  padding: 4px 8px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+  padding: var(--space-2xs) var(--space-xs);
+  background: var(--instrument-soft);
+  box-shadow: inset 0 0 0 1px var(--instrument);
 }
 .disruptions .empty {
   font-size: var(--fs-body);
   color: var(--ink-2);
 }
+
+/* the residents' panel: open on the ground, the words as a trail */
 .panel {
   flex: 1;
   min-height: 0;
-  background: var(--paper);
+  background: var(--color-paper);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .panel > header {
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--hair);
+  padding: var(--space-lg) var(--space-lg) var(--space-md);
+  border-bottom: var(--rule-hair) solid var(--hair);
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-xs) var(--space-sm);
   align-items: start;
 }
 .panel h2 {
-  font: 500 var(--fs-head)/1.25 var(--ui);
+  font: var(--display-weight) var(--fs-sub)/1.1 var(--display);
+  letter-spacing: var(--tracking-display);
 }
 .panel h2:focus {
   outline: none;
 }
-.panel .when {
-  font: 400 var(--fs-label)/1.35 var(--mono);
-  color: var(--ink-3);
-  margin-top: 3px;
+.panel h2:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
+.panel .when,
 .panel .here {
   font: 500 var(--fs-label)/1.4 var(--ui);
+  color: var(--ink-3);
+  margin-top: var(--space-2xs);
+}
+.panel .here {
   color: var(--ink-2);
-  margin-top: 4px;
 }
 .panel .body {
   overflow: auto;
-  padding: 4px 18px 18px;
   flex: 1;
   min-height: 0;
+  padding-bottom: var(--space-xl);
 }
 
-.finder {
+.panel .finder {
   grid-column: 1 / -1;
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 4px;
+  gap: var(--space-xs);
+  margin-top: var(--space-2xs);
 }
-.finder .label {
+.panel .finder .label {
   font: 500 var(--fs-label)/1 var(--ui);
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
-.finderbtn {
+.panel .finderbtn {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  border: 1px solid var(--field);
-  border-radius: 6px;
-  padding: 6px 9px 6px 11px;
-  font: 500 var(--fs-label)/1 var(--ui);
+  gap: var(--space-xs);
   min-height: 32px;
-  background: var(--raised);
+  padding: 0 var(--space-xs) 0 var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  background: var(--color-paper-3);
+  font: 500 var(--fs-label)/1 var(--ui);
+  color: var(--ink);
+  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
-.finderbtn:hover {
-  border-color: var(--ink-2);
+.panel .finderbtn:hover {
+  border-color: var(--color-muted);
 }
-.finderbtn[aria-expanded='true'] {
-  border-color: var(--action);
+.panel .finderbtn:active {
+  background: var(--color-paper);
 }
-.finderlist {
-  top: calc(100% + 6px);
+.panel .finderbtn[aria-expanded='true'] {
+  border-color: var(--ink);
+}
+.panel .finderlist {
+  top: calc(100% + var(--space-xs));
   left: 104px;
-  width: 190px;
+  width: 200px;
   max-height: 300px;
   overflow: auto;
   list-style: none;
-  padding: 6px;
+  padding: var(--space-2xs);
 }
-.finderlist li {
+.panel .finderlist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  min-height: 32px;
+  padding: 0 var(--space-sm);
   font: 500 var(--fs-label)/1 var(--ui);
-  padding: 9px 10px;
-  border-radius: 6px;
   cursor: pointer;
 }
-.finderlist li[aria-selected='true'] {
-  background: var(--ground);
-  color: var(--action);
+.panel .finderlist li[aria-selected='true'] {
+  background: var(--color-paper-3);
 }
-.finderlist li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.panel .finderlist li:active {
+  background: var(--color-grid-strong);
 }
-.finderlist li.current {
-  font-weight: 500;
+.panel .finderlist li.current {
+  box-shadow: inset var(--rule-heavy) 0 0 var(--person);
 }
-.finderlist li svg {
-  color: var(--action);
+.panel .finderlist li svg {
+  color: var(--ink);
 }
 
-.newbar {
+/* new words since the list was held still: a quiet line on the deepest step */
+.panel .newbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 9px 18px;
-  background: var(--ground);
-  border-bottom: 1px solid var(--hair);
+  gap: var(--space-sm);
+  min-height: 40px;
+  padding: 0 var(--space-lg);
+  background: var(--color-paper-3);
+  border-bottom: var(--rule-hair) solid var(--hair);
   font: 500 var(--fs-label)/1.2 var(--ui);
-  color: var(--ink-2);
+  color: var(--ink);
   text-align: left;
+  transition: background-color var(--dur) var(--ease);
 }
-.newbar b {
+.panel .newbar b {
   font-weight: 500;
-  color: var(--action);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
-.newbar:hover b {
-  text-decoration-thickness: 2px;
+.panel .newbar:hover b {
+  text-decoration-color: transparent;
+}
+.panel .newbar:active {
+  background: var(--color-paper);
 }
 
-.entry {
+/* What residents said: a trail on a 1px spine. Each row is one person, marked amber on the spine;
+   the quote in ink at the voice size, the reason and upset quieter, rows parted by seams. No box per quote.
+   The class stays .entry for the tests; .said undoes the base entry so only the open resident is lifted. */
+.panel .entry.said {
+  position: relative;
   display: grid;
-  gap: 7px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--divider);
+  gap: var(--space-xs);
+  width: calc(100% - var(--space-lg));
+  margin-left: var(--space-lg);
+  padding: var(--space-md) var(--space-lg) var(--space-md) var(--space-md);
+  background: none;
+  border: 0;
+  border-left: var(--rule-hair) solid var(--color-rule-2);
+  border-bottom: var(--rule-hair) solid var(--hair);
   text-align: left;
-  width: 100%;
   cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
 }
-.entry:last-of-type {
-  border-bottom: 0;
+/* the person on the trail: an amber mark on the spine, level with their name */
+.panel .entry.said::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: calc(var(--space-md) + 6px);
+  width: 9px;
+  height: 9px;
+  background: var(--person);
 }
-.entry:hover .who {
-  color: var(--action);
+.panel .entry.said:hover {
+  background: var(--color-paper-2);
+}
+.panel .entry.said:active {
+  background: var(--color-paper-3);
+}
+.panel .entry.said:focus-visible {
+  outline-offset: -2px;
+}
+.panel .entry.said:hover .who {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
-.who {
+.panel .who {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 500 var(--fs-body)/1.25 var(--ui);
+  align-items: baseline;
+  gap: var(--space-xs);
+  font: 500 var(--fs-body)/1.3 var(--ui);
+  color: var(--ink);
 }
-.dot {
+.panel .dot,
+.placecard .dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
   flex: none;
-  box-shadow: 0 0 0 1.5px var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-paper-3) 40%, transparent);
 }
-.why {
-  font: 400 var(--fs-body)/1.45 var(--ui);
-  color: var(--ink-2);
+.panel .who .dot {
+  transform: translateY(-1px);
 }
-.meta {
+.panel .entry.said .voice {
+  color: var(--ink);
+}
+.panel .why {
+  font: 400 var(--fs-body)/1.5 var(--ui);
+  color: var(--ink-3);
+}
+.panel .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: var(--space-2xs) var(--space-sm);
   align-items: center;
-  font: 400 var(--fs-body)/1.4 var(--ui);
+  font: 400 var(--fs-label)/1.4 var(--ui);
   color: var(--ink-3);
 }
-.meta > span + span::before {
-  content: '·';
-  margin-right: 8px;
-  color: var(--ink-3);
-}
-.meta > .badge::before {
-  content: none;
-}
-.meta .badge {
-  font: 400 var(--fs-label)/1 var(--mono);
-  border: 1px solid var(--ink-3);
-  border-radius: 4px;
-  padding: 3px 5px;
+.panel .meta .badge {
+  font: 500 var(--fs-label)/1 var(--ui);
   color: var(--ink-2);
+  padding: var(--space-2xs) var(--space-xs);
+  box-shadow: inset 0 0 0 1px var(--color-rule-2);
 }
 .panel .empty {
-  padding: 22px 0;
+  padding: var(--space-lg);
   color: var(--ink-2);
   font-size: var(--fs-body);
   line-height: 1.5;
 }
-.panel .linkbtn {
-  padding: 10px 0 2px;
+.panel .body > .linkbtn {
+  margin: var(--space-md) var(--space-lg) 0 calc(var(--space-lg) + var(--space-md));
+}
+.panel .quiet {
+  margin-top: var(--space-md);
+}
+.panel .quiet summary {
+  padding: var(--space-sm) var(--space-lg);
+  font: 400 var(--fs-body)/1.4 var(--ui);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.panel .quiet summary:hover {
+  color: var(--ink);
 }
 
+/* one resident open: their story is the entry, one step up with an amber edge (base .entry), flush in the column */
+.panel .entry.story {
+  padding: var(--space-lg) var(--space-lg) var(--space-lg) calc(var(--space-lg) - var(--rule-heavy));
+  display: grid;
+  align-content: start;
+  min-height: 100%;
+}
 .panel .sub {
-  font: 500 var(--fs-body)/1.2 var(--ui);
-  margin: 16px 0 8px;
+  font: var(--display-weight) var(--fs-head)/1.2 var(--display);
+  letter-spacing: var(--tracking-display);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-xs);
+  margin: var(--space-xl) 0 var(--space-sm);
+}
+.panel .entry.story > .sub:first-child {
+  margin-top: 0;
 }
 .panel .sub span {
-  font: 400 var(--fs-label) var(--mono);
+  font: 500 var(--fs-label)/1.2 var(--ui);
+  letter-spacing: normal;
   color: var(--ink-3);
-  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
 }
-.uchart {
+.panel .uchart {
   width: 100%;
   height: 120px;
   display: block;
   cursor: pointer;
   overflow: visible;
+  box-shadow: inset 0 0 0 1px var(--hair);
 }
-.uchart .mark {
+.panel .uchart .mark {
   cursor: pointer;
 }
-.uchart .mark:focus-visible {
-  outline: 2px solid var(--action);
+.panel .uchart .mark:focus-visible {
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }
-.uaxis {
+.panel .uaxis {
   display: flex;
   justify-content: space-between;
-  font: 400 var(--fs-label)/1 var(--mono);
+  gap: var(--space-xs);
+  font: 400 var(--fs-label)/1 var(--ui);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-3);
-  margin-top: 5px;
+  margin-top: var(--space-xs);
 }
-.react {
+.panel .react {
   display: grid;
-  gap: 5px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--divider);
+  gap: var(--space-xs);
+  padding: var(--space-md) 0;
+  border-top: var(--rule-hair) solid var(--hair);
 }
-.react .top {
+.panel .entry.story > .sub + .react {
+  border-top-color: var(--line);
+}
+.panel .react .top {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  align-items: baseline;
+  gap: var(--space-sm);
   font: 500 var(--fs-label)/1.3 var(--ui);
+  color: var(--ink-2);
 }
-.react .top > span {
-  font: 400 var(--fs-label)/1.3 var(--mono);
-  color: var(--ink-3);
+.panel .react .top > .at {
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
+  gap: var(--space-xs);
 }
-.ticklink {
-  font: inherit;
-  color: var(--action);
+.panel .ticklink {
+  font: 500 var(--fs-label)/1.3 var(--ui);
+  color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--hair);
-  text-underline-offset: 3px;
+  text-decoration-color: var(--color-rule-2);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
-.ticklink:hover {
-  text-decoration-color: currentColor;
+.panel .ticklink:hover {
+  text-decoration-color: var(--person);
 }
-.react .later {
-  font: 400 var(--fs-label)/1 var(--mono);
-  color: var(--action);
-  border: 1px solid var(--action);
-  border-radius: 4px;
-  padding: 2px 5px;
-  margin-left: 6px;
+.panel .ticklink:active {
+  color: var(--ink-2);
 }
-.mem {
+.panel .react .later {
+  font: 500 var(--fs-label)/1 var(--ui);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--color-rule-2);
+  padding: var(--space-2xs) var(--space-xs);
+}
+.panel .entry.story > .linkbtn {
+  justify-self: start;
+  margin-top: var(--space-xs);
+}
+.panel .entry.story .empty {
+  padding: var(--space-xs) 0;
+}
+.panel .mem {
   display: grid;
-  grid-template-columns: 118px 1fr;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--divider);
-  font-size: var(--fs-body);
-  line-height: 1.4;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-top: var(--rule-hair) solid var(--hair);
+  font: 400 var(--fs-body)/1.45 var(--ui);
+  color: var(--ink-2);
 }
-.mem b {
-  font: 400 var(--fs-label)/1.4 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--action);
+.panel .entry.story > .sub + .mem {
+  border-top-color: var(--line);
 }
-.more {
-  font: 400 var(--fs-body)/1.4 var(--ui);
+.panel .mem b {
+  font: 500 var(--fs-label)/1.6 var(--ui);
   color: var(--ink-3);
-  padding-top: 10px;
 }
-.traits {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px 14px;
-  padding: 12px 0 2px;
+.panel .more {
+  font: 400 var(--fs-label)/1.4 var(--ui);
+  color: var(--ink-3);
+  padding-top: var(--space-xs);
 }
-.traits div {
+.panel .traits {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-sm) var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--line);
+}
+.panel .traits div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2xs);
   min-width: 0;
 }
-.traits dt {
-  font: 400 var(--fs-label)/1.2 var(--mono);
+.panel .traits dt {
+  font: 500 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
-.traits dd {
-  font: 500 var(--fs-body)/1.25 var(--ui);
+.panel .traits dd {
+  font: 500 var(--fs-body)/1.3 var(--ui);
 }
 
-/* ---------- time bar, under the map ---------- */
+/* ---------- time bar, under the map: the index as an instrument trace on the deepest step ---------- */
 .stage.viewer > .timebar {
   grid-column: 1 / span 2;
   grid-row: 2;
 }
-.timebar {
-  background: var(--paper);
-  border-top: 1px solid var(--hair);
+.stage.viewer .timebar {
+  background: var(--color-paper-3);
+  border-top: var(--rule-hair) solid var(--hair);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 16px;
-  padding: 8px 16px;
+  gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-lg) var(--space-sm) var(--space-md);
   min-width: 0;
 }
-.controls {
+.stage.viewer .controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-xs);
 }
-.play {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+/* play: the screen's one amber control, a square key */
+.stage.viewer .play {
+  width: 44px;
+  height: 44px;
   background: var(--action);
   color: var(--on-action);
+  border: var(--rule-hair) solid var(--color-accent);
   display: grid;
   place-items: center;
-  box-shadow: inset 0 0 0 3px var(--action), inset 0 0 0 5px var(--paper), 0 2px 6px rgba(30, 43, 36, 0.25);
+  transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
-.play:hover {
-  background: var(--ink);
-  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--paper), 0 2px 6px rgba(30, 43, 36, 0.25);
+.stage.viewer .play:hover {
+  background: color-mix(in oklab, var(--color-accent) 88%, var(--color-ink));
 }
-.play svg {
+.stage.viewer .play:active {
+  transform: translateY(1px);
+}
+.stage.viewer .play svg {
   width: 20px;
   height: 20px;
   fill: currentColor;
   stroke: none;
 }
-.stepbtn {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+.stage.viewer .stepbtn {
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: var(--color-paper-3);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
-.stepbtn:hover {
-  background: var(--ground);
+.stage.viewer .stepbtn:hover {
+  border-color: var(--color-muted);
 }
-.seg.speed {
-  margin-left: 8px;
+.stage.viewer .stepbtn:active {
+  background: var(--color-paper);
 }
-.track {
+.stage.viewer .track {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: var(--space-xs);
   min-width: 0;
 }
-.jumps {
+.stage.viewer .jumps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-xs);
   align-items: center;
-  font: 500 var(--fs-label)/1 var(--ui);
-  color: var(--ink-2);
 }
-.jump {
-  display: flex;
+/* the worst moment: an open link with its sign, no box */
+.stage.viewer .jump {
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  border: 1px solid var(--hair);
-  border-radius: 999px;
-  padding: 5px 10px 5px 6px;
+  gap: var(--space-xs);
+  min-height: 32px;
+  padding: 0 var(--space-xs) 0 0;
   font: 500 var(--fs-label)/1 var(--ui);
   color: var(--ink);
-  min-height: 28px;
+  transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
-.jump:hover:not(:disabled) {
-  border-color: var(--action);
-  color: var(--action);
+.stage.viewer .jump > span:first-of-type {
+  text-decoration: underline;
+  text-decoration-color: var(--color-rule-2);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
-.jump:disabled {
+.stage.viewer .jump:hover:not(:disabled) > span:first-of-type {
+  text-decoration-color: var(--ink);
+}
+.stage.viewer .jump:active:not(:disabled) {
+  color: var(--ink-2);
+}
+.stage.viewer .jump:disabled {
   color: var(--ink-3);
-  cursor: default;
+  cursor: not-allowed;
 }
-.jump svg.sign-icon {
+.stage.viewer .jump:disabled > span:first-of-type {
+  text-decoration-style: dashed;
+}
+.stage.viewer .jump svg.sign-icon {
   width: 16px;
   height: 16px;
   flex: none;
 }
-.jump.worst {
-  border-color: var(--action);
-  color: var(--action);
+.stage.viewer .jump.worst > span + span {
+  color: var(--ink-3);
 }
-.readout {
-  font: 400 var(--fs-label)/1.3 var(--mono);
-  color: var(--ink-2);
-  white-space: nowrap;
+.stage.viewer .readout {
+  display: inline-flex;
+  gap: var(--space-xs);
   margin-left: auto;
+  font: 500 var(--fs-body)/1.3 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
 }
-.chartwrap {
+.stage.viewer .readout > span + span {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.stage.viewer .chartwrap {
   position: relative;
   cursor: pointer;
   touch-action: none;
-  border-radius: 4px;
 }
-.chartwrap svg {
+.stage.viewer .chartwrap:focus-visible {
+  outline-offset: 4px;
+}
+.stage.viewer .chartwrap svg {
   display: block;
 }
 .timebar .axis {
   font: 400 var(--fs-label) var(--mono);
+  font-variant-numeric: tabular-nums slashed-zero;
   fill: var(--ink-3);
 }
 .timebar .strip-label {
@@ -755,24 +955,26 @@ button.runplate[aria-expanded='true'] {
 }
 .timebar .tab {
   font: 500 var(--fs-label) var(--mono);
+  font-variant-numeric: tabular-nums slashed-zero;
   fill: var(--on-action);
 }
-.days {
+.stage.viewer .days {
   position: relative;
-  height: 12px;
-  font: 400 var(--fs-label)/1 var(--mono);
+  height: 16px;
+  font: 400 var(--fs-label)/1 var(--ui);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
-.days span {
+.stage.viewer .days span {
   position: absolute;
   top: 0;
   transform: translateX(-50%);
   white-space: nowrap;
 }
-.days span.first {
+.stage.viewer .days span.first {
   transform: none;
 }
-.days span.last {
+.stage.viewer .days span.last {
   transform: translateX(-100%);
 }
 
@@ -780,39 +982,44 @@ button.runplate[aria-expanded='true'] {
 .statusrow {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font: 400 var(--fs-label)/1.3 var(--mono);
+  gap: var(--space-sm);
+  font: 400 var(--fs-label)/1.3 var(--ui);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-2);
-  padding-bottom: 7px;
-  border-bottom: 1px solid var(--hair);
-  margin-bottom: 1px;
+  padding-bottom: var(--space-xs);
+  border-bottom: var(--rule-hair) solid var(--hair);
   min-width: 0;
 }
+/* a square chip that carries the run's state */
 .statusrow .pill {
   font: 500 var(--fs-label)/1 var(--ui);
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: var(--paper);
+  padding: var(--space-2xs) var(--space-xs);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+  box-shadow: inset 0 0 0 1px var(--color-rule-2);
   white-space: nowrap;
 }
 .statusrow .txt {
   min-width: 0;
   flex: 0 1 auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-sm);
 }
 .statusrow .pill.failed {
-  background: var(--ink);
-  color: var(--paper);
-  box-shadow: none;
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-bad) 40%, transparent);
 }
-
-
 /* live run */
 .statusrow .pill.now {
-  background: var(--action);
-  color: var(--on-action);
-  box-shadow: none;
+  background: var(--instrument-soft);
+  color: var(--instrument);
+  box-shadow: inset 0 0 0 1px var(--instrument);
+}
+.statusrow .pill.done {
+  background: var(--done-soft);
+  color: var(--done);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--done) 40%, transparent);
 }
 .statusrow .progress.small {
   flex: 1;
@@ -821,34 +1028,45 @@ button.runplate[aria-expanded='true'] {
 }
 .statusrow .lnk {
   font: 500 var(--fs-label)/1 var(--ui);
-  color: var(--action);
+  color: var(--ink);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: var(--color-rule-2);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
   white-space: nowrap;
+}
+.statusrow .lnk:hover {
+  text-decoration-color: var(--ink);
+}
+.statusrow .lnk:active {
+  color: var(--ink-2);
 }
 .statusrow .stop {
   margin-left: auto;
-  font: 500 var(--fs-label)/1 var(--ui);
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  padding: 7px 11px;
   display: inline-flex;
-  gap: 7px;
+  gap: var(--space-xs);
   align-items: center;
-  min-height: 30px;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  background: var(--color-paper-3);
+  font: 500 var(--fs-label)/1 var(--ui);
   white-space: nowrap;
-  background: var(--raised);
 }
 .statusrow .stop:hover {
-  background: var(--ground);
+  border-color: var(--color-muted);
+  background: var(--color-paper);
+}
+.statusrow .stop:active {
+  background: var(--color-grid-strong);
 }
 .statusrow .confirm {
   flex: 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  padding: 4px 4px 4px 10px;
+  gap: var(--space-sm);
+  padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-sm);
   white-space: nowrap;
 }
 .state .progress.wait {
@@ -860,95 +1078,54 @@ button.runplate[aria-expanded='true'] {
   fill: currentColor;
   flex: none;
 }
-.statusrow .pill.done {
-  color: var(--action);
-  box-shadow: inset 0 0 0 1.5px var(--action);
+.controls .menu .menulist {
+  left: 0;
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  min-width: 200px;
 }
-.panel .quiet summary {
-  padding: 10px 18px;
-  font: 400 var(--fs-body)/1.4 var(--ui);
-  color: var(--ink-2);
-  cursor: pointer;
+.controls .menu .steps {
+  display: flex;
+  gap: var(--space-xs);
 }
 
-/* ---------- sparser layout: the line under the map, the side tabs, the time bar menu ---------- */
-.mapfoot {
+/* ---------- the line under the map: open on the deepest step, no box ---------- */
+.stage.viewer .mapfoot {
   position: absolute;
-  left: 12px;
-  bottom: 8px;
+  left: var(--space-md);
+  bottom: var(--space-2xs);
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 4px 4px 4px 12px;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--hair);
-  font: 400 var(--fs-label)/1 var(--ui);
-  color: var(--ink-2);
+  gap: var(--space-md);
+  font: 500 var(--fs-label)/1 var(--ui);
+  color: var(--ink-3);
   white-space: nowrap;
   z-index: 5;
 }
-.mapfoot .key .menulist {
+.stage.viewer .mapfoot .key .menulist {
   left: 0;
   right: auto;
   width: 320px;
   white-space: normal;
   display: grid;
-  gap: 12px;
-  padding: 14px;
-}
-.stage.viewer > .sidecol .sidetabs {
-  display: flex;
-  border-bottom: 1px solid var(--hair);
-}
-.sidetabs button {
-  flex: 1;
-  padding: 12px 0 10px;
-  font: 500 var(--fs-body)/1 var(--ui);
-  color: var(--ink-2);
-  border-bottom: 2px solid transparent;
-}
-.sidetabs button[aria-selected='true'] {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
-.sidepane {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.sidepane[hidden] {
-  display: none;
-}
-.controls .menu .menulist {
-  left: 0;
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  min-width: 200px;
-}
-.controls .menu .steps {
-  display: flex;
-  gap: 6px;
-}
-.controls .menu .seg.speed {
-  margin-left: 0;
+  gap: var(--space-sm);
+  padding: var(--space-md);
 }
 
-/* ---------- card beside a clicked building ---------- */
+/* ---------- card beside a clicked building: a popover ---------- */
 .placecard {
   position: absolute;
   z-index: 20;
   display: grid;
-  gap: 4px;
-  padding: 10px;
+  gap: var(--space-2xs);
+  padding: var(--space-sm);
   max-height: 300px;
   overflow: auto;
-  background: var(--paper);
+  background: var(--color-paper-2);
   color: var(--ink);
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--hair), 0 8px 24px rgba(30, 43, 36, 0.16);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-left: var(--rule-heavy) solid var(--person);
   font: 400 var(--fs-body)/1.3 var(--ui);
 }
 .placecard b {
@@ -967,17 +1144,35 @@ button.runplate[aria-expanded='true'] {
 .placecard li button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-xs);
   width: 100%;
-  padding: 6px 4px;
-  border-radius: 6px;
+  min-height: 32px;
+  padding: 0 var(--space-2xs);
   text-align: left;
   font: 400 var(--fs-body)/1.2 var(--ui);
   color: var(--ink);
+  transition: background-color var(--dur) var(--ease);
 }
 .placecard li button > span:nth-child(2) {
   flex: 1;
 }
+.placecard li button .num {
+  font-family: var(--mono);
+  font-size: var(--fs-label);
+  color: var(--ink-2);
+}
 .placecard li button:hover {
-  background: var(--ground);
+  background: var(--color-paper-3);
+}
+.placecard li button:active {
+  background: var(--color-grid-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage.viewer *,
+  .stage.viewer *::before,
+  .rundetails *,
+  button.runplate {
+    transition: none;
+  }
 }

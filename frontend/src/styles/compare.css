@@ -1,165 +1,399 @@
-/* Compare: the picker on the left, the verdict, notes, chart and table on the right. */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console · redesign: full · scope: app · screen: Compare */
+/* Compare as a diff: the open picker on the left; on the right the verdict as a reading, the runs as columns cut from one surface,
+   the chart on the notebook grid and an open register. */
 .page.compare {
   max-width: 1440px;
 }
-.pick .search {
-  width: 100%;
-  margin: 8px 0 4px;
-}
-.cmp {
+.compare .cmp {
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
-  gap: 18px;
+  gap: var(--space-xl);
   align-items: start;
 }
-.pick > header .tiny {
+
+/* ---------- the picker: an open list with seams; picked rows marked in amber ---------- */
+.compare .pick > header {
+  border-bottom: 0;
+}
+.compare .pick > header .tiny {
   margin-left: auto;
 }
-.pick .body {
-  padding-top: 4px;
-  padding-bottom: 6px;
-}
-.pick .item {
+.compare .pick .body {
+  padding: 0;
   display: grid;
-  grid-template-columns: 20px 1fr auto;
-  gap: 10px;
+}
+.compare .pick .search {
+  width: auto;
+  margin-bottom: var(--space-xs);
+}
+.compare .pick .switch {
+  width: auto;
+  min-height: 36px;
+  margin-bottom: var(--space-sm);
+}
+.compare .pick .switch:active .track {
+  background: var(--color-grid-strong);
+}
+.compare .pick .item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: var(--space-sm);
   align-items: start;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--divider);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-sm);
+  border-top: var(--rule-hair) solid var(--hair);
+  border-left: var(--rule-heavy) solid transparent;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
-.pick .item:last-child {
-  border-bottom: 0;
+.compare .pick .item:last-child {
+  border-bottom: var(--rule-hair) solid var(--hair);
 }
-.pick .item.sk {
-  height: 44px;
-  border-radius: 6px;
-  margin: 8px 0;
-  border-bottom: 0;
+/* the first run row carries the stronger seam over the list */
+.compare .pick .switch + .item,
+.compare .pick .search + .item {
+  border-top-color: var(--line);
 }
-.pick .item b {
-  font: 500 var(--fs-body)/1.25 var(--ui);
+.compare .pick .item:not(.off):hover {
+  background: var(--color-paper-2);
+}
+.compare .pick .item:not(.off):active {
+  background: var(--color-paper-3);
+}
+/* picked: a 2px amber edge and the amber tick; the row stays on the ground */
+.compare .pick .item.on {
+  border-left-color: var(--person);
+}
+/* the row shows the focus of its box, instantly */
+.compare .pick .item:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.compare .pick .item input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* the whole row ticks its box; the box itself sits above that overlay so it stays directly clickable */
+.compare .pick .item .check::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.compare .pick .item .check input {
+  position: relative;
+  z-index: 1;
+}
+.compare .pick .item.off .check,
+.compare .pick .item.off .check::after {
+  cursor: not-allowed;
+}
+.compare .pick .item.sk {
+  height: 56px;
+  padding: 0;
+  background: transparent;
+}
+.compare .pick .item.sk::before {
+  content: '';
+  grid-column: 1 / -1;
+  align-self: center;
+  height: var(--space-md);
+  background: var(--skeleton);
+}
+.compare .pick .item b {
+  font: 500 var(--fs-body)/1.3 var(--ui);
   display: block;
   overflow-wrap: anywhere;
 }
-.pick .item .m {
-  font: 400 var(--fs-label)/1.4 var(--mono);
+.compare .pick .item .m {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-sm);
+  margin-top: var(--space-2xs);
+  font: 400 var(--fs-label)/1.4 var(--ui);
   color: var(--ink-3);
-  display: block;
-  margin-top: 2px;
 }
-.pick .item .why {
-  font: 400 var(--fs-body)/1.4 var(--ui);
+.compare .pick .item .m > span {
+  white-space: nowrap;
+}
+.compare .pick .item .why {
+  display: block;
+  margin-top: var(--space-2xs);
+  font: 400 var(--fs-label)/1.4 var(--ui);
   color: var(--ink-2);
-  display: block;
-  margin-top: 4px;
 }
-.pick .item.off .check,
-.pick .item.off b {
-  opacity: 0.55;
+/* a run that can't be compared: muted ink and the dashed box, never faded */
+.compare .pick .item.off b {
+  color: var(--ink-3);
+}
+.compare .pick .item .tag {
+  margin-left: var(--space-xs);
 }
 .compare .key {
   display: inline-flex;
   align-items: center;
+  flex: none;
 }
 .compare .key svg {
   width: 34px;
   height: 12px;
 }
-.verdict {
-  display: grid;
-  gap: 8px;
-  padding: 16px 24px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--edge);
-  border-radius: 6px;
+.compare .pick .item .key {
+  margin-top: var(--space-xs);
 }
-.verdict .lab,
-.verdict .sub {
-  font: 400 var(--fs-body)/1.4 var(--ui);
-  color: var(--ink-2);
-}
-.verdict p {
-  font: 500 var(--fs-title)/1.3 var(--ui);
-  max-width: 60ch;
-}
-.towns {
-  display: grid;
-  gap: 12px;
-}
-.towns > h2 {
-  font: 500 var(--fs-head)/1.3 var(--ui);
-}
-.towns .grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.towns .town {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  align-content: start;
-}
-.towns .town h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 500 var(--fs-body)/1.3 var(--ui);
-  overflow-wrap: anywhere;
-}
-.towns .cap {
-  font: 400 var(--fs-body)/1.4 var(--ui);
-  color: var(--ink-2);
-}
-.pick .item .tag {
-  margin-left: 8px;
-}
+
+/* ---------- the right side ---------- */
 .compare .main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--space-lg);
   min-width: 0;
 }
-.chartcard > header .tiny {
+
+/* the verdict leads, as a reading: the gap in points, tinted by which way it went */
+.compare .verdict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-xl);
+  row-gap: var(--space-xs);
+  align-items: end;
+  padding: var(--space-md) 0 var(--space-lg);
+  border-top: var(--rule-hair) solid var(--line);
+  border-bottom: var(--rule-hair) solid var(--hair);
+}
+.compare .verdict .lab {
+  grid-column: 1 / -1;
+  font: 500 var(--fs-label)/1.3 var(--ui);
+  color: var(--ink-3);
+  margin-bottom: var(--space-sm);
+}
+.compare .verdict .gap {
+  grid-row: 2 / span 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-xs);
+  row-gap: var(--space-sm);
+  align-self: start;
+  max-width: 420px;
+}
+.compare .verdict .gap .reading {
+  font-size: var(--fs-big);
+  letter-spacing: -0.08em;
+  color: var(--ink);
+}
+.compare .verdict .gap.bad .reading {
+  color: var(--color-bad);
+}
+.compare .verdict .gap.ok .reading {
+  color: var(--done);
+}
+.compare .verdict .gap .unit {
+  font: 500 var(--fs-head)/1 var(--ui);
+  color: var(--ink-3);
+}
+.compare .verdict .gap .pair {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+  font: 400 var(--fs-label)/1.4 var(--ui);
+  color: var(--ink-3);
+}
+.compare .verdict .gap .who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--ink-2);
+}
+.compare .verdict .gap .who .key svg {
+  width: 24px;
+}
+.compare .verdict p {
+  font: 500 var(--fs-sub)/1.25 var(--display);
+  letter-spacing: var(--tracking-display);
+  color: var(--ink);
+  max-width: 44ch;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+.compare .verdict .sub {
+  font: 400 var(--fs-body)/1.45 var(--ui);
+  color: var(--ink-3);
+}
+.compare .verdict .go {
+  margin-top: var(--space-xs);
+}
+
+/* the caveats: open lines under the verdict, no boxes */
+.compare .main > .note {
+  background: transparent;
+  border-left: 0;
+  padding: 0;
+  color: var(--ink-2);
+}
+.compare .main > .note.warn svg {
+  color: var(--person);
+}
+.compare .main > .note + .note {
+  margin-top: calc(var(--space-sm) - var(--space-lg));
+}
+
+/* the runs side by side: columns cut from one surface, each keyed on its top edge by run colour and line style */
+.compare .towns {
+  display: grid;
+  gap: var(--space-sm);
+}
+.compare .towns > h2 {
+  font: 500 var(--fs-head)/1.1 var(--display);
+  letter-spacing: var(--tracking-display);
+}
+.compare .towns .grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+  gap: var(--rule-hair);
+  background: var(--color-rule);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.compare .towns .town {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-md) var(--space-sm);
+  align-content: start;
+  background: var(--color-paper);
+  border-top: var(--rule-heavy) solid var(--run);
+}
+.compare .towns .town.s1 {
+  --run: var(--run-1);
+}
+.compare .towns .town.s2 {
+  --run: var(--run-2);
+  border-top-style: dashed;
+}
+.compare .towns .town.s3 {
+  --run: var(--run-3);
+  border-top-style: dotted;
+}
+.compare .towns .town.s4 {
+  --run: var(--run-4);
+  border-top-style: dashed;
+}
+.compare .towns .town h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font: 500 var(--fs-head)/1.15 var(--display);
+  letter-spacing: var(--tracking-display);
+}
+.compare .towns .fig {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-xs);
+}
+.compare .towns .fig .lab {
+  flex-basis: 100%;
+  font: 500 var(--fs-label)/1.2 var(--ui);
+  color: var(--ink-3);
+}
+.compare .towns .fig b {
+  font-size: var(--fs-title);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--ink);
+}
+.compare .towns .fig .unit {
+  font: 400 var(--fs-label)/1 var(--ui);
+  color: var(--ink-3);
+}
+.compare .towns .minitown {
+  border: 0;
+}
+.compare .towns .cap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2xs) var(--space-md);
+  font: 400 var(--fs-label)/1.4 var(--ui);
+  color: var(--ink-3);
+}
+.compare .towns .cap .mono {
+  color: var(--instrument);
+}
+
+/* the chart sits on the notebook grid: it shows real data */
+.compare .chartcard > header {
+  border-bottom: 0;
+}
+.compare .chartcard > header .tiny {
   margin-left: auto;
   text-align: right;
 }
-.chartcard .body {
-  padding: 10px 18px 14px;
+.compare .chartcard .body {
+  padding: var(--space-md) var(--space-md) var(--space-sm);
 }
-.cchart {
+.compare .cchart {
   position: relative;
 }
-.cchart svg {
+.compare .cchart svg {
   display: block;
 }
-.cchart .axis {
-  font: 400 var(--fs-label) var(--mono);
+.compare .cchart .axis {
+  font: 400 var(--fs-label) var(--ui);
+  font-variant-numeric: tabular-nums;
   fill: var(--ink-3);
 }
-.cchart .endname {
+.compare .cchart .endname {
   font: 500 var(--fs-label) var(--ui);
 }
-.cchart .endavg {
-  font: 400 var(--fs-label) var(--mono);
+.compare .cchart .endavg {
+  font: 400 var(--fs-label) var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.compare .tip span {
+  font-family: var(--ui);
+  font-variant-numeric: tabular-nums;
 }
 .compare .tip .swatch {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 3px;
-  margin-right: 6px;
+  margin-right: var(--space-xs);
   vertical-align: -1px;
 }
-.compare .runcell {
+
+/* the table: an open register, a stronger seam under its head only */
+.compare .register > header {
+  border-bottom: 0;
+}
+.compare .register table.data th:first-child,
+.compare .register table.data td:first-child {
+  padding-left: 0;
+}
+.compare .register table.data th:last-child,
+.compare .register table.data td:last-child {
+  padding-right: 0;
+  text-align: right;
+}
+.compare .register table.data tbody tr:last-child td {
+  border-bottom: 0;
+}
+.compare .register table.data td.up {
+  color: var(--color-bad);
+}
+.compare .register .runcell {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-xs);
 }
-.compare .runcell b {
+.compare .register .runcell b {
   font-weight: 500;
 }
-.compare td.small {
-  font-size: var(--fs-label);
+
+/* the empty, error and loading states: open, aligned to the column, the head set large */
+.compare .main > .card > .state {
+  padding: var(--space-lg) 0;
+}
+.compare .main > .card > .state h2 {
+  font-size: var(--fs-title);
 }

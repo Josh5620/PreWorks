@@ -344,7 +344,11 @@ export default function MapStage(props: Props) {
         }}
       >
         <b>{place.name ?? KIND_NAME[place.kind]}</b>
-        <span className="sub">{[place.name ? KIND_NAME[place.kind] : null, street].filter(Boolean).join(' · ')}</span>
+        <span className="sub parts">
+          {[place.name ? KIND_NAME[place.kind] : null, street].filter(Boolean).map((s) => (
+            <span key={s}>{s}</span>
+          ))}
+        </span>
         {place.kind !== 'park' && (
           <>
             <span className="sub">{home ? 'Lives here' : 'Inside now'}</span>
@@ -384,7 +388,7 @@ export default function MapStage(props: Props) {
           setHover(dot === null && place ? place.place_id : null);
           if (dot === null) return setTip(null);
           const a = agents.find((x) => x.agent_id === dot);
-          setTip({ x: e.clientX, y: e.clientY, text: `Resident ${dot}`, sub: `upset ${Math.round((a?.burden ?? 0) * 10)} of 10 · on the move` });
+          setTip({ x: e.clientX, y: e.clientY, text: `Resident ${dot}`, sub: `upset ${Math.round((a?.burden ?? 0) * 10)} of 10` });
         }}
         onMouseLeave={() => {
           setTip(null);
@@ -404,6 +408,7 @@ export default function MapStage(props: Props) {
         <div className="tip" style={{ left: tip.x + 14, top: tip.y - 46 }}>
           {tip.text}
           <span>{tip.sub}</span>
+          <span>on the move</span>
         </div>
       )}
     </>

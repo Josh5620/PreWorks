@@ -1,311 +1,415 @@
-/* New run: the checklist on the left, the map editor beside it with the tool sign and hint floating at its top. */
+/* Hallmark · New run · Console · scope: app · an open set-up column on the ground, parted by seams, beside the town on the deepest step */
+/* New run: the set-up column runs full height on the left, open on the ground; one seam parts it from the map, which fills the rest.
+   The steps are parted by seams with no boxes inside; the step still to do is marked in amber, a done one in ok-green.
+   The Run key is the one amber control, held at the column's foot. Every rule sits under .newrun so nothing leaks to other screens. */
 .stage.newrun {
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  background: var(--color-paper);
 }
+
+/* ---------- the map: square, on the deepest step, no frame ---------- */
 .newrun .mapcell {
   position: relative;
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
-}
-.newrun .toprow {
-  align-items: center;
+  background: var(--color-paper-3);
 }
 .newrun .mapcanvas:focus-visible {
   outline: none;
 }
-.tools {
+/* the cell runs to the screen edge, so its focus ring sits inside it */
+.newrun .mapcell:has(.mapcanvas:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* ---------- the tool row: one seamed strip on the map's top edge, then the hint as plain text ---------- */
+.newrun .toprow {
+  left: 0;
+  right: 0;
+  top: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-paper);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+/* the strips lose the shared panel box: the seams inside the strip are the only lines */
+.newrun .toprow > .sign.white {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.newrun .tools {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 10px 8px 12px;
+  gap: var(--space-sm);
   flex: none;
 }
-.tools .lab {
+.newrun .tools .lab {
   font: 500 var(--fs-label)/1 var(--ui);
+  color: var(--ink-3);
   white-space: nowrap;
 }
-.toolseg {
+.newrun .toolseg {
   display: flex;
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  overflow: hidden;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  background: var(--color-paper-3);
 }
-.toolseg button {
+.newrun .toolseg button {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-xs);
   font: 500 var(--fs-label)/1 var(--ui);
-  padding: 8px 11px;
-  border-left: 1.5px solid var(--ink);
-  min-height: 34px;
+  color: var(--ink-2);
+  padding: 0 var(--space-sm);
+  border-left: var(--rule-hair) solid var(--color-rule);
+  min-height: 36px;
   white-space: nowrap;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
-.toolseg button:first-child {
+.newrun .toolseg button:first-child {
   border-left: 0;
 }
-.toolseg button:hover {
-  background: var(--ground);
+.newrun .toolseg button:hover {
+  background: var(--color-paper-2);
+  color: var(--ink);
 }
-.toolseg button svg.sign-icon,
-.toolseg button svg.i {
+.newrun .toolseg button:active {
+  background: var(--color-rule);
+}
+.newrun .toolseg button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  transition: none;
+}
+.newrun .toolseg button:disabled {
+  color: var(--ink-3);
+  background: none;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+/* the tool in use: amber, the current step of placing */
+.newrun .toolseg button[aria-pressed='true'] {
+  background: var(--action);
+  color: var(--on-action);
+}
+.newrun .toolseg button svg.sign-icon,
+.newrun .toolseg button svg.i {
   width: 16px;
   height: 16px;
   flex: none;
 }
-.toolseg button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--paper);
-}
-.hintsign {
-  font: 400 var(--fs-body)/1.4 var(--ui);
-  color: var(--ink-2);
-  background: var(--raised);
-  border-radius: 6px;
-  padding: 9px 12px;
-  box-shadow: var(--edge);
+.newrun .hintsign {
+  font: 400 var(--fs-label)/1.4 var(--ui);
+  color: var(--ink-3);
   max-width: 520px;
-  min-width: 0;
+  /* too narrow for the hint beside the strips: it takes its own line */
+  min-width: 260px;
+  flex: 1 1 260px;
+  padding: var(--space-2xs) 0;
 }
-.hintsign b {
+.newrun .hintsign b {
   font-weight: 500;
   color: var(--ink);
 }
-.hintsign.bad {
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-  background: var(--raised);
+/* a refusal: status, so the bad tint and a 2px bad edge */
+.newrun .hintsign.bad {
   color: var(--ink);
+  background: var(--color-bad-soft);
+  border-left: var(--rule-heavy) solid var(--color-bad);
+  padding: var(--space-2xs) var(--space-sm);
 }
 .tip.wide {
   max-width: 340px;
 }
+/* the reason under "Can't place here" is a sentence, not a figure */
+.newrun .tip span {
+  font-family: var(--ui);
+}
+/* Undo and Reset map are .btn.small keys, which carry their own disabled state */
+.newrun .editbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+}
 
-/* the checklist */
-.side {
-  background: var(--paper);
-  border-right: 1px solid var(--hair);
+/* ---------- the set-up column: open on the ground, one seam on its right ---------- */
+.newrun .side {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  background: var(--color-paper);
+  border-right: var(--rule-hair) solid var(--color-rule);
 }
-.side > header {
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--hair);
+.newrun .side > header {
+  padding: var(--space-lg) var(--space-lg) var(--space-md);
+  border-bottom: 0;
+  display: grid;
+  gap: var(--space-xs);
 }
-.side h1 {
-  font: 500 var(--fs-title)/1.2 var(--ui);
+.newrun .side h1 {
+  font: var(--display-weight) var(--fs-title)/1.05 var(--display);
+  text-wrap: balance;
+  letter-spacing: var(--tracking-display);
 }
-.side header .sub {
-  font: 400 var(--fs-body)/1.4 var(--ui);
-  color: var(--ink-2);
-  margin-top: 2px;
+.newrun .side header .sub {
+  font: 400 var(--fs-label)/1.45 var(--ui);
+  color: var(--ink-3);
 }
-.side .scroll {
+.newrun .side .scroll {
   overflow: auto;
   flex: 1;
   min-height: 0;
-  padding: 16px 18px 20px;
 }
-ol.steps {
+.newrun ol.steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 24px;
+  border-top: var(--rule-hair) solid var(--color-rule);
 }
-.step {
+/* each step: open on the ground, a seam under it, no box */
+.newrun .step {
   display: grid;
-  gap: 12px;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-lg);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
 }
-.step > h2 {
-  font: 500 var(--fs-head)/1.25 var(--ui);
+.newrun .step > h2 {
+  font: var(--display-weight) var(--fs-head)/1.2 var(--display);
+  letter-spacing: var(--tracking-display);
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: var(--space-sm);
 }
-.step > h2 > span:not(.badge) {
-  font: 400 var(--fs-label) var(--mono);
+.newrun .step > h2 > span:not(.badge) {
+  font: 400 var(--fs-label)/1 var(--ui);
+  letter-spacing: normal;
   color: var(--ink-3);
+  margin-left: auto;
 }
-.step .badge {
-  width: 22px;
-  height: 22px;
+/* the step number: a square mark, amber-edged while the step is still to do */
+.newrun .step .badge {
+  width: 24px;
+  height: 24px;
   flex: none;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+  border: var(--rule-heavy) solid var(--person);
   display: grid;
   place-items: center;
   font: 500 var(--fs-label)/1 var(--ui);
-  align-self: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  color: var(--ink);
 }
-.step .badge svg {
+.newrun .step .badge svg {
   width: 14px;
   height: 14px;
 }
-.step[data-done='true'] .badge {
-  background: var(--action);
-  box-shadow: none;
-  color: var(--on-action);
+/* a finished step is ok-green */
+.newrun .step[data-done='true'] .badge {
+  background: var(--done);
+  border-color: var(--done);
+  color: var(--color-paper-3);
 }
-.townline {
-  font: 400 var(--fs-body)/1.4 var(--ui);
-  color: var(--ink-2);
+.newrun .townline {
+  font: 400 var(--fs-label)/1.45 var(--ui);
+  color: var(--ink-3);
 }
-.step .more {
-  margin-top: 4px;
+.newrun .seedrow {
+  display: flex;
+  gap: var(--space-xs);
 }
-.side footer {
-  border-top: 1px solid var(--hair);
-  padding: 12px 18px 16px;
+.newrun .seedrow .btn {
+  min-height: 42px;
+}
+.newrun .step .more {
+  margin-top: var(--space-2xs);
+}
+/* the aside drops under the title instead of squeezing it in a narrow column */
+.newrun .step .more > summary {
+  flex-wrap: wrap;
+}
+.newrun .step > .err {
+  margin-top: calc(var(--space-2xs) * -1);
+}
+.newrun .devopts {
   display: grid;
-  gap: 10px;
-  background: var(--paper);
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
 }
-.side .summary {
-  font: 400 var(--fs-label)/1.4 var(--mono);
+.newrun .choice .cost {
+  font-family: var(--ui);
+}
+.newrun .offbar {
+  margin: 0 var(--space-lg) var(--space-sm);
+}
+
+/* the foot holds still under the scrolling steps; it is its own row, so it never paints over them */
+.newrun .side footer {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  border-top: var(--rule-hair) solid var(--color-rule-2);
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  display: grid;
+  gap: var(--space-sm);
+  background: var(--color-paper);
+}
+.newrun .side .summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-md);
+  font: 400 var(--fs-label)/1.4 var(--ui);
   color: var(--ink-2);
 }
-.side footer .btn.primary {
+.newrun .side footer .btn.primary {
   width: 100%;
-  min-height: 46px;
+  min-height: 40px;
   font-size: var(--fs-body);
   justify-content: center;
 }
-.offbar {
-  margin: 12px 18px 0;
-}
-.devopts {
-  display: grid;
-  gap: 16px;
-  margin-top: 14px;
-}
 
-/* the disruption list */
-.dislist {
+/* ---------- the disruption list: a ruled list; the one open is the record in focus ---------- */
+.newrun .dislist {
   display: grid;
-  gap: 8px;
+  border-top: var(--rule-hair) solid var(--color-rule-2);
 }
-.dis {
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--field);
-  overflow: hidden;
+.newrun .dis {
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  border-left: var(--rule-heavy) solid transparent;
 }
-.dis.sel {
-  box-shadow: inset 0 0 0 2px var(--action);
+.newrun .dis.sel {
+  background: var(--color-paper-2);
+  border-left-color: var(--color-accent);
 }
-.dis.bad {
-  box-shadow: inset 0 0 0 2px var(--ink);
+.newrun .dis.bad {
+  background: var(--color-bad-soft);
+  border-left-color: var(--color-bad);
 }
-.dis > button.head {
+.newrun .dis > button.head {
   display: grid;
-  grid-template-columns: 22px 26px 1fr auto;
-  gap: 10px;
+  grid-template-columns: 16px 24px minmax(0, 1fr) auto;
+  gap: var(--space-sm);
   align-items: center;
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
+  padding: var(--space-sm) var(--space-xs);
+  transition: background-color var(--dur) var(--ease);
 }
-.dis > button.head:hover {
-  background: var(--ground);
+.newrun .dis > button.head:hover {
+  background: var(--color-paper-2);
 }
-.dis .no {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--action);
-  color: var(--on-action);
-  font: 500 var(--fs-label)/22px var(--mono);
-  text-align: center;
+.newrun .dis > button.head:active {
+  background: var(--color-paper-3);
 }
-.dis .head svg.sign-icon {
+.newrun .dis > button.head:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  transition: none;
+}
+.newrun .dis > button.head:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.newrun .dis .no {
+  font: 500 var(--fs-label)/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  text-align: right;
+}
+.newrun .dis .head svg.sign-icon {
   width: 24px;
   height: 22px;
 }
-.dis .head b {
-  font: 500 var(--fs-body)/1.2 var(--ui);
+.newrun .dis .head b {
+  font: 500 var(--fs-body)/1.25 var(--ui);
   display: block;
+  overflow-wrap: break-word;
 }
-.dis .head .when {
-  font: 400 var(--fs-body)/1.4 var(--ui);
-  color: var(--ink-2);
-  display: block;
-  margin-top: 2px;
-}
-.dis .head .sev {
-  font: 400 var(--fs-label)/1 var(--mono);
+.newrun .dis .head .tiny {
   color: var(--ink-3);
+}
+.newrun .dis .head .when {
+  font: 400 var(--fs-label)/1.4 var(--ui);
+  color: var(--ink-3);
+  display: block;
+  margin-top: var(--space-2xs);
+}
+.newrun .dis .head .sev {
+  font: 400 var(--fs-label)/1 var(--ui);
+  color: var(--ink-2);
   white-space: nowrap;
 }
-.dis .head .sev svg {
-  color: var(--ink);
+.newrun .dis .head .sev svg {
+  color: var(--color-bad);
 }
-.dis .edit {
-  padding: 12px 12px 14px;
+.newrun .dis .edit {
+  padding: var(--space-xs) var(--space-xs) var(--space-md) calc(16px + var(--space-sm) + var(--space-xs));
   display: grid;
-  gap: 14px;
-  border-top: 1px solid var(--divider);
+  gap: var(--space-sm);
 }
-.dis .edit .acts {
+.newrun .dis .edit .acts {
   display: flex;
-  gap: 8px;
+  gap: var(--space-xs);
   justify-content: space-between;
 }
-.emptydis {
-  font: 400 var(--fs-body)/1.5 var(--ui);
-  color: var(--ink-2);
-  padding: 14px;
-  border-radius: 6px;
-  background: var(--ground);
-  box-shadow: inset 0 0 0 1px var(--hair);
-}
-.step > .err {
-  margin-top: -4px;
+.newrun .emptydis {
+  font: 400 var(--fs-label)/1.5 var(--ui);
+  color: var(--ink-3);
 }
 
-/* the map editor's picker, beside the lifted block */
+/* ---------- the map editor's picker, beside the lifted block: one step up, a seam, square ---------- */
 .editpick {
   position: absolute;
   z-index: 5;
   display: grid;
-  gap: 2px;
-  padding: 6px;
-  background: var(--raised);
-  border-radius: 6px;
-  box-shadow: var(--edge), 0 6px 18px rgba(0, 0, 0, 0.18);
+  gap: var(--rule-hair);
+  background: var(--color-rule);
+  border: var(--rule-hair) solid var(--color-rule-2);
 }
 .editpick button {
   font: 500 var(--fs-label)/1 var(--ui);
   text-align: left;
-  padding: 9px 10px;
-  min-height: 34px;
-  border-radius: 4px;
+  padding: 0 var(--space-sm);
+  min-height: 32px;
+  background: var(--color-paper-2);
+  color: var(--ink-2);
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .editpick button:hover {
-  background: var(--ground);
+  background: var(--color-paper);
+  color: var(--ink);
+}
+.editpick button:active {
+  background: var(--color-paper-3);
 }
 .editpick button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--action);
+  color: var(--on-action);
 }
 .editpick button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  transition: none;
 }
-.editbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  flex: none;
+.editpick button:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+  text-decoration: line-through;
 }
-.editbar button {
-  font: 500 var(--fs-label)/1 var(--ui);
-  padding: 8px 11px;
-  min-height: 34px;
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-}
-.editbar button:disabled {
-  opacity: 0.4;
+@media (prefers-reduced-motion: reduce) {
+  .newrun .toolseg button,
+  .newrun .dis > button.head,
+  .editpick button {
+    transition: none;
+  }
 }

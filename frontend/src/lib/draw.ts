@@ -168,7 +168,7 @@ export function signLabel(
   if (avoid.some((b) => px < b[2] && b[0] < px + w && y < b[3] && b[1] < y + h)) y = below;
   plateShadow(ctx, true);
   rr(ctx, px, y, w, h, 6);
-  ctx.fillStyle = token('--bar');
+  ctx.fillStyle = token('--callout');
   ctx.fill();
   plateShadow(ctx, false);
   ctx.strokeStyle = '#fff';

@@ -33,6 +33,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
   const colours = RUN_SLOTS.map((s) => token(s.colour));
   const ink = token('--ink');
   const ink2 = token('--ink-2');
+  const cool = token('--instrument');
 
   // Labels at the line ends, nudged at least GAP apart and kept inside the chart.
   const ends = series
@@ -118,7 +119,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
             </g>
           );
         })}
-        {hover && <line x1={x(hover.t + 0.5)} x2={x(hover.t + 0.5)} y1={TOP} y2={H - BOTTOM} stroke={ink} strokeWidth={1.2} />}
+        {hover && <line x1={x(hover.t + 0.5)} x2={x(hover.t + 0.5)} y1={TOP} y2={H - BOTTOM} stroke={cool} strokeWidth={1.2} />}
       </svg>
       {hover && (
         <div className="tip" style={{ left: Math.min(window.innerWidth - 320, hover.x + 14), top: hover.y - 20 }}>

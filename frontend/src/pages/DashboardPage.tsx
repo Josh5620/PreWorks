@@ -4,7 +4,6 @@ import type { RunReport } from '../generated/types';
 import { madeText } from '../lib/words';
 import { href } from '../router';
 import { StatusBadge } from '../ui/kit';
-import '../styles/report.css';
 import '../styles/dashboard.css';
 
 const newest = (a: RunListItem, b: RunListItem) => ((a.created_at ?? '9999') < (b.created_at ?? '9999') ? 1 : -1);
@@ -79,26 +78,12 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
-          <section className="card dash-section" aria-labelledby="dash-latest">
-            <h2 id="dash-latest">Latest run</h2>
-            {latest ? (
-              <>
-                <p>
-                  <b>{runLabel(latest)}</b>
-                </p>
-                {rep ? (
-                  <>
-                    <p>
-                      Disruption index: average {Math.round(rep.mean_index)}, peak {Math.round(rep.peak_index)} of 100
-                    </p>
-                    <p>
-                      Upset at the worst moment: {Math.round(rep.upset_at_peak)} of {rep.residents} residents
-                    </p>
-                  </>
-                ) : (
-                  <p className="subtle">Loading…</p>
-                )}
-                <div className="row">
+          <section className="dash-latest" aria-labelledby="dash-latest">
+            <div className="dash-latesthead">
+              <h2 id="dash-latest">Latest run</h2>
+              {latest && <p className="dash-runname">{runLabel(latest)}</p>}
+              {latest && (
+                <div className="dash-keys">
                   <a className="btn" href={href({ name: 'run', id: latest.run_id })}>
                     Open in Viewer
                   </a>
@@ -106,63 +91,81 @@ export default function DashboardPage() {
                     Run report
                   </a>
                 </div>
-              </>
+              )}
+            </div>
+            {latest ? (
+              rep ? (
+                <dl className="dash-figs">
+                  <div className="dash-lead">
+                    <dt>Disruption index, average</dt>
+                    <dd>
+                      <span className="reading">{Math.round(rep.mean_index)}</span>
+                      <span className="dash-unit">of 100</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Peak</dt>
+                    <dd>
+                      <span className="num dash-val">{Math.round(rep.peak_index)}</span>
+                      <span className="dash-unit">of 100</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Upset at the worst moment</dt>
+                    <dd>
+                      <span className="num dash-val">{Math.round(rep.upset_at_peak)}</span>
+                      <span className="dash-unit">of {rep.residents} residents</span>
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="subtle dash-wait">Loading…</p>
+              )
             ) : (
-              <>
+              <div className="dash-none">
                 <p>No finished runs yet.</p>
                 <a className="btn" href={href({ name: 'new', from: null })}>
                   New run
                 </a>
-              </>
+              </div>
             )}
           </section>
 
-          <section className="card dash-recent" aria-labelledby="dash-recent">
-            <div className="dash-section">
+          <section className="dash-recent" aria-labelledby="dash-recent">
+            <header>
               <h2 id="dash-recent">Recent runs</h2>
-            </div>
+              <a className="dash-all" href={href({ name: 'runs' })}>
+                All runs
+              </a>
+            </header>
             {recent.length > 0 && (
-              <div className="tablewrap">
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th scope="col">Name</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Started</th>
-                      <th scope="col" className="n">
-                        Index
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recent.map((r) => (
-                      <tr key={r.run_id}>
-                        <td className="name">
-                          <a href={href({ name: 'run', id: r.run_id })}>{runLabel(r)}</a>
-                        </td>
-                        <td>
-                          <StatusBadge status={r.status} invalid={r.invalid} done={r.ticks_done} total={r.n_ticks} />
-                        </td>
-                        <td className="date">{madeText(r.created_at)}</td>
-                        <td className="n">{reports[r.run_id] ? Math.round(reports[r.run_id].mean_index) : '–'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ol className="dash-trail">
+                {recent.map((r) => (
+                  <li key={r.run_id}>
+                    <span className="date">{madeText(r.created_at)}</span>
+                    <a className="name" href={href({ name: 'run', id: r.run_id })}>
+                      {runLabel(r)}
+                    </a>
+                    <StatusBadge status={r.status} invalid={r.invalid} done={r.ticks_done} total={r.n_ticks} />
+                    <span className="dash-index">
+                      <span className="sr">Index </span>
+                      <span className="num">{reports[r.run_id] ? Math.round(reports[r.run_id].mean_index) : '–'}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
             )}
-            <div className="dash-foot">
-              <a href={href({ name: 'runs' })}>All runs</a>
-            </div>
           </section>
 
-          <section className="card tiles" aria-label="Totals">
-            {stats.map(([label, value]) => (
-              <div className="tile" key={label}>
-                <h2>{label}</h2>
-                <p className="big num">{value}</p>
-              </div>
-            ))}
+          <section className="dash-totals" aria-label="Totals">
+            <dl>
+              {stats.map(([label, value]) => (
+                <div className="dash-total" key={label}>
+                  <dt>{label}</dt>
+                  <dd className="num">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </section>
         </>
       )}

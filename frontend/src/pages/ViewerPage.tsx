@@ -551,7 +551,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
   const value = index[pos.t];
   let left = '';
   const r = rate.current;
-  if (isLive && r && r.d1 > r.d0 && r.t1 > r.t0) left = ` · ${durationText((((nTicks - done) * (r.t1 - r.t0)) / (r.d1 - r.d0)) / 1000)} left`;
+  if (isLive && r && r.d1 > r.d0 && r.t1 > r.t0) left = `${durationText((((nTicks - done) * (r.t1 - r.t0)) / (r.d1 - r.d0)) / 1000)} left`;
   const liveRow = !isLive ? null : confirmStop ? (
     <div className="statusrow live">
       <InlineConfirm
@@ -568,7 +568,10 @@ export default function ViewerPage({ runId }: { runId: string }) {
       <span className="txt">
         {stopping
           ? `Stops after quarter-day ${done + 1}. Nothing after it is charged.`
-          : `Quarter-day ${done} of ${nTicks} done${left}`}
+          : <>
+              <span>Quarter-day {done} of {nTicks} done</span>
+              {left && <span>{left}</span>}
+            </>}
       </span>
       {!stopping && <Progress done={done} total={nTicks} small />}
       {pos.t < done - 1 && (
@@ -608,7 +611,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
             Disruption index
           </span>
           <span className="big num">
-            <b>{value === undefined ? '–' : Math.round(value)}</b>
+            <b className="reading">{value === undefined ? '–' : Math.round(value)}</b>
             <small>of 100</small>
           </span>
           {noIndex && (
@@ -624,7 +627,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
           <div>
             <dt>Upset residents</dt>
             <dd className="num">
-              <b>{cur ? counts.upset : '–'}</b> of {counts.total}
+              <b className="num">{cur ? counts.upset : '–'}</b> of <span className="num">{counts.total}</span>
             </dd>
           </div>
         </dl>

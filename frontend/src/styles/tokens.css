@@ -1,28 +1,99 @@
-/* Design tokens: the Planning green system, dark. Laptop only.
-   Neutral charcoal chrome round a muted light plan: the town map keeps its paper colours (the --map-* and town tokens),
-   so upset and disruption colours read the same as on a printed plan.
-   Orange, yellow and red are for disruption signs only; warm colours on the map ground mean upset only. */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (by request) · redesign: full · scope: app
+ * nav: a seam-ruled strip on the ground, kept routes · signature: the town as the instrument's reading, the residents' words in amber beside it · states: hover, active, focus, disabled, loading, empty, error, offline · console: graphite, square by request
+ * axes: dark/grotesk-sans/chromatic-amber · posture: neutral · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H3 E3 S3 R3 V3 · weakest: S, the map keeps its own paper colours by request, so the open ground and the seams carry the theme round it */
+/* Hallmark · waive 48 · the literals are the town, upset, sign and run colours · kept by the owner so the map and charts still read */
+
+/* Design tokens: the Console system, graphite, cut square by the owner's request (no rounded corners, few boxes).
+   Graphite in three steps, hairline seams, Host Grotesk for what a person reads, Atkinson Hyperlegible Mono for what the simulation measured.
+   Two meanings: amber is a person (a resident, the one primary control, the current step); cool blue is the instrument (a reading, a trace).
+   Kept from the old system on purpose: the town map's paper colours, the upset scale, the disruption signs and the run colours. */
 :root {
   color-scheme: dark;
 
-  /* bar, ink, paper, hairlines */
-  --bar: #0c0d0e;
-  --ink: #e8e9ea;
-  --ink-2: #b6b9bc;
-  --ink-3: #979b9f;
-  --paper: #18191b;
-  --raised: #1f2123;
-  --ground: #111213;
-  --hair: #2c2e31;
-  --field: #4a4e52;
-  --row-selected: #1f2a24;
-  --divider: #242629;
-  --skeleton: #242629;
+  /* ---- Console (graphite) ---- */
+  --color-paper: oklch(17% 0.008 250);
+  --color-paper-2: oklch(21% 0.009 250);
+  --color-paper-3: oklch(13.5% 0.007 250);
+  --color-ink: oklch(95% 0.005 250);
+  --color-ink-2: oklch(83% 0.008 250);
+  --color-muted: oklch(71% 0.01 250);
+  --color-rule: oklch(31% 0.01 250);
+  --color-rule-2: oklch(42% 0.012 250);
+  --color-accent: oklch(82% 0.15 80);
+  --color-accent-ink: oklch(18% 0.04 75);
+  --color-accent-soft: oklch(29% 0.05 80);
+  --color-focus: oklch(82% 0.15 80);
+  --color-cool: oklch(77% 0.12 245);
+  --color-cool-soft: oklch(29% 0.05 245);
+  --color-ok: oklch(76% 0.15 150);
+  --color-ok-soft: oklch(24.5% 0.03 150);
+  --color-bad: oklch(70% 0.17 25);
+  --color-bad-soft: oklch(24.5% 0.035 25);
+  --color-sheet: oklch(98% 0.006 85);
+  --color-grid: oklch(24% 0.01 250);
+  --color-grid-strong: oklch(36% 0.012 250);
+  --font-display: 'Host Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
+  /* square, by request: no rounded corners anywhere */
+  --radius-card: 0;
+  --radius-entry: 0;
+  --radius-pill: 0;
+  --radius-sheet: 0;
+  --rule-hair: 1px;
+  --rule-heavy: 2px;
+  /* nothing floats: no shadows; a raised thing is a step lighter and a seam */
+  --shadow-card: none;
+  --shadow-lift: none;
+  --shadow-key: none;
+  --shadow-key-accent: none;
+  --tracking-display: -0.03em;
+  --display-weight: 500;
 
-  /* actions: a light green that reads on the dark panels, with dark text when filled */
-  --action: #74c69e;
-  --on-action: #0b1912;
-  --action-on-bar: #7fb89a;
+  /* the shared 4px scale */
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* ---- the app's names, drawn from the ground ---- */
+  --bar: var(--color-paper-3);
+  --ink: var(--color-ink);
+  --ink-2: var(--color-ink-2);
+  --ink-3: var(--color-muted);
+  --paper: var(--color-paper);
+  --raised: var(--color-paper-2);
+  --ground: var(--color-paper-2);
+  --sheet: var(--color-paper);
+  --hair: var(--color-rule);
+  --line: var(--color-rule-2);
+  --field: var(--color-rule-2);
+  --row-selected: var(--color-accent-soft);
+  --divider: var(--color-rule);
+  --skeleton: var(--color-paper-2);
+
+  /* actions: amber is the one primary control, a fill with dark ink on it */
+  --action: var(--color-accent);
+  --on-action: var(--color-accent-ink);
+  --action-on-bar: var(--color-accent);
+  /* the two meanings */
+  --person: var(--color-accent);
+  --person-soft: var(--color-accent-soft);
+  --instrument: var(--color-cool);
+  --instrument-soft: var(--color-cool-soft);
+  --done: var(--color-ok);
+  --done-soft: var(--color-ok-soft);
+  /* kept so older page rules still resolve */
+  --color-green: var(--color-ok);
+  --color-green-soft: var(--color-ok-soft);
 
   /* drawing on the light map (and the printable report sheet) */
   --map-ink: #1e2b24;
@@ -31,8 +102,7 @@
   /* where a disruption reaches or is being placed: bright magenta, never used for upset */
   --reach: #d0198c;
 
-  /* the town */
-  /* one calm grey family: a slight tint per kind of building, plain ground, white roads drawn within their cells, a line round every cell */
+  /* the town (kept as it was: the map keeps its own paper) */
   --road: #e4e6e1;
   --cell-ground: #c6ccc1;
   --cell-line: #a6ad9f;
@@ -41,21 +111,17 @@
   --k-work: #bccac6;
   --k-civic: #cbc6b8;
   --k-park: #bcc9b0;
-  /* the drawings on the cells: one cool hue per kind (homes slate blue, work teal, shops violet,
-     civic stone), so warm colours still mean upset only */
   --roof-1: #7e8fa6;
   --roof-2: #687a92;
   --roof-3: #95a3b6;
   --flat-1: #5f8f88;
   --flat-2: #8d7fac;
   --civic: #a59d86;
-  /* raised blocks: the south wall and its windows */
   --wall: #7d7a70;
   --window: #cdd4d8;
   --yard: #c9cdc8;
   --tree: #4e7f57;
-  --car: #a3ABA5;
-  /* street heat: cool, so it never reads as upset */
+  --car: #a3aba5;
   --heat: #2f6f9f;
 
   /* upset, calm to very upset */
@@ -69,52 +135,89 @@
   --yellow: #ffd200;
   --red: #d3202f;
   --ended: #9aa3af;
+  --sign-ink: #1e2b24;
+  /* the map callout sign: ink, with white text (lib/draw.ts) */
+  --callout: var(--color-paper-3);
 
-  /* run identity on Compare, always with a line style */
-  --run-1: #e6ebe8;
+  /* run identity on Compare, always with a line style; each reads on graphite */
+  --run-1: oklch(95% 0.005 250);
   --run-2: #74c69e;
   --run-3: #d4a978;
   --run-4: #8fa6c4;
 
-  /* type */
-  --ui: 'Public Sans', 'Segoe UI', system-ui, sans-serif;
-  --voice: 'Literata', Georgia, serif;
-  --mono: var(--ui);
-  /* five sizes only: label, body, section head, page title, big number */
-  --fs-label: 12px;
-  --fs-body: 14px;
-  --fs-head: 16px;
-  --fs-title: 20px;
-  --fs-big: 28px;
+  /* type: Host Grotesk for heads, prose and the residents' words; Atkinson Hyperlegible Mono for what the simulation measured */
+  --display: var(--font-display);
+  --ui: var(--font-body);
+  --voice: var(--font-body);
+  --mono: var(--font-outlier);
+  --fs-label: 13px;
+  --fs-body: 16px;
+  /* five sizes only: label, body, heading, page title, and the one big reading a screen leads with */
+  --fs-head: 20px;
+  --fs-sub: var(--fs-head);
+  --fs-title: 28px;
+  --fs-big: 56px;
 
   /* motion */
-  --dur: 140ms;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: var(--dur-micro);
+  --ease: var(--ease-out);
 
-  /* depth: popovers only */
-  --lift: 0 6px 20px rgba(0, 0, 0, 0.45);
-  --edge: inset 0 0 0 1px var(--hair);
+  /* depth: a seam, never a shadow */
+  --lift: none;
+  --edge: inset 0 0 0 1px var(--color-rule);
 
   /* layout */
   --band-h: 56px;
   --side-w: clamp(360px, 28vw, 420px);
 }
 
-/* The run report is a document: a light sheet on the dark desk, and light again when printed. */
+/* The run report is a document: Console's paper colourway (light, for printing), set on the graphite desk. */
 .report .sheet {
   color-scheme: light;
-  --ink: #1e2b24;
-  --ink-2: #4f5e55;
-  --ink-3: #56635b;
-  --paper: #ffffff;
-  --raised: #ffffff;
-  --ground: #eef1ec;
-  --hair: #d7ded8;
-  --field: #a9b4ac;
-  --row-selected: #e6efe9;
-  --divider: #e4e9e5;
-  --skeleton: #e4e9e5;
-  --action: #2e6b4f;
-  --on-action: #ffffff;
+  --color-paper: oklch(98% 0.006 85);
+  --color-paper-2: oklch(95.5% 0.007 85);
+  --color-paper-3: oklch(93% 0.008 85);
+  --color-ink: oklch(19% 0.01 60);
+  --color-ink-2: oklch(30% 0.01 60);
+  --color-muted: oklch(45% 0.01 60);
+  --color-rule: oklch(88% 0.008 85);
+  --color-rule-2: oklch(76% 0.01 85);
+  --color-accent: oklch(54% 0.14 70);
+  --color-accent-ink: oklch(98% 0.006 85);
+  --color-accent-soft: oklch(93% 0.04 80);
+  --color-focus: oklch(54% 0.14 70);
+  --color-cool: oklch(52% 0.14 250);
+  --color-cool-soft: oklch(94% 0.03 250);
+  --color-ok: oklch(48% 0.12 150);
+  --color-ok-soft: oklch(94% 0.04 150);
+  --color-bad: oklch(50% 0.17 25);
+  --color-bad-soft: oklch(94% 0.035 25);
+  --color-grid: oklch(93% 0.008 85);
+  --color-grid-strong: oklch(86% 0.01 85);
+  --ink: var(--color-ink);
+  --ink-2: var(--color-ink-2);
+  --ink-3: var(--color-muted);
+  --paper: var(--color-paper);
+  --raised: var(--color-paper);
+  --ground: var(--color-paper-2);
+  --sheet: var(--color-paper);
+  --hair: var(--color-rule);
+  --line: var(--color-rule-2);
+  --field: var(--color-rule-2);
+  --row-selected: var(--color-accent-soft);
+  --divider: var(--color-rule);
+  --skeleton: var(--color-paper-2);
+  --action: var(--color-accent);
+  --on-action: var(--color-accent-ink);
+  --person: var(--color-accent);
+  --person-soft: var(--color-accent-soft);
+  --instrument: var(--color-cool);
+  --instrument-soft: var(--color-cool-soft);
+  --done: var(--color-ok);
+  --done-soft: var(--color-ok-soft);
+  --run-1: oklch(19% 0.01 60);
+  --run-2: #2e6b4f;
+  --run-3: #9a6a2c;
+  --run-4: #5a6f95;
   color: var(--ink);
 }

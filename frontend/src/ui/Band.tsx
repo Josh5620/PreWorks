@@ -24,8 +24,8 @@ export function Band({ route, extra }: { route: Route; extra: ReactNode }) {
       <a className="brand" href={href({ name: 'dashboard' })}>
         {/* the roadworks diamond, the sign the app uses for disruptions */}
         <svg className="mark" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M10 1.5 18.5 10 10 18.5 1.5 10Z" fill="var(--orange)" stroke="#1e2b24" strokeWidth="1.2" strokeLinejoin="round" />
-          <path d="M10 6v5M10 13.4v.1" stroke="#1e2b24" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M10 1.5 18.5 10 10 18.5 1.5 10Z" fill="var(--orange)" stroke="var(--sign-ink)" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M10 6v5M10 13.4v.1" stroke="var(--sign-ink)" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
         PreWorks
       </a>

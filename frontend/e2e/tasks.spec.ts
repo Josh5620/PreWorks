@@ -433,8 +433,8 @@ test('the look holds offline, upright and quiet', async ({ page }) => {
   });
   await page.goto('/#/runs');
   const loaded = await page.evaluate(async () => [
-    (await document.fonts.load('600 14px "Public Sans"')).length,
-    (await document.fonts.load('400 16px Literata')).length,
+    (await document.fonts.load('500 16px "Host Grotesk"')).length,
+    (await document.fonts.load('400 14px "Atkinson Hyperlegible Mono"')).length,
   ]);
   expect(loaded.every((n) => n > 0)).toBe(true);
   await noItalics(page);

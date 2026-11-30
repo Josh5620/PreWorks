@@ -395,7 +395,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
     `${draft.agents || '?'} residents`,
     ...(draft.traffic ? [`${draft.traffic} traffic only`] : []),
     ...(ai ? [`up to ${draft.limit || '?'}`] : []),
-  ].join(' · ');
+  ];
 
   return (
     <div className="stage newrun">
@@ -501,13 +501,13 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   value: 'rule',
                   title: 'Distance rule (no AI)',
                   text: 'Residents get upset by how close they live or work to a disruption.',
-                  cost: 'Instant · free',
+                  cost: 'Instant, free',
                 },
                 {
                   value: 'ai',
                   title: 'AI model',
                   text: 'An AI picks each resident’s reaction and says why, in their own words.',
-                  cost: 'About 5 to 8 minutes · about 10 to 20 cents',
+                  cost: 'About 5 to 8 minutes, about 10 to 20 cents',
                   disabled: noKey,
                   extra: noKey ? (
                     <span className="d why">
@@ -595,8 +595,8 @@ export default function NewRunPage({ from }: { from: string | null }) {
             </div>
             <div className="row2">
               <Field label="Residents seed" htmlFor="f-seed" hint="Picks who lives in town and where they live and work. A new number gives new people." error={bad.seed && <ErrText {...bad.seed} />}>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input id="f-seed" className="select" readOnly value={draft.seed} aria-describedby="f-seed-msg" />
+                <div className="seedrow">
+                  <input id="f-seed" className="input mono" readOnly value={draft.seed} aria-describedby="f-seed-msg" />
                   <button type="button" className="btn" onClick={() => update({ seed: String(randomMix()) })}>
                     Randomize
                   </button>
@@ -698,7 +698,11 @@ export default function NewRunPage({ from }: { from: string | null }) {
           </ol>
         </div>
         <footer>
-          <div className="summary mono">{summary}</div>
+          <div className="summary">
+            {summary.map((s) => (
+              <span key={s}>{s}</span>
+            ))}
+          </div>
           <button
             type="button"
             className={busy ? 'btn primary busy' : 'btn primary'}
@@ -745,10 +749,10 @@ export default function NewRunPage({ from }: { from: string | null }) {
           </section>
           {(tool === 'edit' || draft.edits.length > 0) && (
             <section className="sign white editbar" aria-label="Map edits">
-              <button type="button" disabled={editing || draft.edits.length === 0} onClick={() => void applyEdits(draft.edits.slice(0, -1), 'Last edit undone.')}>
+              <button type="button" className="btn small" disabled={editing || draft.edits.length === 0} onClick={() => void applyEdits(draft.edits.slice(0, -1), 'Last edit undone.')}>
                 Undo
               </button>
-              <button type="button" disabled={editing || draft.edits.length === 0} onClick={() => void applyEdits([], 'Map reset to the street plan.')}>
+              <button type="button" className="btn small" disabled={editing || draft.edits.length === 0} onClick={() => void applyEdits([], 'Map reset to the street plan.')}>
                 Reset map
               </button>
             </section>

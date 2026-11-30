@@ -163,14 +163,17 @@ export function RunDetails({
       <dl className="details">
         <div>
           <dt>Residents</dt>
-          <dd>
-            {c.n_agents ?? '?'} · {residentsLabel(c).toLowerCase()}
+          <dd className="parts">
+            <span>{c.n_agents ?? '?'}</span>
+            <span>{residentsLabel(c).toLowerCase()}</span>
           </dd>
         </div>
         <div>
           <dt>Seeds</dt>
-          <dd className="mono">
-            {[`residents ${c.seed ?? '?'}`, ...townFacts(c)].join(' · ')}
+          <dd className="mono parts">
+            {[`residents ${c.seed ?? '?'}`, ...townFacts(c)].map((f) => (
+              <span key={f}>{f}</span>
+            ))}
           </dd>
         </div>
         <div>
@@ -179,9 +182,9 @@ export function RunDetails({
         </div>
         <div>
           <dt>Who decided</dt>
-          <dd>
-            {DECIDER_LABELS[run.decider]}
-            {run.model ? ` · ${run.model}` : ''}
+          <dd className="parts">
+            <span>{DECIDER_LABELS[run.decider]}</span>
+            {run.model && <span>{run.model}</span>}
           </dd>
         </div>
         <div className="wide">
@@ -199,8 +202,12 @@ export function RunDetails({
         {ai && stats && (
           <div className="wide">
             <dt>AI replies</dt>
-            <dd className="mono">
-              {stats.decisions} decisions · {(stats.lost_rate * 100).toFixed(1)}% lost · {stats.reflections} reflections · {stats.calls} calls · ${stats.cost.toFixed(3)}
+            <dd className="mono parts">
+              <span>{stats.decisions} decisions</span>
+              <span>{(stats.lost_rate * 100).toFixed(1)}% lost</span>
+              <span>{stats.reflections} reflections</span>
+              <span>{stats.calls} calls</span>
+              <span>${stats.cost.toFixed(3)}</span>
             </dd>
           </div>
         )}
