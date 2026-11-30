@@ -86,11 +86,11 @@ export default function MapStage(props: Props) {
     return m ? Math.floor(m.gy) * map.width + Math.floor(m.gx) : null;
   }, [callout, homes, places, mv, map]);
 
-  // one scene per mounted map; the insets are fixed per page, widened so the label columns sit beside the town
+  // one scene per mounted map; the insets are fixed per page, widened to the gutters so the label columns sit beside the town
   useEffect(() => {
     let s: TownScene;
     try {
-      s = new TownScene(hostRef.current!, { insets: { ...insets, left: insets.left + CALLOUT_GUTTER, right: insets.right + CALLOUT_GUTTER } });
+      s = new TownScene(hostRef.current!, { insets: { ...insets, left: Math.max(insets.left, CALLOUT_GUTTER), right: Math.max(insets.right, CALLOUT_GUTTER) } });
     } catch (e) {
       if (!(e instanceof NoWebGL)) throw e;
       setNoGL(true);

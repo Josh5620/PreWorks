@@ -4,10 +4,12 @@ import { useLayoutEffect, useRef } from 'react';
 import { layoutCallouts, type CalloutIn } from '../lib/callouts';
 import type { TownScene } from '../lib/town3d';
 
-/** A label's widest box, and the room a column of them takes at the map's side (margin, label, a gap), which the
- *  map leaves free of town so no column covers it. */
+/** A label's widest box (the quote's title, "Resident 17 · Day 3, midday", just fits), the column's distance from the
+ *  map's edge, and the room a column takes at each side. The map frames its built town between these fixed gutters
+ *  (with a tile of empty ground round it), so no column covers a building and nothing jumps as labels come and go. */
 export const CALLOUT_W = 170;
-export const CALLOUT_GUTTER = 16 + CALLOUT_W + 8;
+export const CALLOUT_MARGIN = 10;
+export const CALLOUT_GUTTER = CALLOUT_MARGIN + CALLOUT_W;
 
 export interface CalloutItem {
   id: string;
@@ -36,7 +38,7 @@ export default function Callouts(props: { items: CalloutItem[]; scene: TownScene
         boxes[i].style.visibility = marks[i].style.visibility = a ? '' : 'hidden';
         if (a) ins.push({ id: it.id, x: a[0], y: a[1], w: boxes[i].offsetWidth, h: boxes[i].offsetHeight });
       });
-      for (const o of layoutCallouts(ins, el.clientWidth, el.clientHeight, 16, 8, scene.centreX())) {
+      for (const o of layoutCallouts(ins, el.clientWidth, el.clientHeight, CALLOUT_MARGIN, 8, scene.centreX())) {
         const i = index.get(o.id)!;
         boxes[i].style.left = `${o.left}px`;
         boxes[i].style.top = `${o.top}px`;

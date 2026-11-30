@@ -343,16 +343,25 @@ export class TownScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Scale (px per unit) and orbit target that fit the whole map inside the insets at the default angle. */
+  /** Scale (px per unit) and orbit target that fit the built town (its roads and buildings plus a tile round them)
+   *  inside the insets at the default angle; the empty plate may run past the frame. */
   private fit(): { base: number; target: THREE.Vector3 } {
     const map = this.map!;
+    const W = map.width;
     const back = new THREE.Vector3().setFromSphericalCoords(1, POLAR, AZIMUTH);
     const right = Y.clone().cross(back).normalize();
     const up = back.clone().cross(right);
     const high = Math.max(0.5, ...[...this.shapes.values()].map(topOfShape));
+    let [x0, x1, z0, z1] = [W, 0, map.height, 0];
+    map.tiles.forEach((t, i) => {
+      if (!t) return;
+      [x0, x1] = [Math.min(x0, i % W), Math.max(x1, (i % W) + 1)];
+      [z0, z1] = [Math.min(z0, Math.floor(i / W)), Math.max(z1, Math.floor(i / W) + 1)];
+    });
+    if (x0 >= x1) [x0, x1, z0, z1] = [0, W, 0, map.height]; // nothing built: the whole plate
     let [u0, u1, v0, v1] = [Infinity, -Infinity, Infinity, -Infinity];
-    for (const x of [-map.width / 2, map.width / 2])
-      for (const z of [-map.height / 2, map.height / 2])
+    for (const x of [x0 - 1 - W / 2, x1 + 1 - W / 2])
+      for (const z of [z0 - 1 - map.height / 2, z1 + 1 - map.height / 2])
         for (const y of [0, high]) {
           _v.set(x, y, z);
           const u = _v.dot(right);
