@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { CityMap } from '../../api';
 import { xyOf } from '../geometry';
-import type { Insets } from '../town';
+import type { Insets } from './index';
 import { buildingParts, DIRS, isRoadAt, PARTS, rnd, shapeOf, topOfShape, treeParts, type Geo, type Part, type Shape } from './buildings';
 import type { Mover } from '../movers';
 import { Movers3d } from './movers3d';

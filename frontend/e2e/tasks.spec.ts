@@ -77,23 +77,17 @@ async function stretch(page: Page, map: MapView, avoid: number[]): Promise<[numb
 
 /** Click a tile on the visible map canvas: at a point the 3D town says picks back to it, else (the 2D builder map,
  *  until it moves to 3D) where the page says its grid sits. */
-async function clickTile(page: Page, map: MapView, tile: number) {
+async function clickTile(page: Page, tile: number) {
   const canvas = page.locator('canvas.mapcanvas');
-  await expect(page.locator('canvas.mapcanvas[data-ready="1"], canvas.mapcanvas[data-grid]')).toBeVisible();
+  await expect(page.locator('canvas.mapcanvas[data-ready="1"]')).toBeVisible();
   // townPoint is relative to the scene's host, the canvas's parent; turned into page coordinates here
   const at = await canvas.evaluate((c, t) => {
-    const f = (c as HTMLCanvasElement & { townPoint?: (t: number) => [number, number] | null }).townPoint;
-    if (!f) return 'none';
-    const p = f(t);
+    const p = (c as HTMLCanvasElement & { townPoint: (t: number) => [number, number] | null }).townPoint(t);
     const r = c.parentElement!.getBoundingClientRect();
     return p && [r.x + p[0], r.y + p[1]];
   }, tile);
   if (at === null) throw new Error(`tile ${tile} is not visible`);
-  if (at !== 'none') return page.mouse.click(at[0], at[1]);
-  const [ox, oy, ts] = ((await canvas.getAttribute('data-grid')) ?? '').split(',').map(Number);
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error('no map');
-  await page.mouse.click(box.x + ox + ((tile % map.width) + 0.5) * ts, box.y + oy + (Math.floor(tile / map.width) + 0.5) * ts);
+  await page.mouse.click(at[0], at[1]);
 }
 
 /** The readout for a quarter-day, as "Day 3, midday" (matched at its start so day 1 never matches day 11). */
@@ -224,7 +218,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     centre = await roadInViewNear(page, map, Math.floor(map.width / 2), Math.floor(map.height / 2));
     corner = await roadInViewNear(page, map, 0, 0);
     await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Roadblock' }).click();
-    await clickTile(page, map, centre);
+    await clickTile(page, centre);
     await expect(item(0)).toContainText('Roadblock');
     await expect(page.locator('ol.steps > li').first()).toHaveAttribute('data-done', 'true');
     await item(0).getByLabel('Strength', { exact: true }).fill('0.8');
@@ -238,7 +232,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     const place = map.places.find((p) => p.kind === 'work');
     if (!place) throw new Error('no workplace');
     await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Construction' }).click();
-    await clickTile(page, map, place.building);
+    await clickTile(page, place.building);
     await expect(item(1)).toContainText('Construction');
     await setField(page, 'Lasts (days)', '5', item(1));
     await expect(item(1)).toContainText('for 5 days');
@@ -248,9 +242,9 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     const [from, to] = await stretch(page, map, [centre, corner]);
     await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Road closure' }).click();
     await expect(page.locator('.hintsign')).toContainText('click where it starts on a road');
-    await clickTile(page, map, from);
+    await clickTile(page, from);
     await expect(page.locator('.hintsign')).toContainText('now click where it ends');
-    await clickTile(page, map, to);
+    await clickTile(page, to);
     await expect(item(1)).toContainText(/Road closure| closed/);
     await expect(item(1)).toContainText('4 tiles');
     await fits1366(page);
@@ -261,7 +255,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await openItem(0);
     await item(0).getByRole('button', { name: 'Move', exact: true }).click();
     await expect(page.locator('.hintsign')).toContainText('Moving roadblock 1');
-    await clickTile(page, map, corner);
+    await clickTile(page, corner);
     await expect(page.locator('.hintsign')).not.toContainText('Moving');
   });
 
@@ -395,13 +389,13 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     const home = firstMap.places.find((p) => p.place_id === agents[0].place_id);
     if (!home) throw new Error('no home');
     await page.waitForTimeout(400);
-    await clickTile(page, firstMap, home.building);
+    await clickTile(page, home.building);
     await expect(page.locator('.placecard')).toBeVisible();
     // A resized window still clicks the right home; a rotate-drag closes nothing open and opens nothing new.
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.waitForTimeout(400); // the town refits to the new size first
-    await clickTile(page, firstMap, home.building);
+    await clickTile(page, home.building);
     await expect(page.locator('.placecard')).toBeVisible();
     const c = (await page.locator('canvas.mapcanvas').boundingBox())!;
     await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
@@ -414,7 +408,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.locator('.placecard')).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.waitForTimeout(400); // the town refits to the new size first
-    await clickTile(page, firstMap, home.building);
+    await clickTile(page, home.building);
     // a home opens its card; pick the first person who lives there
     await page.locator('.placecard').getByRole('button').first().click();
     await expect(page.locator('.panel h2')).toHaveText(/Resident \d+/);

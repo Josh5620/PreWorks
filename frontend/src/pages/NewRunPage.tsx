@@ -19,7 +19,7 @@ import {
 } from '../api';
 import { go } from '../router';
 import { useHealth } from '../lib/health';
-import { placeAtTile, placesById, straightRun, xyOf } from '../lib/geometry';
+import { placeAtTile, placesById, straightRun, tilesOf, xyOf } from '../lib/geometry';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ChoiceCards, ErrText, Field, Note, Segmented, Stepper, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
@@ -41,7 +41,6 @@ import {
   type DraftDisruption,
 } from '../newrun/draft';
 import { carryOver, closureFrom, spotProblem } from '../newrun/rules';
-import { tilesOf } from '../lib/town';
 import '../styles/newrun.css';
 
 type Tool = 'select' | 'edit' | DisruptionKind;

@@ -28,7 +28,7 @@ export function nearName(map: CityMap | null, d: Pick<ConfigDisruption, 'kind' |
   return t.endsWith(' closed') ? `the ${t.slice(0, -7)} closure` : `the ${t[0].toLowerCase()}${t.slice(1)}`;
 }
 
-export interface Stretch {
+interface Stretch {
   /** Tile index of the first tile, tiles along it, and whether it runs across (horizontal). */
   x: number;
   y: number;

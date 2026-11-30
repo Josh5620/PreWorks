@@ -3,13 +3,12 @@
 import * as THREE from 'three';
 import type { CityMap, DisruptionKind, MapEdit } from '../../api';
 import { stepColour, token } from '../colour';
-import type { SignState } from '../draw';
 import { xyOf } from '../geometry';
 import { heatStep, upsetStep } from '../upset';
 import { buildingParts, DIRS, isRoadAt, PARTS, shapeFor, type Geo, type Shape } from './buildings';
 import { PALETTE as P } from './palette';
 
-export type { SignState };
+export type SignState = 'soon' | 'on' | 'ended';
 export interface SignMark {
   tiles: number[];
   kind: DisruptionKind;

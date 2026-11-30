@@ -47,7 +47,7 @@ export function straightRun(map: CityMap, a: number, b: number): number[] | null
 
 /** Construction's slowed roads: road tiles within 1 + round(4 x strength) of the building
  *  (mirrors src/sandbox/domain/disruptions.py). */
-export function slowTiles(map: CityMap, building: number, severity: number): number[] {
+function slowTiles(map: CityMap, building: number, severity: number): number[] {
   const r = 1 + Math.round(severity * 4);
   const [bx, by] = xyOf(map, building);
   const out: number[] = [];
@@ -121,4 +121,13 @@ export function areaTiles(map: CityMap, d: ConfigDisruption, places: Map<number,
   if (d.kind === 'road_closure') return d.tiles ?? [];
   const p = d.kind === 'construction' && d.place_id != null ? places.get(d.place_id) : undefined;
   return p ? [...slowTiles(map, p.building, d.severity), p.building] : [];
+}
+
+/** The tiles a disruption takes up: its road tiles, or construction's building. */
+export function tilesOf(d: ConfigDisruption, places: Map<number, Place>): number[] {
+  if (d.kind === 'construction') {
+    const p = d.place_id != null ? places.get(d.place_id) : undefined;
+    return p ? [p.building] : [];
+  }
+  return d.tiles ?? [];
 }

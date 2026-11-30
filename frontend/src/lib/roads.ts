@@ -2,13 +2,13 @@
 import { TILE_ROAD, type CityMap } from '../api';
 
 /** Road tiles in path order; a chain's end tiles are junctions, dead ends or (closed) none. */
-export interface Chain {
+interface Chain {
   tiles: number[];
   closed: boolean;
 }
 
 /** A tile's road neighbours, in the fixed order E, S, W, N. */
-export function roadNeighbours(map: CityMap, t: number): number[] {
+function roadNeighbours(map: CityMap, t: number): number[] {
   const W = map.width;
   const x = t % W;
   const road = (n: number) => n >= 0 && n < map.tiles.length && map.tiles[n] === TILE_ROAD;

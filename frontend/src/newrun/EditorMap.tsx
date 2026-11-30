@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { KIND_LABELS, TILE_ROAD, type CityMap, type MapEdit } from '../api';
-import { disruptionAt, placeAtTile, placesById, xyOf } from '../lib/geometry';
+import { disruptionAt, placeAtTile, placesById, tilesOf, xyOf } from '../lib/geometry';
 import { disruptionTitle } from '../lib/names';
 import { streetsToName } from '../lib/streetLabels';
-import { tilesOf } from '../lib/town';
 import { NoWebGL, TownScene, type Insets, type Square } from '../lib/town3d';
 import Callouts, { withGutters, type CalloutItem } from '../ui/Callouts';
 import { areaTiles, signTiles } from '../lib/geometry';
