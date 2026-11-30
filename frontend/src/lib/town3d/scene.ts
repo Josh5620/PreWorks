@@ -7,7 +7,7 @@ import type { Insets } from './index';
 import { buildingParts, DIRS, emptyTileTrees, GLASS, isRoadAt, PARTS, shapeOf, topOfShape, type Geo, type Part, type Shape } from './buildings';
 import type { Mover } from '../movers';
 import { Movers3d } from './movers3d';
-import { buildOverlays, disposeOverlays, homeTints, type Overlays } from './overlays';
+import { buildOverlays, disposeOverlays, homeTints, type Overlays, type Tint } from './overlays';
 import { PALETTE as P } from './palette';
 
 export type DragMode = 'look' | 'tool';
@@ -67,8 +67,8 @@ export class TownScene {
   private overlays: Overlays = {};
   private movers = new Movers3d();
   private lastMovers: [Mover[], number | null] = [[], null];
-  /** Upset homes: tile to [wall, roof] colour. */
-  private tints = new Map<number, [number, number]>();
+  /** Upset homes: tile to [wall, roof, plot] colour. */
+  private tints = new Map<number, Tint>();
   private raycaster = new THREE.Raycaster();
   private observer: ResizeObserver;
   private insets: Insets;
@@ -522,11 +522,10 @@ export class TownScene {
     this.over.add(buildOverlays(this.overlays, map, this.geos));
     const want = homeTints(map, this.overlays.homeUpset, this.shapes);
     for (const t of new Set([...this.tints.keys(), ...want.keys()])) {
-      const [wall, roof] = want.get(t) ?? [null, null];
-      if (this.tints.get(t)?.[0] === wall && this.tints.get(t)?.[1] === roof) continue;
+      if (this.tints.get(t)?.join() === want.get(t)?.join()) continue;
       const g = this.lifted.get(t);
       this.pieces.get(t)?.forEach((p, i) => {
-        const c = p.part === 'wall-home' ? (wall ?? p.c) : p.part === 'hip' ? (roof ?? p.c) : p.c;
+        const c = this.tinted(p, want.get(t));
         p.mesh!.setColorAt(p.i!, _c.setHex(c));
         p.mesh!.instanceColor!.needsUpdate = true;
         if (g) ((g.children[i] as THREE.Mesh).material as THREE.MeshStandardMaterial).color.setHex(c);
@@ -538,8 +537,12 @@ export class TownScene {
 
   /** A piece's colour now: upset homes are tinted. */
   private colourOf(p: Piece): number {
-    const t = this.tints.get(p.tile);
-    return t && p.part === 'wall-home' ? t[0] : t && p.part === 'hip' ? t[1] : p.c;
+    return this.tinted(p, this.tints.get(p.tile));
+  }
+
+  private tinted(p: Piece, t: Tint | undefined): number {
+    if (!t) return p.c;
+    return p.part === 'wall-home' ? t[0] : p.part === 'hip' ? t[1] : p.part === 'lot' ? t[2] : p.c;
   }
 
   /** Swap a building's instances for one group that can rise. */

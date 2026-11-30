@@ -62,22 +62,24 @@ function hatch(colour: string): THREE.CanvasTexture {
   return t;
 }
 
+export type Tint = [wall: number, roof: number, plot: number];
+
 const _m = new THREE.Matrix4();
 const _v = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
 
-/** Upset homes as tile -> [wall, roof] colour. */
-export function homeTints(map: CityMap, upset: Map<number, number> | undefined, shapes: Map<number, Shape>): Map<number, [number, number]> {
-  const out = new Map<number, [number, number]>();
+/** Upset homes as tile -> [wall, roof, plot] colour. The plot carries the full colour so the home reads among clay roofs. */
+export function homeTints(map: CityMap, upset: Map<number, number> | undefined, shapes: Map<number, Shape>): Map<number, Tint> {
+  const out = new Map<number, Tint>();
   if (!upset) return out;
   for (const p of map.places) {
     const u = upset.get(p.place_id);
     const step = u === undefined ? 0 : upsetStep(u);
     if (!step || shapes.get(p.building)?.kind !== 'home') continue;
     const c = new THREE.Color(stepColour(step));
-    out.set(p.building, [c.getHex(), c.multiplyScalar(0.82).getHex()]);
+    out.set(p.building, [c.getHex(), c.clone().multiplyScalar(0.82).getHex(), c.getHex()]);
   }
   return out;
 }

@@ -13,6 +13,7 @@ import {
   PLACE_KIND_NAMES,
 } from '../api';
 import { href } from '../router';
+import { PALETTE } from '../lib/town3d/palette';
 import { disruptionTitle } from '../lib/names';
 import { lengthText, strengthWord } from '../lib/words';
 import { Icon } from '../ui/Icons';
@@ -69,15 +70,16 @@ function UpsetKey({ title, labels, unit, from, ring }: { title: string; labels: 
   );
 }
 
-/** Each kind's roof colour, as drawn in lib/buildings.ts. */
-const ROOF = { home: '--roof-2', shop: '--flat-2', work: '--flat-1', civic: '--civic', park: '--tree' } as const;
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+/** Each kind's roof colour, as drawn in lib/town3d/buildings.ts. */
+const ROOF = { home: PALETTE.roof.home[0], shop: PALETTE.roof.shop[0], work: PALETTE.glass, civic: PALETTE.dome, park: PALETTE.park };
 
-/** How upset shows on the map: warmer, thicker outlines round homes, and streets shaded a deeper dark orange where
+/** How upset shows on the map: a home and its plot in a warmer colour, and streets shaded a deeper dark orange where
  *  more time was lost; then the five kinds of building by their roof colour. */
 export function UpsetKeys() {
   return (
     <>
-      <UpsetKey title="Home outline: the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" from={1} ring />
+      <UpsetKey title="Home and its plot coloured by the most upset person living there" labels={['2–3', '4–5', '6–7', '8–10']} unit="of 10" from={1} />
       <span className="ukt heatkey">
         <i aria-hidden="true" />
         Street shaded dark orange, deeper where residents lost 1-2, 3-5 or 6+ steps this quarter-day
@@ -85,7 +87,7 @@ export function UpsetKeys() {
       <span className="kindkey">
         {(['home', 'shop', 'work', 'civic', 'park'] as const).map((k) => (
           <span key={k}>
-            <i aria-hidden="true" style={{ ['--c' as string]: `var(${ROOF[k]})` }} />
+            <i aria-hidden="true" style={{ ['--c' as string]: hex(ROOF[k]) }} />
             {PLACE_KIND_NAMES[k]}
           </span>
         ))}
