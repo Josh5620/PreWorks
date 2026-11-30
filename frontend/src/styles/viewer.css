@@ -331,12 +331,18 @@ button.runplate:active {
     linear-gradient(90deg, var(--u2), var(--u3), var(--red));
 }
 .mapfoot .heatbtn {
-  font: inherit;
-  color: var(--ink);
-  padding: var(--space-2xs) var(--space-sm);
+  /* matches the Map key button beside it */
+  min-height: 32px;
+  padding: 0 var(--space-sm);
+  font: 500 var(--fs-label)/1 var(--ui);
+  color: var(--ink-2);
+  background: var(--color-paper-2);
   border: var(--rule-hair) solid var(--color-rule-2);
-  background: var(--color-paper-3);
   cursor: pointer;
+}
+.mapfoot .heatbtn:hover {
+  color: var(--ink);
+  border-color: var(--field);
 }
 .mapfoot .heatbtn[aria-pressed='true'] {
   color: #fff;
