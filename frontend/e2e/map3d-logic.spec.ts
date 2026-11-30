@@ -5,6 +5,7 @@ import { brushProblem, mergeStroke } from '../src/newrun/brush';
 import { moversAt } from '../src/lib/movers';
 import { shapeOf } from '../src/lib/town3d/buildings';
 import { streetsToName } from '../src/lib/streetLabels';
+import { heatSoFar, scaledHeatStep } from '../src/lib/upset';
 import { API, town } from './helpers';
 
 test('callouts go to the side their anchor is on', () => {
@@ -211,5 +212,24 @@ test.describe('street names', () => {
     expect(edited.tiles[painted]).toBe(1);
     expect(edited.streets!.some((s) => s.tiles.includes(painted))).toBe(false);
     expect(streetsToName(edited, [], painted)).toEqual([]);
+  });
+});
+
+test.describe('heat over the run', () => {
+  // two columns: 0 a resident, 1 a traffic car; a pair of steps on the same road tile is one step lost
+  const a = { tick: 0, steps: [[5, 5], [5, 5]] };
+  const b = { tick: 1, steps: [[5, -1], [5, -1]] };
+  test('adds up everyone stuck, residents and traffic, over the quarter-days', () => {
+    expect(heatSoFar([a, b])).toEqual(new Map([[5, 3]]));
+  });
+  test('a quarter-day not loaded adds nothing', () => {
+    expect(heatSoFar([null, null])).toEqual(new Map());
+  });
+  test('steps scale to the busiest road so far', () => {
+    expect(scaledHeatStep(0, 9)).toBe(0);
+    expect(scaledHeatStep(3, 9)).toBe(1);
+    expect(scaledHeatStep(6, 9)).toBe(2);
+    expect(scaledHeatStep(7, 9)).toBe(3);
+    expect(scaledHeatStep(1, 1)).toBe(3);
   });
 });
