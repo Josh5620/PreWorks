@@ -75,8 +75,7 @@ async function stretch(page: Page, map: MapView, avoid: number[]): Promise<[numb
   throw new Error('no straight road');
 }
 
-/** Click a tile on the visible map canvas: at a point the 3D town says picks back to it, else (the 2D builder map,
- *  until it moves to 3D) where the page says its grid sits. */
+/** Click a tile on the visible map canvas, at a whole-pixel point the 3D town says picks back to it. */
 async function clickTile(page: Page, tile: number) {
   const canvas = page.locator('canvas.mapcanvas');
   await expect(page.locator('canvas.mapcanvas[data-ready="1"]')).toBeVisible();

@@ -276,16 +276,20 @@ export class TownScene {
     const pts: [number, number, number][] = [];
     if (s) {
       const lift = this.lifted.get(tile)?.position.y ?? 0;
-      const top = lift + (s.kind === 'park' ? s.h : s.h + s.roof);
       const mid = lift + s.h / 2;
       const hw = s.w / 2;
-      pts.push([cx, cy, top], [cx + hw, cy, mid], [cx - hw, cy, mid], [cx, cy + hw, mid], [cx, cy - hw, mid]);
+      // body points first, then the wall top: the bare roof apex is too thin to survive a whole-pixel click
+      pts.push([cx, cy, mid], [cx + hw, cy, mid], [cx - hw, cy, mid], [cx, cy + hw, mid], [cx, cy - hw, mid], [cx, cy, lift + s.h]);
     }
     pts.push([cx, cy, 0]);
     const r = this.canvas.getBoundingClientRect();
     for (const [gx, gy, hh] of pts) {
       const p = this.screenOf(gx, gy, hh);
-      if (p && this.pickTile(r.left + p[0], r.top + p[1]) === tile) return p;
+      if (!p) continue;
+      // a click event reports whole pixels, so test (and return) the pixel the browser will report
+      const fx = Math.floor(r.left + p[0]);
+      const fy = Math.floor(r.top + p[1]);
+      if (this.pickTile(fx, fy) === tile) return [fx - r.left, fy - r.top];
     }
     return null;
   }
