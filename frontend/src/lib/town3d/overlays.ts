@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { CityMap, DisruptionKind, MapEdit } from '../../api';
 import { stepColour, token } from '../colour';
 import { xyOf } from '../geometry';
-import { heatStep, upsetStep } from '../upset';
+import { heatStep, scaledHeatStep, upsetStep } from '../upset';
 import { buildingParts, DIRS, isRoadAt, PARTS, shapeFor, type Geo, type Shape } from './buildings';
 import { PALETTE as P } from './palette';
 
@@ -17,7 +17,8 @@ export interface SignMark {
 export type Square = { tile: number; style: 'ok' | 'bad' | 'cursor' | 'line-ok' | 'line-bad' };
 export interface Overlays {
   homeUpset?: Map<number, number>; // placeId -> burden 0..1; walls tint by upsetStep (3A), roof 0.82× darker
-  heat?: Map<number, number>; // road tile -> count, stepped by heatStep; --heat with opacity per step
+  heat?: Map<number, number>; // road tile -> count, stepped by heatStep; --heat criss-cross with opacity per step
+  heatMax?: number; // the heat view: steps in thirds of this count (the busiest road) instead of heatStep
   areas?: number[]; // tiles tinted --reach, translucent
   signs?: SignMark[]; // 3D objects; 'soon' at 0.5 opacity, 'ended' recoloured --ended
   streets?: { tiles: number[]; colour: string }[]; // Report: road tiles painted in a colour
@@ -27,6 +28,7 @@ export interface Overlays {
   squares?: Square[]; // editor targets
   ghosts?: { tile: number; kind: MapEdit['kind'] }[]; // see-through buildings while painting
   night?: boolean; // a 12% --map-ink wash over the town and overlays, as the 2D map's
+  dim?: boolean; // the heat view: a 45% wash, with the heat drawn over it
 }
 
 /** The night wash's renderOrder. It is transparent, so it draws after everything opaque; residents and cars must be
@@ -35,8 +37,9 @@ export const WASH_ORDER = 1000;
 const WHITE = 0xf4f4f4; // barrier stripes and posts, as in the mockup
 const HEAT_OPACITY = [0, 0.38, 0.58, 0.78];
 
-/** A disruption's reach: a tint crossed with bold diagonal hatching, one cross per half tile. */
-function hatch(colour: string): THREE.CanvasTexture {
+/** A tint crossed with bold diagonal hatching, `cells` crosses across a tile: a disruption's reach (2, bold) or street
+ *  heat (3, finer, so the two read apart where they overlap). */
+function hatch(colour: string, cells = 2, line = 7): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;
@@ -45,7 +48,7 @@ function hatch(colour: string): THREE.CanvasTexture {
   g.fillRect(0, 0, 64, 64);
   g.globalAlpha = 0.95;
   g.strokeStyle = colour;
-  g.lineWidth = 7;
+  g.lineWidth = line;
   g.beginPath();
   for (const k of [-64, 0, 64]) {
     g.moveTo(k, 0);
@@ -57,7 +60,7 @@ function hatch(colour: string): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(2, 2);
+  t.repeat.set(cells, cells);
   t.anisotropy = 4;
   return t;
 }
@@ -131,6 +134,7 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
     const m = new THREE.InstancedMesh(geos.box, mat, list.length);
     list.forEach(([x, y, z, sx, sy, sz, r = 0], i) => m.setMatrixAt(i, _m.compose(_v.set(x, y, z), _q.setFromAxisAngle(Y, r), _s.set(sx, sy, sz))));
     g.add(m);
+    return m;
   };
   /** Thin squares lying on the tiles. */
   const flat = (tiles: number[], mat: THREE.Material, size: number, y: number) =>
@@ -174,9 +178,16 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
   };
 
   // ground layers, lowest first
-  if (o.heat)
-    for (const step of [1, 2, 3])
-      flat([...o.heat].filter(([, n]) => heatStep(n) === step).map(([t]) => t), flatMat('--heat', HEAT_OPACITY[step]), 1, 0.04);
+  if (o.heat) {
+    const { heatMax } = o;
+    const stepOf = (n: number) => (heatMax === undefined ? heatStep(n) : scaledHeatStep(n, heatMax));
+    for (const step of [1, 2, 3]) {
+      const mat = new THREE.MeshBasicMaterial({ map: hatch(token('--heat'), 3, 6), transparent: true, opacity: Math.min(1, HEAT_OPACITY[step] * 1.25), depthWrite: false });
+      const m = flat([...o.heat].filter(([, n]) => stepOf(n) === step).map(([t]) => t), mat, 1, 0.04);
+      if (m) m.renderOrder = WASH_ORDER + 1; // above a dim or night wash
+      else mat.map!.dispose(), mat.dispose();
+    }
+  }
   for (const s of o.streets ?? []) flat(s.tiles, flatMat(s.colour, 0.85), 1, 0.042);
   if (o.areas?.length) flat(o.areas, new THREE.MeshBasicMaterial({ map: hatch(token('--reach')), transparent: true, depthWrite: false }), 1, 0.045);
 
@@ -295,7 +306,7 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
       }
     }
   }
-  if (o.night) {
+  if (o.night || o.dim) {
     // a full-view quad in clip space, so it covers the canvas at any camera angle or zoom; blended in sRGB like the 2D wash
     const ink = new THREE.Color(token('--map-ink')).convertLinearToSRGB();
     const wash = new THREE.Mesh(
@@ -303,7 +314,7 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
       new THREE.ShaderMaterial({
         uniforms: { ink: { value: ink } },
         vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: 'uniform vec3 ink; void main() { gl_FragColor = vec4(ink, 0.12); }',
+        fragmentShader: `uniform vec3 ink; void main() { gl_FragColor = vec4(ink, ${o.dim ? '0.45' : '0.12'}); }`,
         transparent: true,
         depthTest: false,
         depthWrite: false,
