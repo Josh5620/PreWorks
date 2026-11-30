@@ -5,7 +5,8 @@ import { token } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { useSize } from '../lib/useSize';
 import { Icon, SignIcon } from '../ui/Icons';
-import { Menu } from '../ui/Menu';
+import { Menu } from '../ui/Menu';
+import { indexText } from '../lib/words';
 
 export const SPEEDS = [
   { value: 4, label: '1x' },
@@ -58,7 +59,7 @@ function TimeBar(p: Props) {
   const cx = (t: number) => X0 + (t / p.nTicks) * span;
   const max = useMemo(() => {
     const top = Math.max(0, ...p.index);
-    return top <= 42 ? 50 : Math.min(100, Math.ceil((top + 8) / 10) * 10);
+    return top <= 4.2 ? 5 : Math.min(10, Math.ceil(top + 0.8));
   }, [p.index]);
   const y = (v: number) => TOP + LINE_H - (v / max) * LINE_H;
   const rows = p.disruptions.length;
@@ -200,7 +201,7 @@ function TimeBar(p: Props) {
             <button
               type="button"
               className="jump worst"
-              aria-label={`Jump to the worst moment, ${tickLabel(p.peak).toLowerCase()}, index ${Math.round(p.index[p.peak] ?? 0)} of 100`}
+              aria-label={`Jump to the worst moment, ${tickLabel(p.peak).toLowerCase()}, index ${indexText(p.index[p.peak] ?? 0)} of 10`}
               onClick={() => p.onJump(p.peak!)}
             >
               <SignIcon name="worst" />
@@ -222,7 +223,7 @@ function TimeBar(p: Props) {
           aria-valuemin={1}
           aria-valuemax={p.nTicks}
           aria-valuenow={p.tick + 1}
-          aria-valuetext={`${tickLabel(p.tick)}, disruption index ${Math.round(value ?? 0)} of 100`}
+          aria-valuetext={`${tickLabel(p.tick)}, disruption index ${indexText(value ?? 0)} of 10`}
           onKeyDown={onKey}
           onPointerDown={(e) => {
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -242,7 +243,7 @@ function TimeBar(p: Props) {
               <line x1={0} x2={0} y1={0} y2={h} stroke={token('--action')} strokeWidth={2} />
               <rect x={-17} y={0} width={34} height={18} fill={token('--action')} />
               <text x={0} y={13} textAnchor="middle" className="tab">
-                {value === undefined ? '–' : Math.round(value)}
+                {value === undefined ? '–' : indexText(value)}
               </text>
             </g>
           </svg>
@@ -262,7 +263,7 @@ function TimeBar(p: Props) {
       {hover && hover.t < p.done && (
         <div className="tip" style={{ left: hover.x + 12, top: hover.y - 52 }}>
           {tickLabel(hover.t)}
-          <span>index {Math.round(p.index[hover.t] ?? 0)} of 100</span>
+          <span>index {indexText(p.index[hover.t] ?? 0)} of 10</span>
         </div>
       )}
     </section>

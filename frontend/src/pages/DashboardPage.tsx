@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchReport, fetchStats, isOldTown, listRuns, plainError, runLabel, type RunListItem } from '../api';
 import type { RunReport } from '../generated/types';
-import { madeText } from '../lib/words';
+import { madeText, indexText } from '../lib/words';
 import { href } from '../router';
 import { StatusBadge } from '../ui/kit';
 import '../styles/dashboard.css';
@@ -99,15 +99,15 @@ export default function DashboardPage() {
                   <div className="dash-lead">
                     <dt>Disruption index, average</dt>
                     <dd>
-                      <span className="reading">{Math.round(rep.mean_index)}</span>
-                      <span className="dash-unit">of 100</span>
+                      <span className="reading">{indexText(rep.mean_index)}</span>
+                      <span className="dash-unit">of 10</span>
                     </dd>
                   </div>
                   <div>
                     <dt>Peak</dt>
                     <dd>
-                      <span className="num dash-val">{Math.round(rep.peak_index)}</span>
-                      <span className="dash-unit">of 100</span>
+                      <span className="num dash-val">{indexText(rep.peak_index)}</span>
+                      <span className="dash-unit">of 10</span>
                     </dd>
                   </div>
                   <div>
@@ -149,7 +149,7 @@ export default function DashboardPage() {
                     <StatusBadge status={r.status} invalid={r.invalid} done={r.ticks_done} total={r.n_ticks} />
                     <span className="dash-index">
                       <span className="sr">Index </span>
-                      <span className="num">{reports[r.run_id] ? Math.round(reports[r.run_id].mean_index) : '–'}</span>
+                      <span className="num">{reports[r.run_id] ? indexText(reports[r.run_id].mean_index) : '–'}</span>
                     </span>
                   </li>
                 ))}

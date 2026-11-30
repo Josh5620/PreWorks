@@ -28,7 +28,7 @@ import { NO_WEBGL_TEXT, NoWebGL } from '../lib/town3d';
 import { PALETTE } from '../lib/town3d/palette';
 import { renderStill } from '../lib/town3d/still';
 import { useSize } from '../lib/useSize';
-import { madeText, strengthWord } from '../lib/words';
+import { madeText, strengthWord, indexText } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Note } from '../ui/kit';
 import '../styles/report.css';
@@ -129,7 +129,7 @@ function IndexChart({ values, nTicks, disruptions }: { values: number[]; nTicks:
         height={H}
         viewBox={`0 0 ${w} ${H}`}
         role="img"
-        aria-label={`Disruption index over ${days} days, peaking at ${Math.round(top)} of 100 on ${tickLabel(Math.max(0, peak)).toLowerCase()}. Shaded: the days each disruption was up.`}
+        aria-label={`Disruption index over ${days} days, peaking at ${indexText(top)} of 10 on ${tickLabel(Math.max(0, peak)).toLowerCase()}. Shaded: the days each disruption was up.`}
       >
         {disruptions.map((d) => (
           <rect key={d.disruption_id} x={x(d.start_tick)} y={TOP} width={x(d.end_tick + 1) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={token(KIND_COLOUR[d.kind])} opacity={0.16} />
@@ -337,11 +337,11 @@ export default function ReportPage({ runId }: { runId: string }) {
         <div className="tile">
           <h2>Disruption index</h2>
           <p className="big num">
-            {Math.round(rep.mean_index)}
-            <small>of 100, run average</small>
+            {indexText(rep.mean_index)}
+            <small>of 10, run average</small>
           </p>
           <p className="sub">
-            Peak {Math.round(rep.peak_index)} on {tickLabel(rep.peak_tick).toLowerCase()}
+            Peak {indexText(rep.peak_index)} on {tickLabel(rep.peak_tick).toLowerCase()}
           </p>
         </div>
         <div className="tile">
@@ -529,7 +529,7 @@ export default function ReportPage({ runId }: { runId: string }) {
           )}
           <section className="rsec" aria-labelledby="index-h">
             <h2 id="index-h">Index over {Math.ceil(daysOf(run.n_ticks))} days</h2>
-            <p className="lede">The disruption index each quarter-day, out of 100. Shaded: the days a disruption was up.</p>
+            <p className="lede">The disruption index each quarter-day, out of 10. Shaded: the days a disruption was up.</p>
             <IndexChart values={index} nTicks={run.n_ticks} disruptions={rep.disruptions} />
           </section>
         </div>

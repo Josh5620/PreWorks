@@ -15,7 +15,7 @@ import { href } from '../router';
 import { linePoints, niceMax } from '../lib/chart';
 import { RUN_SLOTS, token } from '../lib/colour';
 import { useSize } from '../lib/useSize';
-import { strengthWord } from '../lib/words';
+import { strengthWord, indexText } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Note } from '../ui/kit';
 import '../styles/report.css';
@@ -57,7 +57,7 @@ function PlansChart({ runs }: { runs: Compared[] }) {
   const ink = token('--map-ink');
   const days = Math.ceil(daysOf(T));
   const marks = [...new Set([1, Math.round((days + 1) / 2), days])];
-  const label = `Disruption index over ${days} days: ${runs.map((c) => `${labelOf(c)}, peak ${Math.round(c.report.peak_index)}`).join('; ')}.`;
+  const label = `Disruption index over ${days} days: ${runs.map((c) => `${labelOf(c)}, peak ${indexText(c.report.peak_index)}`).join('; ')}.`;
   return (
     <div className="rchart" ref={box}>
       <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={label}>
@@ -135,7 +135,7 @@ const ROWS: Row[] = [
   {
     name: 'Peak index',
     value: (c) => c.report.peak_index,
-    show: (v) => String(Math.round(v)),
+    show: one,
     sub: (c) => tickLabel(c.report.peak_tick),
   },
   { name: 'Upset at the worst moment', value: (c) => c.report.upset_at_peak, show: String, sub: (c) => `of ${c.report.residents}` },
@@ -201,7 +201,7 @@ function NumbersTable({ runs }: { runs: Compared[] }) {
         <Facts
           parts={[
             'Lower is better on every row',
-            'Index out of 100',
+            'Index out of 10',
             'Upset means 5 or more out of 10',
             'Time lost in steps, on days with a disruption',
             ...(runs.length === 2 ? ['Difference: first run minus second'] : []),
@@ -453,7 +453,7 @@ export default function ComparisonReportPage({ runIds }: { runIds: string[] }) {
 
         <section className="rsec" aria-labelledby="chart-h">
           <h2 id="chart-h">Disruption index over the run</h2>
-          <p className="lede">How upset the whole town was each quarter-day, out of 100.</p>
+          <p className="lede">How upset the whole town was each quarter-day, out of 10.</p>
           <PlansChart runs={runs} />
         </section>
 

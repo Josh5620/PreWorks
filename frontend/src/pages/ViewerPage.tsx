@@ -24,7 +24,7 @@ import { disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geom
 import { nearName } from '../lib/names';
 import { FIRST_NIGHT } from '../lib/peek';
 import { heatShown, worstHome } from '../lib/upset';
-import { blocksText, durationText, latestQuote } from '../lib/words';
+import { blocksText, durationText, latestQuote, indexText } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
 import { Icon } from '../ui/Icons';
 import { Menu } from '../ui/Menu';
@@ -265,7 +265,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
     [clamp],
   );
   const tell = useCallback(
-    (t: number) => setAnnounce(`${tickLabel(t)}. Disruption index ${Math.round(index[t] ?? 0)} of 100.`),
+    (t: number) => setAnnounce(`${tickLabel(t)}. Disruption index ${indexText(index[t] ?? 0)} of 10.`),
     [index],
   );
   const jump = useCallback(
@@ -335,7 +335,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
         setPlaying(false);
         if (run.status === 'complete' && peak !== null && !saidEnd.current) {
           saidEnd.current = true;
-          say(`End of the run. The worst moment was ${tickLabel(peak).toLowerCase()}, index ${Math.round(index[peak] ?? 0)} of 100.`, {
+          say(`End of the run. The worst moment was ${tickLabel(peak).toLowerCase()}, index ${indexText(index[peak] ?? 0)} of 10.`, {
             label: 'Jump there',
             run: () => jump(peak),
           });
@@ -622,12 +622,12 @@ export default function ViewerPage({ runId }: { runId: string }) {
     <div className="stage viewer">
       <section className="statcol" aria-label="The town now">
         <div className="ix">
-          <span className="lab" title="How upset the whole town is, 0 to 100. Higher is worse.">
+          <span className="lab" title="How upset the whole town is, 0 to 10. Higher is worse.">
             Disruption index
           </span>
           <span className="big num">
-            <b className="reading">{value === undefined ? '–' : Math.round(value)}</b>
-            <small>of 100</small>
+            <b className="reading">{value === undefined ? '–' : indexText(value)}</b>
+            <small>of 10</small>
           </span>
           {noIndex && (
             <p className="err" role="alert">

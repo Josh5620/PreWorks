@@ -25,7 +25,8 @@ import MiniTown from '../ui/MiniTown';
 import { ErrText, Note, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
 import CompareChart from '../compare/CompareChart';
-import '../styles/compare.css';
+import '../styles/compare.css';
+import { indexText } from '../lib/words';
 
 const MAX = RUN_SLOTS.length;
 /** Averages closer than this read the same at one decimal place. */
@@ -69,7 +70,7 @@ function TownCard({ c, slot }: { c: CompareRun; slot: number }) {
       <p className="fig">
         <span className="lab">Average</span>
         <b className="num">{c.summary.all.mean.toFixed(1)}</b>
-        <span className="unit">of 100</span>
+        <span className="unit">of 10</span>
       </p>
       {moment === 'failed' ? (
         <p className="err" role="alert">
@@ -85,7 +86,7 @@ function TownCard({ c, slot }: { c: CompareRun; slot: number }) {
       )}
       <p className="cap">
         <span>Worst: {tickLabel(peak)}</span>
-        <span className="num">{Math.round(c.summary.all.peak)} of 100</span>
+        <span className="num">{indexText(c.summary.all.peak)} of 10</span>
       </p>
     </div>
   );
@@ -338,7 +339,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                   );
                 })()}
                 <p>{verdict(shown)}</p>
-                <span className="sub">The index is how upset the whole town is, from 0 to 100.</span>
+                <span className="sub">The index is how upset the whole town is, from 0 to 10.</span>
                 <span className="go">
                   <a className="btn" href={href({ name: 'compareReport', runs: picked })}>
                     <Icon name="report" small />
@@ -413,7 +414,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                               </span>
                             </td>
                             <td className="n num">{s.mean.toFixed(1)}</td>
-                            <td className="n num">{Math.round(s.peak)}</td>
+                            <td className="n num">{indexText(s.peak)}</td>
                             <td>{tickLabel(s.peak_tick)}</td>
                             {other !== null && (
                               <td className={gapShown(s.mean, other) >= TIE ? 'n num up' : 'n num'}>{gapShown(s.mean, other) >= TIE ? `+${gapShown(s.mean, other).toFixed(1)}` : '–'}</td>

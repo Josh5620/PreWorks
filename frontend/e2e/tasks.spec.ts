@@ -302,7 +302,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
   await test.step('8. Say how upset the town was, and when it was worst', async () => {
     await page.getByRole('button', { name: /Jump to the worst moment/ }).click();
     await expect(page.getByRole('region', { name: 'The town now' })).toContainText('Disruption index');
-    await expect(page.getByTitle('How upset the whole town is, 0 to 100. Higher is worse.')).toBeVisible();
+    await expect(page.getByTitle('How upset the whole town is, 0 to 10. Higher is worse.')).toBeVisible();
     await page.getByRole('tab', { name: 'Disruptions' }).click();
     await expect(page.getByRole('region', { name: 'Disruptions' }).getByRole('button')).toHaveCount(2);
     await fits1366(page);

@@ -6,7 +6,7 @@ import RunPreview, { RunFacts } from '../runs/RunPreview';
 import { Icon } from '../ui/Icons';
 import { Progress, StatusBadge, Switch } from '../ui/kit';
 import { useToast } from '../ui/toast';
-import { madeText } from '../lib/words';
+import { madeText, indexText } from '../lib/words';
 import '../styles/runs.css';
 
 type SortKey = 'made' | 'name' | 'worst';
@@ -98,7 +98,7 @@ export default function RunsPage() {
 
   const worst = useMemo(() => {
     const out: Record<string, number> = {};
-    for (const [id, s] of Object.entries(series)) out[id] = Math.round(Math.max(0, ...s.map(([, v]) => v)));
+    for (const [id, s] of Object.entries(series)) out[id] = Math.max(0, ...s.map(([, v]) => v));
     return out;
   }, [series]);
   const hasOld = runs?.some((r) => isOldTown(r.config)) ?? false;
@@ -428,8 +428,8 @@ export default function RunsPage() {
                         <td className="n">
                           {worst[r.run_id] !== undefined ? (
                             <>
-                              {worst[r.run_id]}
-                              <span className="tiny"> of 100</span>
+                              {indexText(worst[r.run_id])}
+                              <span className="tiny"> of 10</span>
                             </>
                           ) : (
                             <span className="tiny" title="Only finished runs have a worst moment">

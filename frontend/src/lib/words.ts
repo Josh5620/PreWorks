@@ -82,6 +82,9 @@ export function facts(parts: string[]): string {
   return parts.map((p) => p.replace(/ /g, ' ')).join(' · ');
 }
 
+/** A disruption index value (0 to 10) as shown: one decimal. */
+export const indexText = (v: number) => v.toFixed(1);
+
 /** "mild", "moderate" or "severe" for a 0-1 strength. */
 export function strengthWord(v: number): string {
   return v < 0.3 ? 'mild' : v < 0.7 ? 'moderate' : 'severe';

@@ -609,8 +609,9 @@ def compare_reasons(runs: Sequence[tuple[str, RunFacts]]) -> list[str]:
                 f"{what}: {a:{fmt}} in “{hi}” against {b:{fmt}} in “{lo}”, {a - b:{fmt}} more."
             )
 
-    gap("Peak index (of 100)", lambda f: f.peak_index, ".0f")
-    gap("Average index (of 100)", lambda f: f.mean_index, ".1f")
+    # the app shows the index out of 10 (it is scored out of 100)
+    gap("Peak index (of 10)", lambda f: f.peak_index / 10, ".1f")
+    gap("Average index (of 10)", lambda f: f.mean_index / 10, ".1f")
     gap("Residents upset at the worst moment", lambda f: f.upset_at_peak, "d")
     gap("Residents upset at some point", lambda f: f.upset_ever, "d")
     gap("Time lost on disrupted days (steps per resident a day)", lambda f: f.lost_disrupted, ".1f")

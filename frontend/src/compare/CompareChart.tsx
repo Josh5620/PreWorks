@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { daysOf, describeRun, runLabel, tickLabel, type CompareRun, type ConfigDisruption, type RunStatusResponse } from '../api';
 import { dayMarks, linePoints, niceMax } from '../lib/chart';
 import { KIND_COLOUR, RUN_SLOTS, token } from '../lib/colour';
-import { useSize } from '../lib/useSize';
+import { useSize } from '../lib/useSize';
+import { indexText } from '../lib/words';
 
 const H = 300;
 const L = 34;
@@ -127,7 +128,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
           {runs.map((c, i) => (
             <span key={c.run.run_id}>
               <i className="swatch" style={{ background: colours[i] }} />
-              {name(c.run as RunStatusResponse)}: {series[i][hover.t] === undefined ? 'not run' : Math.round(series[i][hover.t])}
+              {name(c.run as RunStatusResponse)}: {series[i][hover.t] === undefined ? 'not run' : indexText(series[i][hover.t])}
             </span>
           ))}
         </div>

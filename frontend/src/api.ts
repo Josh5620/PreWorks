@@ -8,6 +8,7 @@ import type {
   DisruptionRequest,
   FramePositions,
   IndexSeries,
+  IndexSummaries,
   MapEdit,
   MapPlace,
   MapView,
@@ -244,8 +245,19 @@ export function fetchRun(runId: string): Promise<RunStatusResponse> {
   return request<RunStatusResponse>(`/api/runs/${encodeURIComponent(runId)}`);
 }
 
+// The simulator scores the disruption index 0 to 100; the app shows it 0 to 10, converted here as it arrives.
+const tenth = (v: number) => v / 10;
+const seriesTo10 = (s: IndexSeries): IndexSeries => ({ all: s.all.map(([t, v]) => [t, tenth(v)]) });
+const summaryTo10 = (s: IndexSummaries): IndexSummaries => ({ all: { ...s.all, mean: tenth(s.all.mean), peak: tenth(s.all.peak), final: tenth(s.all.final) } });
+const reportTo10 = (r: RunReport): RunReport => ({ ...r, mean_index: tenth(r.mean_index), peak_index: tenth(r.peak_index) });
+const compareTo10 = (c: CompareResult): CompareResult => ({ runs: c.runs.map((r) => ({ ...r, index: seriesTo10(r.index), summary: summaryTo10(r.summary) })) });
+const compareReportTo10 = (c: CompareReport): CompareReport => ({
+  ...c,
+  runs: c.runs.map((r) => ({ ...r, index: seriesTo10(r.index), summary: summaryTo10(r.summary), report: reportTo10(r.report) })),
+});
+
 export function fetchIndex(runId: string): Promise<IndexSeries> {
-  return request<IndexSeries>(`/api/runs/${encodeURIComponent(runId)}/index`);
+  return request<IndexSeries>(`/api/runs/${encodeURIComponent(runId)}/index`).then(seriesTo10);
 }
 
 /** A day tick's movement, or null at night (the backend answers 404 when tick % 4 == 3). */
@@ -274,12 +286,12 @@ export function fetchStats(runId: string): Promise<RunStats> {
 
 /** A finished run's report: counted facts, and the written analysis once made. */
 export function fetchReport(runId: string): Promise<RunReport> {
-  return request<RunReport>(`/api/runs/${encodeURIComponent(runId)}/report`);
+  return request<RunReport>(`/api/runs/${encodeURIComponent(runId)}/report`).then(reportTo10);
 }
 
 /** Writes the analysis with one AI call (once; a kept one comes back with no call). */
 export function writeReport(runId: string, retry = false): Promise<RunReport> {
-  return request<RunReport>(`/api/runs/${encodeURIComponent(runId)}/report/analysis${retry ? '?retry=true' : ''}`, { method: 'POST' });
+  return request<RunReport>(`/api/runs/${encodeURIComponent(runId)}/report/analysis${retry ? '?retry=true' : ''}`, { method: 'POST' }).then(reportTo10);
 }
 
 export function fetchModels(): Promise<ModelList> {
@@ -308,17 +320,17 @@ export function fetchResident(runId: string, agentId: number): Promise<ResidentD
 
 export function compareRuns(runIds: string[]): Promise<CompareResult> {
   const query = runIds.map((id) => `runs=${encodeURIComponent(id)}`).join('&');
-  return request<CompareResult>(`/api/compare?${query}`);
+  return request<CompareResult>(`/api/compare?${query}`).then(compareTo10);
 }
 
 /** 2 to 4 finished runs side by side: counted facts, and the written comparison once made. */
 export function fetchCompareReport(runIds: string[]): Promise<CompareReport> {
-  return request<CompareReport>(`/api/compare/report?runs=${runIds.map(encodeURIComponent).join(',')}`);
+  return request<CompareReport>(`/api/compare/report?runs=${runIds.map(encodeURIComponent).join(',')}`).then(compareReportTo10);
 }
 
 /** Write the comparison (one AI call), or return the one already kept. */
 export function writeCompareReport(runIds: string[], retry = false): Promise<CompareReport> {
-  return request<CompareReport>(`/api/compare/report/analysis?runs=${runIds.map(encodeURIComponent).join(',')}${retry ? '&retry=true' : ''}`, { method: 'POST' });
+  return request<CompareReport>(`/api/compare/report/analysis?runs=${runIds.map(encodeURIComponent).join(',')}${retry ? '&retry=true' : ''}`, { method: 'POST' }).then(compareReportTo10);
 }
 
 /** Where the browser downloads a run's data from. */

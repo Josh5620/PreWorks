@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { DECIDER_LABELS, KIND_LABELS, dayOf, plainRefs, runLabel, tickLabel, townFacts, type RunListItem } from '../api';
 import { mostUpsetQuote, useWorstMoment } from '../lib/peek';
 import { peakOf } from '../lib/upset';
-import { madeText } from '../lib/words';
+import { madeText, indexText } from '../lib/words';
 import { href } from '../router';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, StatusBadge } from '../ui/kit';
@@ -79,7 +79,7 @@ export default function RunPreview({ run, series, noIndex = false }: { run: RunL
   }, [run.run_id, peak, spoke]);
 
   const label = runLabel(run);
-  const worst = series && series.length ? Math.round(Math.max(0, ...series.map(([, v]) => v))) : null;
+  const worst = series && series.length ? indexText(Math.max(0, ...series.map(([, v]) => v))) : null;
   const ended =
     run.status === 'stopped'
       ? 'Stopped early, so it has no worst moment to show.'
@@ -112,7 +112,7 @@ export default function RunPreview({ run, series, noIndex = false }: { run: RunL
               <span className="fig">
                 <span className="lab">index</span>
                 <b className="reading">{worst}</b>
-                <span className="unit">of 100</span>
+                <span className="unit">of 10</span>
               </span>
             </span>
           ) : live ? (

@@ -7,7 +7,7 @@ export function linePoints(values: number[], x: (t: number) => number, y: (v: nu
 
 /** A y-axis top in tens, with headroom over the highest value and never under 50. */
 export function niceMax(top: number): number {
-  return Math.max(50, Math.ceil((top + 6) / 10) * 10);
+  return Math.max(5, Math.ceil(top + 0.6));
 }
 
 /** Day 1, then every 1, 2, 5, 10, 20 or 50 days, whichever leaves `gap` px between labels.
