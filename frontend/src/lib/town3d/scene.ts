@@ -234,6 +234,12 @@ export class TownScene {
     return this.base * this.camera.zoom;
   }
 
+  /** The town's middle across the screen, in host px (it may lie outside the host after a pan). */
+  centreX(): number {
+    this.camera.updateMatrixWorld();
+    return ((_v.set(0, 0, 0).project(this.camera).x + 1) / 2) * this.host.clientWidth;
+  }
+
   townPoint(tile: number): [number, number] | null {
     if (!this.map) return null;
     const [x, y] = xyOf(this.map, tile);

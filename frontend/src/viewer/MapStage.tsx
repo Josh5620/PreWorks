@@ -7,7 +7,7 @@ import { moversAt } from '../lib/movers';
 import { streetsToName } from '../lib/streetLabels';
 import { NoWebGL, TownScene, type Insets, type SignState } from '../lib/town3d';
 import { homeUpsetOf, streetHeat } from '../lib/upset';
-import Callouts, { type CalloutItem } from '../ui/Callouts';
+import Callouts, { CALLOUT_GUTTER, type CalloutItem } from '../ui/Callouts';
 
 export type { Insets };
 
@@ -86,11 +86,11 @@ export default function MapStage(props: Props) {
     return m ? Math.floor(m.gy) * map.width + Math.floor(m.gx) : null;
   }, [callout, homes, places, mv, map]);
 
-  // one scene per mounted map; the insets are fixed per page
+  // one scene per mounted map; the insets are fixed per page, widened so the label columns sit beside the town
   useEffect(() => {
     let s: TownScene;
     try {
-      s = new TownScene(hostRef.current!, { insets });
+      s = new TownScene(hostRef.current!, { insets: { ...insets, left: insets.left + CALLOUT_GUTTER, right: insets.right + CALLOUT_GUTTER } });
     } catch (e) {
       if (!(e instanceof NoWebGL)) throw e;
       setNoGL(true);
@@ -143,7 +143,8 @@ export default function MapStage(props: Props) {
     else delete scene.canvas.dataset.callout;
   }, [scene, map, places, disruptions, tick, frame, agents, homes, selected, heat, worstTile, pinTile, callout]);
 
-  // labels down the map's edges: signs, the most upset home (unless a quote shows), the quote, and street names
+  // labels down the map's edges: signs once their disruption starts (muted once it ends), the most upset home (unless a
+  // quote shows), the quote, street names, and the name of the place pointed at or opened
   const items = useMemo((): CalloutItem[] => {
     if (!scene) return [];
     const spot = (tile: number, h?: number) => () => {
@@ -151,13 +152,14 @@ export default function MapStage(props: Props) {
       return scene.screenOf(x + 0.5, y + 0.5, h ?? scene.topOf(tile));
     };
     const out: CalloutItem[] = [];
+    const shown = disruptions.filter((d) => stateOf(d, tick) !== 'soon');
     disruptions.forEach((d, i) => {
       const at = disruptionAt(map, d);
-      if (!at) return;
+      if (!at || !shown.includes(d)) return;
       const title = disruptionTitle(map, d);
       out.push({
         id: `d${i}`,
-        tone: 'sign',
+        tone: stateOf(d, tick) === 'ended' ? 'ended' : 'sign',
         title: numbered ? `${i + 1}. ${KIND_LABELS[d.kind]}` : KIND_LABELS[d.kind],
         sub: title === KIND_LABELS[d.kind] ? undefined : title,
         anchor: spot(at[1] * map.width + at[0], d.kind === 'construction' ? undefined : 0.3),
@@ -172,10 +174,12 @@ export default function MapStage(props: Props) {
         body: callout.quote ?? undefined,
         anchor: spot(pinTile),
       });
-    for (const s of streetsToName(map, disruptions.flatMap((d) => d.tiles ?? []), pointer))
+    for (const s of streetsToName(map, shown.flatMap((d) => d.tiles ?? []), pointer))
       out.push({ id: `s:${s.name}`, tone: 'ink', title: s.name, anchor: spot(s.tile, 0) });
+    const pl = places.get(open ?? hover ?? -1);
+    if (pl?.name) out.push({ id: `p:${pl.place_id}`, tone: 'ink', title: pl.name, anchor: spot(pl.building) });
     return out;
-  }, [scene, map, disruptions, numbered, worst, worstTile, callout, pinTile, pointer]);
+  }, [scene, map, places, disruptions, tick, numbered, worst, worstTile, callout, pinTile, pointer, open, hover]);
 
   // Residents first: the nearest one on a road (never a car, whose ids are made up). Else the building under the pointer.
   const pickAt = (e: { clientX: number; clientY: number }): { dot: number | null; place: Place | null; tile: number | null } => {

@@ -4,9 +4,14 @@ import { useLayoutEffect, useRef } from 'react';
 import { layoutCallouts, type CalloutIn } from '../lib/callouts';
 import type { TownScene } from '../lib/town3d';
 
+/** A label's widest box, and the room a column of them takes at the map's side (margin, label, a gap), which the
+ *  map leaves free of town so no column covers it. */
+export const CALLOUT_W = 170;
+export const CALLOUT_GUTTER = 16 + CALLOUT_W + 8;
+
 export interface CalloutItem {
   id: string;
-  tone: 'ink' | 'sign' | 'worst' | 'action';
+  tone: 'ink' | 'sign' | 'ended' | 'worst' | 'action';
   title: string;
   sub?: string;
   body?: string;
@@ -31,7 +36,7 @@ export default function Callouts(props: { items: CalloutItem[]; scene: TownScene
         boxes[i].style.visibility = marks[i].style.visibility = a ? '' : 'hidden';
         if (a) ins.push({ id: it.id, x: a[0], y: a[1], w: boxes[i].offsetWidth, h: boxes[i].offsetHeight });
       });
-      for (const o of layoutCallouts(ins, el.clientWidth, el.clientHeight)) {
+      for (const o of layoutCallouts(ins, el.clientWidth, el.clientHeight, 16, 8, scene.centreX())) {
         const i = index.get(o.id)!;
         boxes[i].style.left = `${o.left}px`;
         boxes[i].style.top = `${o.top}px`;
@@ -57,7 +62,7 @@ export default function Callouts(props: { items: CalloutItem[]; scene: TownScene
         ))}
       </svg>
       {items.map((it) => (
-        <div key={it.id} className={`callout ${it.tone}`}>
+        <div key={it.id} className={`callout ${it.tone}`} style={{ maxWidth: CALLOUT_W }}>
           <b>{it.title}</b>
           {it.sub && <small>{it.sub}</small>}
           {it.body && <p>{it.body}</p>}

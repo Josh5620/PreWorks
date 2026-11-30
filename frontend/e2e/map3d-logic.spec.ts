@@ -29,6 +29,24 @@ test('each leader line runs from the label edge to its anchor', () => {
   expect(o.line[0][0]).toBe(16 + 80);
   expect(o.line.at(-1)).toEqual([300, 120]);
 });
+test('leaders on one side never cross, even when a tall label pushes the others down', () => {
+  // Sorted by anchor height alone, a (far) sits above b (near) but both are pushed below b's anchor, so a's leader
+  // runs down across b's.
+  const items = [
+    { id: 't', x: 50, y: 100, w: 80, h: 200 },
+    { id: 'a', x: 450, y: 150, w: 80, h: 30 },
+    { id: 'b', x: 150, y: 160, w: 80, h: 30 },
+  ];
+  const out = layoutCallouts(items, 1000, 600);
+  const leg = (id: string) => out.find((o) => o.id === id)!.line.slice(1) as [number, number][];
+  const turn = (p: number[], q: number[], r: number[]) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  const cross = ([p, q]: number[][], [r, s]: number[][]) => turn(p, q, r) * turn(p, q, s) < 0 && turn(r, s, p) * turn(r, s, q) < 0;
+  for (const [x, y] of [['t', 'a'], ['t', 'b'], ['a', 'b']]) expect(cross(leg(x), leg(y)), `${x} and ${y}`).toBe(false);
+});
+test('the side follows the town centre when one is given', () => {
+  const out = layoutCallouts([{ id: 'a', x: 300, y: 200, w: 80, h: 30 }], 800, 500, 16, 8, 200);
+  expect(out[0].side).toBe('right');
+});
 test('no callouts, no output', () => expect(layoutCallouts([], 800, 500)).toEqual([]));
 
 test.describe('brush', () => {
