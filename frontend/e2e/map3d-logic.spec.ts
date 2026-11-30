@@ -69,6 +69,8 @@ test.describe('brush', () => {
   test('painting what is already there is refused', () => {
     expect(brushProblem(map, 'home', t(1, 0), new Map())).toBe('It is already a home.');
     expect(brushProblem(map, 'road', t(0, 1), new Map())).toBe('It is already a road.');
+    expect(brushProblem(map, 'empty', t(3, 3), new Map())).toBe('It is already empty.');
+    expect(brushProblem(map, 'empty', t(3, 3), new Map([[t(3, 3), 'road']]))).toBeNull();
   });
   test('erasing is left to the backend', () => {
     expect(brushProblem(map, 'empty', t(0, 1), new Map())).toBeNull();

@@ -9,8 +9,8 @@ export type BuildKind = MapEdit['kind'];
 export function brushProblem(map: CityMap, kind: BuildKind, tile: number, stroke: ReadonlyMap<number, BuildKind>): string | null {
   const places = placeAtTile(map);
   const kindAt = (i: number): BuildKind => stroke.get(i) ?? (map.tiles[i] === TILE_ROAD ? 'road' : (places.get(i)?.kind ?? 'empty'));
+  if (kindAt(tile) === kind) return kind === 'empty' ? 'It is already empty.' : `It is already a ${kind}.`;
   if (kind === 'empty') return null;
-  if (kindAt(tile) === kind) return `It is already a ${kind}.`;
   const [x, y] = xyOf(map, tile);
   const nextToRoad = [[x, y - 1], [x - 1, y], [x + 1, y], [x, y + 1]].some(
     ([nx, ny]) => nx >= 0 && ny >= 0 && nx < map.width && ny < map.height && kindAt(ny * map.width + nx) === 'road',

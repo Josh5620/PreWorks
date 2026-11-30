@@ -243,8 +243,10 @@ export default function NewRunPage({ from }: { from: string | null }) {
   };
   const pickKind = (kind: MapEdit['kind']) => {
     if (lifted === null || !draft) return;
-    if (draft.edits.length >= MAX_EDITS) return setRefusal(TOO_MANY);
-    void change([...draft.edits, { tile: lifted, kind }], 'Tile changed.');
+    // a repicked tile replaces its earlier edit, as a brush stroke does
+    const next = mergeStroke(draft.edits, [{ tile: lifted, kind }]);
+    if (next.length > MAX_EDITS) return setRefusal(TOO_MANY);
+    void change(next, 'Tile changed.');
   };
   /** A brush stroke: one change for all its tiles, replacing earlier edits of the same tiles. */
   const paint = (tiles: number[]) => {
