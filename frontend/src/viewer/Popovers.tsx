@@ -74,6 +74,16 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** Each kind's roof colour, as drawn in lib/town3d/buildings.ts. */
 const ROOF = { home: PALETTE.roof.home[0], shop: PALETTE.roof.shop[0], work: PALETTE.glass, civic: PALETTE.dome, park: PALETTE.park };
 
+/** The heat view's key: where everyone lost steps from day 1 to now, in thirds of the busiest road. */
+export function HeatKey() {
+  return (
+    <span className="ukt heatkey view">
+      <i aria-hidden="true" />
+      Steps lost here since day 1 (everyone stuck in traffic). Darkest: the roads that clogged most.
+    </span>
+  );
+}
+
 /** How upset shows on the map: a home and its plot in a warmer colour, and streets shaded a deeper dark orange where
  *  more time was lost; then the five kinds of building by their roof colour. */
 export function UpsetKeys() {

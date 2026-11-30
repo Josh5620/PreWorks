@@ -28,7 +28,7 @@ export interface Overlays {
   squares?: Square[]; // editor targets
   ghosts?: { tile: number; kind: MapEdit['kind'] }[]; // see-through buildings while painting
   night?: boolean; // a 12% --map-ink wash over the town and overlays, as the 2D map's
-  dim?: boolean; // the heat view: a 45% wash, with the heat drawn over it
+  dim?: boolean; // the heat view: a 60% wash, with the heat drawn over it
 }
 
 /** The night wash's renderOrder. It is transparent, so it draws after everything opaque; residents and cars must be
@@ -36,6 +36,8 @@ export interface Overlays {
 export const WASH_ORDER = 1000;
 const WHITE = 0xf4f4f4; // barrier stripes and posts, as in the mockup
 const HEAT_OPACITY = [0, 0.38, 0.58, 0.78];
+/** The heat view's steps: amber, orange, red, so the busiest roads glow on the dimmed town. */
+const HEAT_VIEW = ['', '--u2', '--u3', '--red'];
 
 /** A tint crossed with bold diagonal hatching, `cells` crosses across a tile: a disruption's reach (2, bold) or street
  *  heat (3, finer, so the two read apart where they overlap). */
@@ -182,10 +184,19 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
     const { heatMax } = o;
     const stepOf = (n: number) => (heatMax === undefined ? heatStep(n) : scaledHeatStep(n, heatMax));
     for (const step of [1, 2, 3]) {
-      const mat = new THREE.MeshBasicMaterial({ map: hatch(token('--heat'), 3, 6), transparent: true, opacity: Math.min(1, HEAT_OPACITY[step] * 1.25), depthWrite: false });
+      const view = heatMax !== undefined;
+      const mat = new THREE.MeshBasicMaterial({
+        map: view ? hatch(token(HEAT_VIEW[step]), 3, 8) : hatch(token('--heat'), 3, 6),
+        transparent: true,
+        opacity: view ? 1 : Math.min(1, HEAT_OPACITY[step] * 1.25),
+        depthWrite: false,
+      });
       const m = flat([...o.heat].filter(([, n]) => stepOf(n) === step).map(([t]) => t), mat, 1, 0.04);
       if (m) m.renderOrder = WASH_ORDER + 1; // above a dim or night wash
-      else mat.map!.dispose(), mat.dispose();
+      else {
+        mat.map!.dispose();
+        mat.dispose();
+      }
     }
   }
   for (const s of o.streets ?? []) flat(s.tiles, flatMat(s.colour, 0.85), 1, 0.042);
@@ -314,7 +325,7 @@ export function buildOverlays(o: Overlays, map: CityMap, geos: Record<Geo, THREE
       new THREE.ShaderMaterial({
         uniforms: { ink: { value: ink } },
         vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: `uniform vec3 ink; void main() { gl_FragColor = vec4(ink, ${o.dim ? '0.45' : '0.12'}); }`,
+        fragmentShader: `uniform vec3 ink; void main() { gl_FragColor = vec4(ink, ${o.dim ? '0.6' : '0.12'}); }`,
         transparent: true,
         depthTest: false,
         depthWrite: false,

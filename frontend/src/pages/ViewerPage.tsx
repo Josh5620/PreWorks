@@ -23,7 +23,7 @@ import { href, rememberRun } from '../router';
 import { disruptionAt, isActive, manhattan, placesById, xyOf } from '../lib/geometry';
 import { nearName } from '../lib/names';
 import { FIRST_NIGHT } from '../lib/peek';
-import { worstHome } from '../lib/upset';
+import { heatSoFar, worstHome } from '../lib/upset';
 import { blocksText, durationText, latestQuote } from '../lib/words';
 import { useBandExtra } from '../ui/Band';
 import { Icon } from '../ui/Icons';
@@ -34,7 +34,7 @@ import MapStage, { type Insets } from '../viewer/MapStage';
 import TimeBar, { SPEEDS } from '../viewer/TimeBar';
 import ResidentsPanel from '../viewer/ResidentsPanel';
 import DisruptionList from '../viewer/DisruptionList';
-import { RunDetails, UpsetKeys, usePopover } from '../viewer/Popovers';
+import { HeatKey, RunDetails, UpsetKeys, usePopover } from '../viewer/Popovers';
 import { useTickData } from '../viewer/useTickData';
 import { useResident } from '../viewer/useResident';
 import '../styles/viewer.css';
@@ -77,6 +77,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
   const [heldTick, setHeldTick] = useState<number | null>(null);
   const [focusKey, setFocusKey] = useState(0);
   const [announce, setAnnounce] = useState('');
+  const [heatView, setHeatView] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const posRef = useRef(pos);
   posRef.current = pos;
@@ -223,6 +224,17 @@ export default function ViewerPage({ runId }: { runId: string }) {
   useEffect(() => {
     for (let k = 0; k < 3; k++) data.ensure(pos.t + k);
   }, [pos.t, data]);
+
+  // The heat view: every quarter-day up to the shown one, loaded once and added up (null until all are in).
+  useEffect(() => {
+    if (heatView) for (let t = 0; t <= pos.t; t++) data.ensure(t);
+  }, [heatView, pos.t, data]);
+  const heatTotal = useMemo(() => {
+    if (!heatView) return null;
+    const ticks = Array.from({ length: pos.t + 1 }, (_, t) => data.get(t));
+    return ticks.every(Boolean) ? heatSoFar(ticks.map((d) => d!.frame)) : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heatView, pos.t, data.version]);
 
   const cur = data.get(pos.t);
   const panelTick = heldTick ?? pos.t;
@@ -648,13 +660,18 @@ export default function ViewerPage({ runId }: { runId: string }) {
           insets={INSETS}
           numbered={disruptions.length > 1}
           onPick={pick}
+          heat={heatView ? (heatTotal ?? 'loading') : null}
           label={`Map of the town, ${tickLabel(pos.t).toLowerCase()}: ${counts.moving} residents on the move, ${counts.upset} upset.`}
         />
         <div className="mapfoot">
           <span className="num">On the move {cur ? counts.moving : '–'}</span>
           {(run.config.n_traffic ?? 0) > 0 && <span className="num" title="Grey dots, no AI">Traffic {run.config.n_traffic}</span>}
+          <button type="button" className="heatbtn" aria-pressed={heatView} onClick={() => setHeatView((v) => !v)}>
+            Heat
+          </button>
+          {heatView && !heatTotal && <span role="status">Adding up the days…</span>}
           <Menu className="up key" label="Map key" summary={<>Map key <Icon name="down" small /></>}>
-            <UpsetKeys />
+            {heatView ? <HeatKey /> : <UpsetKeys />}
           </Menu>
         </div>
       </div>

@@ -280,10 +280,33 @@ button.runplate[aria-expanded='true'] {
   gap: 6px;
 }
 .heatkey i {
+  flex: none;
   width: 22px;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--heat) 38%, transparent), var(--heat));
+  height: 14px;
+  /* the map's criss-cross, light to deep */
+  background:
+    repeating-linear-gradient(45deg, var(--heat) 0 1.5px, transparent 1.5px 5px),
+    repeating-linear-gradient(-45deg, var(--heat) 0 1.5px, transparent 1.5px 5px),
+    linear-gradient(90deg, color-mix(in srgb, var(--heat) 15%, transparent), color-mix(in srgb, var(--heat) 45%, transparent));
+}
+.heatkey.view i {
+  background:
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.35) 0 1.5px, transparent 1.5px 5px),
+    linear-gradient(90deg, var(--u2), var(--u3), var(--red));
+}
+.mapfoot .heatbtn {
+  font: inherit;
+  color: var(--ink);
+  padding: 5px 10px;
+  border: 1px solid var(--hair);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.mapfoot .heatbtn[aria-pressed='true'] {
+  color: #fff;
+  border-color: var(--heat);
+  background: var(--heat);
 }
 /* how upset shows on the map: home rings and street colour, four steps each */
 .ukey {

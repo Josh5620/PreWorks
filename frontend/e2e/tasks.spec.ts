@@ -724,6 +724,17 @@ test('a run on a hand-built town shows that town in the Viewer', async ({ page, 
   await page.mouse.move(point[0], point[1]);
   await page.waitForTimeout(300);
   expect(await page.locator('.callouts').innerText()).toBe(labels);
+
+  // the heat view: where everyone lost steps since day 1, on a dimmed town; the button turns it back off
+  const heat = page.getByRole('button', { name: 'Heat', exact: true });
+  await heat.click();
+  await expect(heat).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Adding up the days…')).toBeHidden({ timeout: 15_000 });
+  await page.getByLabel('Map key').click();
+  await expect(page.locator('.mapfoot')).toContainText('Steps lost here since day 1 (everyone stuck in traffic)');
+  await expect(page.locator('canvas.mapcanvas[data-ready="1"]')).toBeVisible();
+  await heat.click();
+  await expect(heat).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('the look holds offline, upright and quiet', async ({ page }) => {

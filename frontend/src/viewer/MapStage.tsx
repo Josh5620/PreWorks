@@ -13,6 +13,7 @@ export type { Insets };
 
 const KIND_NAME = { home: 'Home', work: 'Workplace', shop: 'Shop', civic: 'Public building', park: 'Park' } as const;
 const CARD_W = 232;
+const NO_MOVERS: ReturnType<typeof moversAt>['movers'] = [];
 
 interface Props {
   map: CityMap;
@@ -34,6 +35,9 @@ interface Props {
   /** Number tags next to disruptions (the editor uses them). */
   numbered?: boolean;
   onPick?: (agentId: number | null) => void;
+  /** The heat view: steps everyone lost per road tile since day 1 ('loading' while the days load); null shows the
+   *  normal view. Residents, cars, signs and labels other than street and place names are hidden, the town dimmed. */
+  heat?: Map<number, number> | 'loading' | null;
   label: string;
 }
 
@@ -43,7 +47,7 @@ function stateOf(d: ConfigDisruption, tick: number): SignState {
 
 /** The town in 3D: roads heated by time lost, homes coloured by upset, signs, moving residents and labels at the edges. */
 export default function MapStage(props: Props) {
-  const { map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, onPick, label } = props;
+  const { map, disruptions, tick, step, frame, agents, homes, selected, worst, callout, insets, numbered, onPick, label, heat: heatTotal = null } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<TownScene | null>(null);
   const [noGL, setNoGL] = useState(false);
@@ -59,6 +63,7 @@ export default function MapStage(props: Props) {
   // the watched quarter-day's time lost per road tile; nothing at night
   const heat = useMemo(() => (isNight(tick) ? undefined : streetHeat(frame, agents?.length ?? 0)), [tick, frame, agents?.length]);
   const mv = useMemo(() => moversAt(map, frame, agents, step), [map, frame, agents, step]);
+  const movers = heatTotal ? NO_MOVERS : mv.movers;
   const worstTile = worst ? (places.get(worst.placeId)?.building ?? null) : null;
   // the picked resident's words are pinned to their home, or to where they are before homes are known
   const pinTile = useMemo(() => {
@@ -95,7 +100,7 @@ export default function MapStage(props: Props) {
   const { top, right, bottom, left } = insets;
   useEffect(() => scene?.setInsets(withGutters({ top, right, bottom, left })), [scene, top, right, bottom, left]);
   useEffect(() => scene?.canvas.setAttribute('aria-label', label), [scene, label]);
-  useEffect(() => scene?.setMovers(mv.movers, selected), [scene, mv, selected]);
+  useEffect(() => scene?.setMovers(movers, selected), [scene, movers, selected]);
   useEffect(() => {
     const id = open ?? hover;
     scene?.setRaised(id === null ? null : (places.get(id)?.building ?? null));
@@ -106,6 +111,12 @@ export default function MapStage(props: Props) {
 
   useEffect(() => {
     if (!scene) return;
+    if (heatTotal) {
+      const total = heatTotal === 'loading' ? new Map<number, number>() : heatTotal;
+      scene.setOverlays({ heat: total, heatMax: Math.max(1, ...total.values()), dim: true });
+      delete scene.canvas.dataset.callout;
+      return;
+    }
     // the selected resident's route this quarter-day
     const route: number[] = [];
     const i = selected === null ? -1 : (agents ?? []).findIndex((a) => a.agent_id === selected);
@@ -128,7 +139,7 @@ export default function MapStage(props: Props) {
     });
     if (callout && pinTile !== null) scene.canvas.dataset.callout = String(callout.agentId);
     else delete scene.canvas.dataset.callout;
-  }, [scene, map, places, disruptions, tick, frame, agents, homes, selected, heat, worstTile, pinTile, callout]);
+  }, [scene, map, places, disruptions, tick, frame, agents, homes, selected, heat, heatTotal, worstTile, pinTile, callout]);
 
   // labels down the map's edges: signs once their disruption starts (muted once it ends), the most upset home (unless a
   // quote shows), the quote, street names, and the name of the place pointed at or opened
@@ -139,7 +150,7 @@ export default function MapStage(props: Props) {
       return scene.screenOf(x + 0.5, y + 0.5, h ?? scene.topOf(tile));
     };
     const out: CalloutItem[] = [];
-    const shown = disruptions.filter((d) => stateOf(d, tick) !== 'soon');
+    const shown = heatTotal ? [] : disruptions.filter((d) => stateOf(d, tick) !== 'soon');
     disruptions.forEach((d, i) => {
       const at = disruptionAt(map, d);
       if (!at || !shown.includes(d)) return;
@@ -152,8 +163,8 @@ export default function MapStage(props: Props) {
         anchor: spot(at[1] * map.width + at[0], d.kind === 'construction' ? undefined : 0.3),
       });
     });
-    if (worst && worstTile !== null && pinTile === null) out.push({ id: 'worst', tone: 'worst', title: worst.label, anchor: spot(worstTile) });
-    if (callout && pinTile !== null)
+    if (!heatTotal && worst && worstTile !== null && pinTile === null) out.push({ id: 'worst', tone: 'worst', title: worst.label, anchor: spot(worstTile) });
+    if (!heatTotal && callout && pinTile !== null)
       out.push({
         id: 'quote',
         tone: 'action',
@@ -166,7 +177,7 @@ export default function MapStage(props: Props) {
     const pl = places.get(open ?? hover ?? -1);
     if (pl?.name) out.push({ id: `p:${pl.place_id}`, tone: 'ink', title: pl.name, anchor: spot(pl.building) });
     return out;
-  }, [scene, map, places, disruptions, tick, numbered, worst, worstTile, callout, pinTile, pointer, open, hover]);
+  }, [scene, map, places, disruptions, tick, numbered, worst, worstTile, callout, pinTile, pointer, open, hover, heatTotal]);
 
   // Residents first: the nearest one on a road (never a car, whose ids are made up). Else the building under the pointer.
   const pickAt = (e: { clientX: number; clientY: number }): { dot: number | null; place: Place | null; tile: number | null } => {
@@ -175,7 +186,7 @@ export default function MapStage(props: Props) {
     const my = e.clientY - b.top;
     let best: number | null = null;
     let bd = Math.max(10, scene!.tilePx() * 0.7);
-    for (const m of mv.movers) {
+    for (const m of movers) {
       const p = m.car ? null : scene!.screenOf(m.gx, m.gy);
       const dd = p ? Math.hypot(p[0] - mx, p[1] - my) : Infinity;
       if (dd < bd) {
