@@ -45,14 +45,31 @@ function roadNear(map: MapView, x: number, y: number): number {
 const centreRoad = (map: MapView) => roadNear(map, Math.floor(map.width / 2), Math.floor(map.height / 2));
 const cornerRoad = (map: MapView) => roadNear(map, 0, 0);
 
+/** Whether the map on the page shows this tile (the 3D town can hide one behind a tall building). */
+const inView = (page: Page, tile: number) =>
+  page.locator('canvas.mapcanvas').evaluate((c, t) => (c as HTMLCanvasElement & { townPoint?: (t: number) => unknown }).townPoint?.(t) !== null, tile);
+
+/** The road tile nearest (x, y) that the map on the page shows. */
+async function roadInViewNear(page: Page, map: MapView, x: number, y: number): Promise<number> {
+  const roads = map.tiles.flatMap((t, i) => (t === ROAD ? [i] : []));
+  const far = (i: number) => Math.abs((i % map.width) - x) + Math.abs(Math.floor(i / map.width) - y);
+  for (const t of roads.sort((a, b) => far(a) - far(b))) if (await inView(page, t)) return t;
+  throw new Error('no road in view');
+}
+
 /** Two ends of the first straight stretch of 4 road tiles (rows top to bottom, then x) that keeps clear of
- *  `avoid` and its neighbours and, closed together with `avoid`, leaves the roads in one piece. */
-function stretch(map: MapView, avoid: number[]): [number, number] {
+ *  `avoid` and its neighbours, closed together with `avoid` leaves the roads in one piece, and has both ends in view. */
+async function stretch(page: Page, map: MapView, avoid: number[]): Promise<[number, number]> {
   const near = new Set(avoid.flatMap((t) => [t, t - 1, t + 1, t - map.width, t + map.width]));
   for (let y = 0; y < map.height; y++)
     for (let x = 0; x + 3 < map.width; x++) {
       const run = [0, 1, 2, 3].map((k) => y * map.width + x + k);
-      if (run.every((t) => map.tiles[t] === ROAD && !near.has(t)) && !splitsNetwork(map as CityMap, new Set([...run, ...avoid])))
+      if (
+        run.every((t) => map.tiles[t] === ROAD && !near.has(t)) &&
+        !splitsNetwork(map as CityMap, new Set([...run, ...avoid])) &&
+        (await inView(page, run[0])) &&
+        (await inView(page, run[3]))
+      )
         return [run[0], run[3]];
     }
   throw new Error('no straight road');
@@ -200,9 +217,14 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
   };
 
+  // the roadblock's two spots: near the centre, then near the corner, each in view on the 3D town
+  let centre = -1;
+  let corner = -1;
   await test.step('3. Place a roadblock near the centre and set its values', async () => {
+    centre = await roadInViewNear(page, map, Math.floor(map.width / 2), Math.floor(map.height / 2));
+    corner = await roadInViewNear(page, map, 0, 0);
     await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Roadblock' }).click();
-    await clickTile(page, map, centreRoad(map));
+    await clickTile(page, map, centre);
     await expect(item(0)).toContainText('Roadblock');
     await expect(page.locator('ol.steps > li').first()).toHaveAttribute('data-done', 'true');
     await item(0).getByLabel('Strength', { exact: true }).fill('0.8');
@@ -223,7 +245,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await item(1).getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(page.locator('.dis')).toHaveCount(1);
 
-    const [from, to] = stretch(map, [centreRoad(map), cornerRoad(map)]);
+    const [from, to] = await stretch(page, map, [centre, corner]);
     await page.getByRole('group', { name: 'Tool' }).getByRole('button', { name: 'Road closure' }).click();
     await expect(page.locator('.hintsign')).toContainText('click where it starts on a road');
     await clickTile(page, map, from);
@@ -239,7 +261,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await openItem(0);
     await item(0).getByRole('button', { name: 'Move', exact: true }).click();
     await expect(page.locator('.hintsign')).toContainText('Moving roadblock 1');
-    await clickTile(page, map, cornerRoad(map));
+    await clickTile(page, map, corner);
     await expect(page.locator('.hintsign')).not.toContainText('Moving');
   });
 
@@ -261,7 +283,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
       await request.get(`${API}/runs`)
     ).json();
     const own = runs.find((r) => r.config.seed === Number(seed));
-    expect(own?.config.disruptions.find((d) => d.kind === 'roadblock')?.tiles).toEqual([cornerRoad(map)]);
+    expect(own?.config.disruptions.find((d) => d.kind === 'roadblock')?.tiles).toEqual([corner]);
   });
 
   await test.step('7. Play, pause, change the speed, step and use the timeline', async () => {
@@ -367,6 +389,7 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     // A resized window still clicks the right home; a rotate-drag closes nothing open and opens nothing new.
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(400); // the town refits to the new size first
     await clickTile(page, firstMap, home.building);
     await expect(page.locator('.placecard')).toBeVisible();
     const c = (await page.locator('canvas.mapcanvas').boundingBox())!;
@@ -374,10 +397,12 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await page.mouse.down();
     await page.mouse.move(c.x + c.width / 2 + 60, c.y + c.height / 2, { steps: 5 });
     await page.mouse.up();
+    await page.waitForTimeout(2000); // the turn eases to a stop before the next click is aimed
     await expect(page.locator('.placecard')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('.placecard')).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.waitForTimeout(400); // the town refits to the new size first
     await clickTile(page, firstMap, home.building);
     // a home opens its card; pick the first person who lives there
     await page.locator('.placecard').getByRole('button').first().click();
@@ -450,6 +475,91 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await shot(page, 'viewer-stopped');
   });
 
+  expect(errors).toEqual([]);
+});
+
+test('a builder can paint the town a stroke at a time, and undo it', async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let previews = 0;
+  page.on('request', (r) => r.url().includes('/api/map/preview') && previews++);
+  await page.goto('/#/new');
+  await expect(page.locator('.townline')).toContainText('buildings mix');
+  const map = await mapFor(request, page, await page.getByLabel('Street plan').inputValue());
+  const canvas = page.locator('canvas.mapcanvas');
+  await expect(canvas).toHaveAttribute('data-ready', '1');
+  /** A tile's spot on the page, or null when the town hides it. */
+  const pointOf = (tile: number) =>
+    canvas.evaluate((c, t) => {
+      const p = (c as HTMLCanvasElement & { townPoint: (t: number) => [number, number] | null }).townPoint(t);
+      const r = c.parentElement!.getBoundingClientRect();
+      return p && ([r.x + p[0], r.y + p[1]] as [number, number]);
+    }, tile);
+  const tool = (group: string, name: string) => page.getByRole('group', { name: group }).getByRole('button', { name, exact: true });
+  const empty = (t: number) => map.tiles[t] !== ROAD && !map.places.some((p) => p.building === t);
+  const besideRoad = (t: number) => [t - 1, t + 1, t - map.width, t + map.width].some((n) => map.tiles[n] === ROAD);
+
+  await tool('Tool', 'Edit map').click();
+  await tool('Build', 'Road').click();
+  // three empty tiles in a row, only the first beside a road (a spur), all in view: one drag paints them as one stroke
+  let row: number[] = [];
+  let points: [number, number][] = [];
+  for (let t = 0; t < map.tiles.length && !row.length; t++) {
+    const run = [t, t + 1, t + 2];
+    if ((t % map.width) + 2 >= map.width || !run.every(empty) || !besideRoad(t) || besideRoad(t + 1) || besideRoad(t + 2)) continue;
+    const at = await Promise.all(run.map(pointOf));
+    if (at.every(Boolean)) [row, points] = [run, at as [number, number][]];
+  }
+  if (!row.length) throw new Error('no empty row in view');
+  const previewed = page.waitForResponse((r) => r.url().includes('/api/map/preview'));
+  await page.mouse.move(...points[0]);
+  await page.mouse.down();
+  await page.mouse.move(...points[1], { steps: 5 });
+  await page.mouse.move(...points[2], { steps: 5 });
+  await page.mouse.up();
+  const painted: MapView = await (await previewed).json();
+  expect(row.map((t) => painted.tiles[t])).toEqual([ROAD, ROAD, ROAD]);
+  await expect(page.locator('.toast')).toHaveText('3 tiles changed.');
+  await expect(page.locator('.townline')).toContainText('3 hand edits');
+  expect(previews).toBe(1);
+
+  // a click that would cut the roads in two: the simulator says no, and nothing is kept or stacked for Undo
+  await tool('Build', 'Empty').click();
+  let cut: [number, number] | null = null;
+  for (let t = 0; t < painted.tiles.length && !cut; t++)
+    if (painted.tiles[t] === ROAD && splitsNetwork(painted as CityMap, new Set([t]))) cut = await pointOf(t);
+  if (!cut) throw new Error('no road in view that splits the network');
+  await page.mouse.click(...cut);
+  await expect(page.locator('.hintsign')).toContainText('split');
+  await expect(page.locator('.townline')).toContainText('3 hand edits');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.townline')).not.toContainText('hand edit');
+
+  // with a sign held, a right-drag turns the town and places nothing; a click with a 2 px wobble still places
+  await tool('Tool', 'Roadblock').click();
+  /** A road a roadblock may go on (closing it leaves the roads in one piece) that is in view, and its spot. */
+  const roadInView = async (): Promise<[number, [number, number]]> => {
+    for (let t = 0; t < map.tiles.length; t++) {
+      if (map.tiles[t] !== ROAD || splitsNetwork(map as CityMap, new Set([t]))) continue;
+      const p = await pointOf(t);
+      if (p) return [t, p];
+    }
+    throw new Error('no road in view');
+  };
+  const [road, from] = await roadInView();
+  await page.mouse.move(...from);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(from[0] + 80, from[1], { steps: 8 });
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(2000); // the turn eases to a stop
+  const turned = await pointOf(road);
+  expect(turned === null || Math.abs(turned[0] - from[0]) > 1).toBe(true);
+  const [, at] = await roadInView();
+  await page.mouse.move(...at);
+  await page.mouse.down();
+  await page.mouse.move(at[0] + 2, at[1]);
+  await page.mouse.up();
+  await expect(page.locator('.dis')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

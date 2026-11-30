@@ -42,7 +42,7 @@ function stateOf(d: ConfigDisruption, tick: number): SignState {
 }
 
 /** Where a disruption's sign stands: construction's building, a roadblock's tile, a closure's two ends. */
-function signTiles(d: ConfigDisruption, places: Map<number, Place>): number[] {
+export function signTiles(d: ConfigDisruption, places: Map<number, Place>): number[] {
   if (d.kind === 'construction') {
     const p = d.place_id != null ? places.get(d.place_id) : undefined;
     return p ? [p.building] : [];
@@ -52,7 +52,7 @@ function signTiles(d: ConfigDisruption, places: Map<number, Place>): number[] {
 }
 
 /** The ground a disruption covers: construction's slowed roads and site, a closure's road. */
-function areaTiles(map: CityMap, d: ConfigDisruption, places: Map<number, Place>): number[] {
+export function areaTiles(map: CityMap, d: ConfigDisruption, places: Map<number, Place>): number[] {
   if (d.kind === 'road_closure') return d.tiles ?? [];
   const p = d.kind === 'construction' && d.place_id != null ? places.get(d.place_id) : undefined;
   return p ? [...slowTiles(map, p.building, d.severity), p.building] : [];
