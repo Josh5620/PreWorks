@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { layoutCallouts } from '../src/lib/callouts';
 import type { CityMap } from '../src/api';
 import { brushProblem, mergeStroke } from '../src/newrun/brush';
+import { shapeOf } from '../src/lib/town3d/buildings';
+import { town } from './helpers';
 
 test('callouts go to the side their anchor is on', () => {
   const out = layoutCallouts([{ id: 'a', x: 100, y: 200, w: 80, h: 30 }, { id: 'b', x: 700, y: 200, w: 80, h: 30 }], 800, 500);
@@ -57,5 +59,34 @@ test.describe('brush', () => {
       { tile: 1, kind: 'shop' },
       { tile: 3, kind: 'road' },
     ]);
+  });
+});
+
+test.describe('shape', () => {
+  // Row 1 is a road; buildings above it face down, the shop below faces up.
+  const kinds = ['home', 'work', 'shop', 'park', 'civic', 'home', 'work', 'park', 'home', 'home', 'home', 'shop', 'work', 'park'] as const;
+  const map = town(['BBBBBBBB', '########', 'BBBBBB..', '........'], [...kinds]);
+  const of = (kind: string) => map.places.filter((p) => p.kind === kind).map((p) => shapeOf(map, p.building)!);
+  test('the same tile always gets the same shape', () => {
+    for (const p of map.places) expect(shapeOf(map, p.building)).toEqual(shapeOf(map, p.building));
+  });
+  test('roads and empty tiles have no shape', () => {
+    expect(shapeOf(map, 8)).toBeNull();
+    expect(shapeOf(map, 30)).toBeNull();
+  });
+  test('homes are 0.6 to 0.72 wide', () => {
+    for (const s of of('home')) expect(s.w >= 0.6 && s.w <= 0.72).toBe(true);
+  });
+  test('workplaces have 3 to 8 floors', () => {
+    for (const s of of('work')) expect(s.floors >= 3 && s.floors <= 8).toBe(true);
+  });
+  test('parks have 2 or 3 trees', () => {
+    for (const s of of('park')) expect([2, 3]).toContain(s.trees.length);
+  });
+  test('a shop faces a road next to it', () => {
+    for (const p of map.places.filter((q) => q.kind === 'shop')) {
+      const [dx, dy] = shapeOf(map, p.building)!.face;
+      expect(map.tiles[p.building + dy * map.width + dx]).toBe(1);
+    }
   });
 });
