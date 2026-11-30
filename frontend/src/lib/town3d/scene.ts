@@ -4,7 +4,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { CityMap } from '../../api';
 import { xyOf } from '../geometry';
 import type { Insets } from '../town';
-import { DIRS, FLOOR_H, isRoadAt, rnd, shapeOf, topOfShape, type Shape } from './buildings';
+import { buildingParts, DIRS, isRoadAt, PARTS, rnd, shapeOf, topOfShape, treeParts, type Geo, type Part, type Shape } from './buildings';
+import { buildOverlays, disposeOverlays, homeTints, NIGHT, type Overlays } from './overlays';
 import { PALETTE as P } from './palette';
 
 export type DragMode = 'look' | 'tool';
@@ -20,27 +21,6 @@ const AZIMUTH = Math.PI / 4;
 const POLAR = 0.96;
 const LIFT = 0.28;
 const CAM_DIST = 100;
-
-type Geo = 'box' | 'roof' | 'dome' | 'crown' | 'trunk';
-/** One InstancedMesh per part. pick: the part belongs to its tile's building when picking. */
-const PARTS = {
-  lot: { geo: 'box', cast: false, pick: true },
-  'wall-home': { geo: 'box', cast: true, pick: true },
-  'wall-work': { geo: 'box', cast: true, pick: true },
-  'wall-shop': { geo: 'box', cast: true, pick: true },
-  'wall-civic': { geo: 'box', cast: true, pick: true },
-  hip: { geo: 'roof', cast: true, pick: true },
-  slab: { geo: 'box', cast: true, pick: true },
-  band: { geo: 'box', cast: false, pick: true },
-  awning: { geo: 'box', cast: true, pick: true },
-  dome: { geo: 'dome', cast: true, pick: true },
-  pad: { geo: 'box', cast: false, pick: true },
-  trunk: { geo: 'trunk', cast: true, pick: true },
-  crown: { geo: 'crown', cast: true, pick: true },
-  road: { geo: 'box', cast: false, pick: false },
-  dash: { geo: 'box', cast: false, pick: false },
-} satisfies Record<string, { geo: Geo; cast: boolean; pick: boolean }>;
-type Part = keyof typeof PARTS;
 
 /** One drawn part: its instance slot, its matrix and colour, and its tile (-1: street trees, roads). */
 interface Piece {
@@ -69,10 +49,15 @@ export class TownScene {
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
   private controls: OrbitControls;
   private sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  private sky = new THREE.HemisphereLight(0xffffff, 0xcfd8c8, 1.5);
   private geos: Record<Geo, THREE.BufferGeometry>;
   private mats: Record<Part, THREE.MeshStandardMaterial>;
   private ground: THREE.Mesh;
   private town = new THREE.Group();
+  private over = new THREE.Group();
+  private overlays: Overlays = {};
+  /** Upset homes: tile to [wall, roof] colour. */
+  private tints = new Map<number, [number, number]>();
   private raycaster = new THREE.Raycaster();
   private observer: ResizeObserver;
   private insets: Insets;
@@ -121,7 +106,7 @@ export class TownScene {
 
     const s = this.scene;
     s.background = new THREE.Color(P.bg);
-    s.add(new THREE.HemisphereLight(0xffffff, 0xcfd8c8, 1.5));
+    s.add(this.sky);
     this.sun.position.set(-8, 18, 7).setLength(60);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -131,7 +116,7 @@ export class TownScene {
     this.ground = new THREE.Mesh(this.geos.box, new THREE.MeshStandardMaterial({ color: P.ground, roughness: 0.92, metalness: 0 }));
     this.ground.position.y = -0.05;
     this.ground.receiveShadow = true;
-    s.add(this.sun, this.ground, this.town);
+    s.add(this.sun, this.ground, this.town, this.over);
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     Object.assign(this.controls, { enableDamping: true, screenSpacePanning: true, minZoom: 0.6, maxZoom: 5, minPolarAngle: 0.15, maxPolarAngle: 1.3 });
@@ -172,6 +157,12 @@ export class TownScene {
     this.raised = tile;
     if (tile !== null && !this.lifted.has(tile)) this.lift(tile, 0);
     this.invalidate();
+  }
+
+  /** Replace every data layer drawn on the town (heat, upset, signs, route, editor marks...). */
+  setOverlays(o: Overlays): void {
+    this.overlays = o;
+    if (this.map) this.drawOverlays();
   }
 
   resetView(): void {
@@ -263,6 +254,7 @@ export class TownScene {
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     this.clear();
+    disposeOverlays(this.over, this.geos);
     Object.values(this.geos).forEach((g) => g.dispose());
     Object.values(this.mats).forEach((m) => m.dispose());
     (this.ground.material as THREE.Material).dispose();
@@ -371,10 +363,6 @@ export class TownScene {
     const all: Piece[] = [];
     const put = (part: Part, tile: number, c: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, rotY = 0) =>
       all.push({ part, tile, c, m: new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(Y, rotY), _s.set(sx, sy, sz)) });
-    const tree = (tile: number, x: number, z: number, s: number, seed: number) => {
-      put('trunk', tile, P.trunk, 0.05 * s, 0.14 * s, 0.05 * s, x, 0.07 * s, z);
-      put('crown', tile, P.tree, 0.36 * s, 0.4 * s, 0.36 * s, x, 0.26 * s, z, rnd(seed, 9) * 6);
-    };
 
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
@@ -390,39 +378,12 @@ export class TownScene {
         }
         const s = shapeOf(map, t);
         if (!s) {
-          if (DIRS.some(([dx, dy]) => road(dx, dy)) && rnd(t, 3) < 0.22) tree(-1, cx + (rnd(t, 4) - 0.5) * 0.4, cz + (rnd(t, 5) - 0.5) * 0.4, 0.9 + rnd(t, 6) * 0.4, t);
+          if (DIRS.some(([dx, dy]) => road(dx, dy)) && rnd(t, 3) < 0.22)
+            treeParts((pt, c, sx, sy, sz, ox, oy, oz, r) => put(pt, -1, c, sx, sy, sz, cx + ox, oy, cz + oz, r), (rnd(t, 4) - 0.5) * 0.4, (rnd(t, 5) - 0.5) * 0.4, 0.9 + rnd(t, 6) * 0.4, t);
           continue;
         }
         this.shapes.set(t, s);
-        const b = (part: Part, c: number, sx: number, sy: number, sz: number, ox: number, oy: number, oz: number) => put(part, t, c, sx, sy, sz, cx + ox, oy, cz + oz);
-        if (s.kind === 'park') {
-          b('pad', P.park, 0.96, 0.04, 0.96, 0, 0.02, 0);
-          s.trees.forEach(([tx, tz, sc], n) => tree(t, cx + tx, cz + tz, sc, t + n));
-          continue;
-        }
-        const { w, h, kind } = s;
-        const wall: Part = `wall-${kind}`;
-        const wc = P.wall[kind];
-        const rc = P.roof[kind];
-        b('lot', P.lot, 0.98, 0.024, 0.98, 0, 0.012, 0);
-        if (kind === 'home') {
-          b(wall, wc, w, h, w, 0, h / 2, 0);
-          b('hip', rc, w * 1.08, s.roof, w * 1.08, 0, h + s.roof / 2, 0);
-        } else if (kind === 'work') {
-          b(wall, wc, w, h, w, 0, h / 2, 0);
-          for (let f = 0; f < s.floors; f++) b('band', P.band, w + 0.012, FLOOR_H * 0.12, w + 0.012, 0, f * FLOOR_H + FLOOR_H * 0.55, 0);
-          b('slab', rc, w + 0.03, 0.04, w + 0.03, 0, h + 0.02, 0);
-          b('slab', rc, 0.2, 0.1, 0.16, 0.1, h + 0.09, -0.08);
-        } else if (kind === 'shop') {
-          const [fx, fz] = s.face;
-          b(wall, wc, w, h, w, 0, h / 2, 0);
-          b('slab', rc, w + 0.04, 0.04, w + 0.04, 0, h + 0.02, 0);
-          b('awning', P.awning, fx ? 0.16 : w * 0.9, 0.025, fz ? 0.16 : w * 0.9, fx * (w / 2 + 0.08), h * 0.62, fz * (w / 2 + 0.08));
-        } else {
-          b('slab', rc, 0.92, 0.1, 0.92, 0, 0.05, 0);
-          b(wall, wc, w, 0.48, w, 0, 0.34, 0);
-          b('dome', P.dome, 0.46, 0.46, 0.46, 0, s.h, 0);
-        }
+        buildingParts(s, t, (pt, c, sx, sy, sz, ox, oy, oz, r) => put(pt, t, c, sx, sy, sz, cx + ox, oy, cz + oz, r));
       }
 
     const byPart = new Map<Part, Piece[]>();
@@ -449,8 +410,40 @@ export class TownScene {
     const half = Math.hypot(W, H) / 2 + 2;
     Object.assign(this.sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half });
     this.sun.shadow.camera.updateProjectionMatrix();
+    this.tints.clear(); // the new instances (and the lifted copy below) carry the plain colours
     if (this.raised !== null && this.pieces.has(this.raised)) this.lift(this.raised, LIFT);
+    this.drawOverlays(dispose);
+  }
+
+  /** Rebuild the overlay group for the current map and retint upset homes (instances and any lifted group). */
+  private drawOverlays(dispose = true) {
+    const map = this.map!;
+    if (dispose) disposeOverlays(this.over, this.geos);
+    this.over.clear();
+    this.over.add(buildOverlays(this.overlays, map, this.geos));
+    const want = homeTints(map, this.overlays.homeUpset, this.shapes);
+    for (const t of new Set([...this.tints.keys(), ...want.keys()])) {
+      const [wall, roof] = want.get(t) ?? [null, null];
+      if (this.tints.get(t)?.[0] === wall && this.tints.get(t)?.[1] === roof) continue;
+      const g = this.lifted.get(t);
+      this.pieces.get(t)?.forEach((p, i) => {
+        const c = p.part === 'wall-home' ? (wall ?? p.c) : p.part === 'hip' ? (roof ?? p.c) : p.c;
+        p.mesh!.setColorAt(p.i!, _c.setHex(c));
+        p.mesh!.instanceColor!.needsUpdate = true;
+        if (g) ((g.children[i] as THREE.Mesh).material as THREE.MeshStandardMaterial).color.setHex(c);
+      });
+    }
+    this.tints = want;
+    const dim = this.overlays.night ? NIGHT : 1;
+    this.sky.intensity = 1.5 * dim;
+    this.sun.intensity = 2.2 * dim;
     this.invalidate();
+  }
+
+  /** A piece's colour now: upset homes are tinted. */
+  private colourOf(p: Piece): number {
+    const t = this.tints.get(p.tile);
+    return t && p.part === 'wall-home' ? t[0] : t && p.part === 'hip' ? t[1] : p.c;
   }
 
   /** Swap a building's instances for one group that can rise. */
@@ -461,7 +454,7 @@ export class TownScene {
     g.position.y = y;
     for (const p of pieces) {
       const m = new THREE.Mesh(this.geos[PARTS[p.part].geo], this.mats[p.part].clone());
-      (m.material as THREE.MeshStandardMaterial).color.setHex(p.c);
+      (m.material as THREE.MeshStandardMaterial).color.setHex(this.colourOf(p));
       m.matrixAutoUpdate = false;
       m.matrix.copy(p.m);
       m.castShadow = PARTS[p.part].cast;
