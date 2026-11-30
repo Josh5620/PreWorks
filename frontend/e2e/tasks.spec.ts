@@ -333,6 +333,8 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     await expect(page.getByText('one AI call')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeVisible();
     await fits1366(page);
+    // the street map shows only when some residents near a disruption got upset
+    if (await page.locator('.rmap').count()) await expect(page.locator('.rmap canvas')).toHaveAttribute('data-ready', '1');
     await shot(page, 'report');
     await page.getByRole('link', { name: 'Back to the viewer' }).click();
     await expect(page.locator('button.runplate')).toBeVisible();

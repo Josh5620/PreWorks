@@ -64,6 +64,7 @@ export class TownScene {
   private raycaster = new THREE.Raycaster();
   private observer: ResizeObserver;
   private insets: Insets;
+  private shared: boolean;
 
   private map: CityMap | null = null;
   private shapes = new Map<number, Shape>();
@@ -80,21 +81,25 @@ export class TownScene {
 
   constructor(
     private host: HTMLElement,
-    opts: { insets?: Insets } = {},
+    opts: { insets?: Insets; renderer?: THREE.WebGLRenderer } = {},
   ) {
+    // a borrowed renderer (see still.ts) makes this a one-shot picture: no loop, no listeners, nothing in the page
+    this.shared = !!opts.renderer;
     try {
-      this.renderer = new THREE.WebGLRenderer({ antialias: true });
+      this.renderer = opts.renderer ?? new THREE.WebGLRenderer({ antialias: true });
     } catch {
       throw new NoWebGL();
     }
     this.insets = opts.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
     const r = this.renderer;
-    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    if (!this.shared) r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap; // three 0.187 dropped PCFSoftShadowMap and falls back to this (soft-filtered) one
     this.canvas = r.domElement;
-    this.canvas.style.display = 'block';
-    host.prepend(this.canvas);
+    if (!this.shared) {
+      this.canvas.style.display = 'block';
+      host.prepend(this.canvas);
+    }
     if (import.meta.env.DEV) this.__debugRenderer = r;
     // test hook: the browser tests click a tile at a point that picks back to it
     (this.canvas as HTMLCanvasElement & { townPoint?: (tile: number) => [number, number] | null }).townPoint = (t) => this.townPoint(t);
@@ -131,12 +136,28 @@ export class TownScene {
     this.controls.addEventListener('end', () => (this.dragging = false));
     this.setDragMode('look');
 
+    this.observer = new ResizeObserver(() => this.resize());
+    if (this.shared) return;
     this.canvas.addEventListener('webglcontextlost', this.onLost);
     this.canvas.addEventListener('webglcontextrestored', this.onRestored);
-    this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
     r.setAnimationLoop(this.tick);
+  }
+
+  /** Shared-renderer mode: draw the town once at the default view and return the pixels (host is a stub with a size). */
+  stillImage(dpr: number): HTMLCanvasElement {
+    const w = this.host.clientWidth;
+    const h = this.host.clientHeight;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    this.resetView();
+    this.renderer.render(this.scene, this.camera);
+    const out = document.createElement('canvas');
+    out.width = this.canvas.width;
+    out.height = this.canvas.height;
+    out.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    return out;
   }
 
   /** Ask for a redraw on the next frame. */
@@ -275,11 +296,13 @@ export class TownScene {
   }
 
   dispose(): void {
-    this.renderer.setAnimationLoop(null);
+    if (!this.shared) this.renderer.setAnimationLoop(null);
     this.observer.disconnect();
     this.controls.dispose();
-    this.canvas.removeEventListener('webglcontextlost', this.onLost);
-    this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
+    if (!this.shared) {
+      this.canvas.removeEventListener('webglcontextlost', this.onLost);
+      this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
+    }
     this.clear();
     disposeOverlays(this.over, this.geos);
     this.movers.dispose();
@@ -288,6 +311,7 @@ export class TownScene {
     (this.ground.material as THREE.Material).dispose();
     this.sun.shadow.dispose();
     this.frames.clear();
+    if (this.shared) return; // the shared renderer outlives this picture
     this.renderer.dispose();
     this.renderer.forceContextLoss(); // free the context now; browsers allow only a few at once
     this.canvas.remove();

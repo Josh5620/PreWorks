@@ -23,10 +23,10 @@ import { href } from '../router';
 import { linePoints, niceMax } from '../lib/chart';
 import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
-import { roadNeighbours } from '../lib/roads';
 import { placesById } from '../lib/geometry';
-import { drawSigns, drawTown, fitView, palette, prepCanvas } from '../lib/town';
+import { renderStill } from '../lib/town3d/still';
 import { useSize } from '../lib/useSize';
+import { signTiles } from '../viewer/MapStage';
 import { facts, madeText, strengthWord } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
 import { ErrText, Note } from '../ui/kit';
@@ -46,58 +46,39 @@ function StreetMap({ map, streets, signs }: { map: CityMap; streets: RunReport['
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !w) return;
-    const ctx = prepCanvas(canvas, w, h, 2); // sharp on paper too
-    const v = fitView(map, w, h, { top: 6, right: 6, bottom: 6, left: 6 });
-    const P = palette();
-    drawTown(ctx, map, v, w, h, P);
-    const at = (t: number): [number, number] => [v.ox + ((t % map.width) + 0.5) * v.ts, v.oy + (Math.floor(t / map.width) + 0.5) * v.ts];
-    const labelled: [number[], number][] = [];
-    streets.forEach((s, i) => {
-      const tiles = map.streets?.find((m) => m.name === s.name)?.tiles ?? [];
-      const own = new Set(tiles);
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = v.ts * 0.62;
-      ctx.strokeStyle = upsetColour(Math.max(0.3, s.upset / s.residents));
-      ctx.beginPath();
-      for (const t of tiles) {
-        const links = roadNeighbours(map, t).filter((n) => own.has(n) && n > t);
-        for (const n of links) {
-          ctx.moveTo(...at(t));
-          ctx.lineTo(...at(n));
-        }
-        if (!roadNeighbours(map, t).some((n) => own.has(n))) {
-          ctx.moveTo(...at(t));
-          ctx.lineTo(...at(t));
-        }
-      }
-      ctx.stroke();
-      ctx.restore();
-      if (tiles.length) labelled.push([tiles, i + 1]);
-    });
-    // signs go over the street colour; the street circles then keep clear of them
-    const spots = drawSigns(ctx, map, v, P, signs, placesById(map), () => 'on', signs.length > 1).filter((p): p is [number, number] => p !== null);
-    const r = Math.max(8, v.ts * 0.62);
-    const tags: [number, number, number][] = labelled.map(([tiles, n]) => {
-      const pts = tiles.map(at);
-      const [cx, cy] = pts.reduce((a, b) => [a[0] + b[0] / pts.length, a[1] + b[1] / pts.length], [0, 0]);
-      const clear = pts.filter((p) => spots.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > r + v.ts * 1.2));
-      const pool = clear.length ? clear : pts;
-      const near = pool.reduce((a, b) => (Math.hypot(b[0] - cx, b[1] - cy) < Math.hypot(a[0] - cx, a[1] - cy) ? b : a));
-      return [near[0], near[1], n];
-    });
+    const places = placesById(map);
+    const named = streets.map((s) => ({ tiles: map.streets?.find((m) => m.name === s.name)?.tiles ?? [], colour: upsetColour(Math.max(0.3, s.upset / s.residents)) }));
+    const { image, project } = renderStill(
+      map,
+      { streets: named, signs: signs.map((d) => ({ tiles: signTiles(d, places), kind: d.kind, state: 'on' as const })) },
+      w,
+      h,
+      2, // sharp on paper too
+      6,
+    );
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    ctx.scale(2, 2);
+    // a number on each street's tile nearest its middle, as in the table
+    const r = Math.max(8, (w / map.width) * 0.62);
     ctx.font = `500 ${Math.round(r * 1.05)}px "Public Sans"`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const [x, y, n] of tags) {
+    named.forEach(({ tiles }, i) => {
+      if (!tiles.length) return;
+      const pts = tiles.map(project);
+      const [cx, cy] = pts.reduce((a, b) => [a[0] + b[0] / pts.length, a[1] + b[1] / pts.length], [0, 0]);
+      const [x, y] = pts.reduce((a, b) => (Math.hypot(b[0] - cx, b[1] - cy) < Math.hypot(a[0] - cx, a[1] - cy) ? b : a));
       ctx.fillStyle = '#1e2b24';
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.fillText(String(n), x, y + 0.5);
-    }
+      ctx.fillText(String(i + 1), x, y + 0.5);
+    });
+    canvas.dataset.ready = '1';
   }, [map, streets, signs, w, h]);
   const label = `Map of the town with the ${streets.length} most impacted streets drawn and numbered: ${streets.map((s, i) => `${i + 1}, ${s.name}`).join('; ')}.`;
   return (

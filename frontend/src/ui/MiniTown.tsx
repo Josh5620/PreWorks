@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { ConfigDisruption } from '../api';
 import { isActive, placesById } from '../lib/geometry';
 import type { WorstMoment } from '../lib/peek';
-import { drawSigns, drawTown, fitView, palette, prepCanvas } from '../lib/town';
+import { renderStill } from '../lib/town3d/still';
 import { homeUpsetOf, streetHeat } from '../lib/upset';
 import { useSize } from '../lib/useSize';
-
-const INSETS = { top: 8, right: 8, bottom: 8, left: 8 };
+import { signTiles } from '../viewer/MapStage';
 
 /** A small still of the town at one moment: homes ringed by upset, streets heated by time lost, and the signs up at that tick. */
 export default function MiniTown({ moment, disruptions, label }: { moment: WorstMoment; disruptions: ConfigDisruption[]; label: string }) {
@@ -20,17 +19,22 @@ export default function MiniTown({ moment, disruptions, label }: { moment: Worst
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !w) return;
-    const ctx = prepCanvas(canvas, w, h);
-    const v = fitView(map, w, h, INSETS);
-    const P = palette();
-    drawTown(ctx, map, v, w, h, P, {
-      homeUpset: agents && homes ? homeUpsetOf(agents, homes) : undefined,
-      heat: agents ? streetHeat(frame, agents.length) : undefined,
-    });
-    if (tick !== null) {
-      const up = disruptions.filter((d) => isActive(d, tick));
-      drawSigns(ctx, map, v, P, up, places, () => 'on', false);
-    }
+    const dpr = Math.min(devicePixelRatio, 2);
+    const { image } = renderStill(
+      map,
+      {
+        homeUpset: agents && homes ? homeUpsetOf(agents, homes) : undefined,
+        heat: agents ? streetHeat(frame, agents.length) : undefined,
+        signs: tick === null ? [] : disruptions.filter((d) => isActive(d, tick)).map((d) => ({ tiles: signTiles(d, places), kind: d.kind, state: 'on' as const })),
+      },
+      w,
+      h,
+      dpr,
+    );
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext('2d')!.drawImage(image, 0, 0);
+    canvas.dataset.ready = '1';
   }, [map, tick, agents, homes, frame, disruptions, places, w, h]);
 
   return (
