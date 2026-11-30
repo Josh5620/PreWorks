@@ -108,8 +108,8 @@ test.describe('shape', () => {
   test('workplaces have 3 to 8 floors', () => {
     for (const s of of('work')) expect(s.floors >= 3 && s.floors <= 8).toBe(true);
   });
-  test('parks have 2 or 3 trees', () => {
-    for (const s of of('park')) expect([2, 3]).toContain(s.trees.length);
+  test('parks have 5 trees', () => {
+    for (const s of of('park')) expect(s.trees.length).toBe(5);
   });
   test('a shop faces a road next to it', () => {
     for (const p of map.places.filter((q) => q.kind === 'shop')) {

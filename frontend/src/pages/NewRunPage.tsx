@@ -57,7 +57,8 @@ const MAX_EDITS = 200;
 const NEW_RUN_TRAFFIC = 60;
 const TOO_MANY = `A town takes at most ${MAX_EDITS} edits. Reset the map or undo some.`;
 // each build tool's swatch: the colour its tiles read as on the 3D town (a building's roof)
-const SWATCH: Record<BuildKind, number> = { ...PALETTE.roof, park: PALETTE.park, road: PALETTE.road, empty: PALETTE.ground };
+const R = PALETTE.roof;
+const SWATCH: Record<BuildKind, number> = { home: R.home[0], work: R.work[0], shop: R.shop[0], civic: R.civic[0], park: PALETTE.park, road: PALETTE.road, empty: PALETTE.ground };
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 const NO_SETTINGS = 'Couldn’t load the town’s settings. Check the simulator is running, then reload.';

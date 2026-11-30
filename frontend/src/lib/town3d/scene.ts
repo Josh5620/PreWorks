@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { CityMap } from '../../api';
 import { xyOf } from '../geometry';
 import type { Insets } from './index';
-import { buildingParts, DIRS, isRoadAt, PARTS, rnd, shapeOf, topOfShape, treeParts, type Geo, type Part, type Shape } from './buildings';
+import { buildingParts, DIRS, emptyTileTrees, GLASS, isRoadAt, PARTS, shapeOf, topOfShape, type Geo, type Part, type Shape } from './buildings';
 import type { Mover } from '../movers';
 import { Movers3d } from './movers3d';
 import { buildOverlays, disposeOverlays, homeTints, type Overlays } from './overlays';
@@ -25,6 +25,8 @@ export class NoWebGL extends Error {
 const AZIMUTH = Math.PI / 4;
 const POLAR = 0.96;
 const LIFT = 0.28;
+/** Road width inside its kerbs. */
+const LANE = 0.76;
 const CAM_DIST = 100;
 
 /** One drawn part: its instance slot, its matrix and colour, and its tile (-1: street trees, roads). */
@@ -39,6 +41,7 @@ interface Piece {
 
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const _q = new THREE.Quaternion();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _v = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -55,7 +58,7 @@ export class TownScene {
   private scene = new THREE.Scene();
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
   private controls: OrbitControls;
-  private sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  private sun = new THREE.DirectionalLight(0xfff0dc, 3.3); // a warm, crisp sun with deep shadows
   private geos: Record<Geo, THREE.BufferGeometry>;
   private mats: Record<Part, THREE.MeshStandardMaterial>;
   private ground: THREE.Mesh;
@@ -116,14 +119,18 @@ export class TownScene {
       dome: new THREE.SphereGeometry(0.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
       crown: new THREE.IcosahedronGeometry(0.5, 1),
       trunk: new THREE.CylinderGeometry(0.5, 0.5, 1, 6),
+      cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
     };
     this.mats = Object.fromEntries(
-      (Object.keys(PARTS) as Part[]).map((p) => [p, new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, flatShading: p === 'crown' })]),
+      (Object.keys(PARTS) as Part[]).map((p) => [
+        p,
+        new THREE.MeshStandardMaterial(GLASS.has(p) ? { roughness: 0.25, metalness: 0.15 } : { roughness: 0.92, metalness: 0, flatShading: p === 'crown' }),
+      ]),
     ) as Record<Part, THREE.MeshStandardMaterial>;
 
     const s = this.scene;
     s.background = new THREE.Color(opts.background ?? P.bg);
-    s.add(new THREE.HemisphereLight(0xffffff, 0xcfd8c8, 1.5));
+    s.add(new THREE.HemisphereLight(0xeef4ff, 0xcfd8c8, 1.0));
     this.sun.position.set(-8, 18, 7).setLength(60);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -449,8 +456,8 @@ export class TownScene {
     const W = map.width;
     const H = map.height;
     const all: Piece[] = [];
-    const put = (part: Part, tile: number, c: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, rotY = 0) =>
-      all.push({ part, tile, c, m: new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(Y, rotY), _s.set(sx, sy, sz)) });
+    const put = (part: Part, tile: number, c: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, rotY = 0, rotX = 0) =>
+      all.push({ part, tile, c, m: new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rotX, rotY, 0)), _s.set(sx, sy, sz)) });
 
     for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
@@ -459,19 +466,23 @@ export class TownScene {
         const cz = y + 0.5 - H / 2;
         const road = (dx: number, dy: number) => isRoadAt(map, x + dx, y + dy);
         if (map.tiles[t] === 1) {
-          put('road', -1, P.road, 1, 0.03, 1, cx, 0.015, cz);
-          if (road(-1, 0) && road(1, 0) && !road(0, -1) && !road(0, 1)) put('dash', -1, P.dash, 0.38, 0.004, 0.045, cx, 0.033, cz);
-          if (road(0, -1) && road(0, 1) && !road(-1, 0) && !road(1, 0)) put('dash', -1, P.dash, 0.045, 0.004, 0.38, cx, 0.033, cz);
+          // asphalt inside pale kerbs, joined to each road next to it
+          put('kerb', -1, P.kerb, 1, 0.03, 1, cx, 0.015, cz);
+          put('road', -1, P.road, LANE, 0.034, LANE, cx, 0.017, cz);
+          const gap = (1 - LANE) / 2 + 0.002;
+          const off = LANE / 2 + (1 - LANE) / 4;
+          for (const [dx, dy] of DIRS) if (road(dx, dy)) put('road', -1, P.road, dx ? gap : LANE, 0.034, dy ? gap : LANE, cx + dx * off, 0.017, cz + dy * off);
+          if (road(-1, 0) && road(1, 0) && !road(0, -1) && !road(0, 1)) put('dash', -1, P.dash, 0.4, 0.004, 0.04, cx, 0.036, cz);
+          if (road(0, -1) && road(0, 1) && !road(-1, 0) && !road(1, 0)) put('dash', -1, P.dash, 0.04, 0.004, 0.4, cx, 0.036, cz);
           continue;
         }
         const s = shapeOf(map, t);
         if (!s) {
-          if (DIRS.some(([dx, dy]) => road(dx, dy)) && rnd(t, 3) < 0.22)
-            treeParts((pt, c, sx, sy, sz, ox, oy, oz, r) => put(pt, -1, c, sx, sy, sz, cx + ox, oy, cz + oz, r), (rnd(t, 4) - 0.5) * 0.4, (rnd(t, 5) - 0.5) * 0.4, 0.9 + rnd(t, 6) * 0.4, t);
+          emptyTileTrees(map, t, (pt, c, sx, sy, sz, ox, oy, oz, r) => put(pt, -1, c, sx, sy, sz, cx + ox, oy, cz + oz, r));
           continue;
         }
         this.shapes.set(t, s);
-        buildingParts(s, t, (pt, c, sx, sy, sz, ox, oy, oz, r) => put(pt, t, c, sx, sy, sz, cx + ox, oy, cz + oz, r));
+        buildingParts(s, t, (pt, c, sx, sy, sz, ox, oy, oz, r, tilt) => put(pt, t, c, sx, sy, sz, cx + ox, oy, cz + oz, r, tilt));
       }
 
     const byPart = new Map<Part, Piece[]>();
