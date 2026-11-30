@@ -56,3 +56,17 @@ const overlays: Overlays = {
 };
 scene.setOverlays(overlays);
 (window as unknown as { overlays: Overlays }).overlays = overlays;
+
+// n movers on random road tiles (every 5th a car, id = index), the one at `sel` selected. ?movers=N draws them on load.
+const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const fake = (n: number, sel: number | null = 3) => {
+  const list = Array.from({ length: n }, (_, i) => {
+    const [x, y] = [roads[(i * 7919) % roads.length] % W, Math.floor(roads[(i * 7919) % roads.length] / W)];
+    const [ux, uy] = dirs[i % 4];
+    return { id: i, car: i % 5 === 4, gx: x + 0.5 + uy * 0.2, gy: y + 0.5 - ux * 0.2, ux, uy };
+  });
+  scene.setMovers(list, sel);
+};
+(window as unknown as { fake: typeof fake }).fake = fake;
+const q = new URLSearchParams(location.search).get('movers');
+if (q) fake(+q);

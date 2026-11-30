@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { layoutCallouts } from '../src/lib/callouts';
 import type { CityMap } from '../src/api';
 import { brushProblem, mergeStroke } from '../src/newrun/brush';
+import { moversAt } from '../src/lib/movers';
 import { shapeOf } from '../src/lib/town3d/buildings';
 import { town } from './helpers';
 
@@ -88,5 +89,48 @@ test.describe('shape', () => {
       const [dx, dy] = shapeOf(map, p.building)!.face;
       expect(map.tiles[p.building + dy * map.width + dx]).toBe(1);
     }
+  });
+});
+
+test.describe('movers', () => {
+  // Row 1 is a road, 6 wide; two homes above it. Tile = y * 6 + x.
+  const map = town(['BB....', '######', '......']);
+  const ag = (agent_id: number, place_id: number) => ({ agent_id, place_id, burden: 0, lost: 0, travelled: false });
+  const agents = [ag(7, 0), ag(8, 1)];
+  const at = (x: number, y: number) => y * 6 + x;
+  const frame = (rows: number[][]) => ({ tick: 0, steps: Array.from({ length: 60 }, (_, k) => rows[Math.min(k, rows.length - 1)]) });
+  test('going east keeps 0.2 north of the road centre line', () => {
+    const { movers } = moversAt(map, frame([[at(1, 1), at(0, 0), at(3, 1)], [at(2, 1), at(0, 0), at(3, 1)]]), agents, 0);
+    const m = movers.find((o) => o.id === 7)!;
+    expect(m.ux).toBe(1);
+    expect(m.uy).toBe(0);
+    expect(m.gx).toBeCloseTo(1.5);
+    expect(m.gy).toBeCloseTo(1.5 - 0.2);
+  });
+  test('going south keeps 0.2 east', () => {
+    const { movers } = moversAt(map, frame([[at(2, 0), at(0, 0)], [at(2, 1), at(0, 0)]]), agents, 0);
+    const m = movers.find((o) => o.id === 7)!;
+    expect([m.ux, m.uy]).toEqual([0, 1]);
+    expect(m.gx).toBeCloseTo(2.5 + 0.2);
+    expect(m.gy).toBeCloseTo(0.5);
+  });
+  test('half a step is half way between the tiles', () => {
+    const { movers } = moversAt(map, frame([[at(1, 1), at(0, 0)], [at(2, 1), at(0, 0)]]), agents, 0.5);
+    expect(movers.find((o) => o.id === 7)!.gx).toBeCloseTo(2);
+  });
+  test('residents indoors are not drawn and are listed with their place', () => {
+    const { movers, indoors } = moversAt(map, frame([[at(1, 1), -1 - 1]]), agents, 0);
+    expect(movers.map((o) => o.id)).toEqual([7]);
+    expect(indoors.get(8)).toBe(1);
+  });
+  test('columns past the agents are cars', () => {
+    const { movers } = moversAt(map, frame([[at(1, 1), at(0, 0), at(3, 1)]]), agents, 0);
+    expect(movers.filter((o) => o.car)).toHaveLength(1);
+    expect(movers.filter((o) => !o.car).map((o) => o.id)).toEqual([7, 8]);
+  });
+  test('with no frame everyone is indoors at their place', () => {
+    const { movers, indoors } = moversAt(map, null, agents, 3);
+    expect(movers).toEqual([]);
+    expect(indoors.get(7)).toBe(0);
   });
 });

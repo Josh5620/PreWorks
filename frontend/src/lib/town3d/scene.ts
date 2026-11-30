@@ -5,6 +5,8 @@ import type { CityMap } from '../../api';
 import { xyOf } from '../geometry';
 import type { Insets } from '../town';
 import { buildingParts, DIRS, isRoadAt, PARTS, rnd, shapeOf, topOfShape, treeParts, type Geo, type Part, type Shape } from './buildings';
+import type { Mover } from '../movers';
+import { Movers3d } from './movers3d';
 import { buildOverlays, disposeOverlays, homeTints, type Overlays } from './overlays';
 import { PALETTE as P } from './palette';
 
@@ -55,6 +57,8 @@ export class TownScene {
   private town = new THREE.Group();
   private over = new THREE.Group();
   private overlays: Overlays = {};
+  private movers = new Movers3d();
+  private lastMovers: [Mover[], number | null] = [[], null];
   /** Upset homes: tile to [wall, roof] colour. */
   private tints = new Map<number, [number, number]>();
   private raycaster = new THREE.Raycaster();
@@ -115,7 +119,7 @@ export class TownScene {
     this.ground = new THREE.Mesh(this.geos.box, new THREE.MeshStandardMaterial({ color: P.ground, roughness: 0.92, metalness: 0 }));
     this.ground.position.y = -0.05;
     this.ground.receiveShadow = true;
-    s.add(this.sun, this.ground, this.town, this.over);
+    s.add(this.sun, this.ground, this.town, this.over, this.movers.group);
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     Object.assign(this.controls, { enableDamping: true, screenSpacePanning: true, minZoom: 0.6, maxZoom: 5, minPolarAngle: 0.15, maxPolarAngle: 1.3 });
@@ -140,6 +144,7 @@ export class TownScene {
     const prev = this.map;
     this.map = map;
     this.build();
+    this.setMovers(...this.lastMovers); // the town's centre moved
     // A new town (or an untouched view) is fitted again; edits to the same town keep the camera.
     if (!prev || prev.width !== map.width || prev.height !== map.height || !this.moved) this.resetView();
   }
@@ -159,6 +164,13 @@ export class TownScene {
   }
 
   /** Replace every data layer drawn on the town (heat, upset, signs, route, editor marks...). */
+  /** Residents and cars (from moversAt) and the selected resident's id; call on every playback step. */
+  setMovers(m: Mover[], selected: number | null): void {
+    this.lastMovers = [m, selected];
+    if (this.map) this.movers.set(m, selected, this.map.width, this.map.height);
+    this.invalidate();
+  }
+
   setOverlays(o: Overlays): void {
     this.overlays = o;
     if (this.map) this.drawOverlays();
@@ -254,6 +266,7 @@ export class TownScene {
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     this.clear();
     disposeOverlays(this.over, this.geos);
+    this.movers.dispose();
     Object.values(this.geos).forEach((g) => g.dispose());
     Object.values(this.mats).forEach((m) => m.dispose());
     (this.ground.material as THREE.Material).dispose();
