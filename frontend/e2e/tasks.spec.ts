@@ -58,10 +58,21 @@ function stretch(map: MapView, avoid: number[]): [number, number] {
   throw new Error('no straight road');
 }
 
-/** Click a tile on the visible map canvas, using where the page says its grid sits. */
+/** Click a tile on the visible map canvas: at a point the 3D town says picks back to it, else (the 2D builder map,
+ *  until it moves to 3D) where the page says its grid sits. */
 async function clickTile(page: Page, map: MapView, tile: number) {
   const canvas = page.locator('canvas.mapcanvas');
-  await expect(canvas).toHaveAttribute('data-grid', /,/);
+  await expect(page.locator('canvas.mapcanvas[data-ready="1"], canvas.mapcanvas[data-grid]')).toBeVisible();
+  // townPoint is relative to the scene's host, the canvas's parent; turned into page coordinates here
+  const at = await canvas.evaluate((c, t) => {
+    const f = (c as HTMLCanvasElement & { townPoint?: (t: number) => [number, number] | null }).townPoint;
+    if (!f) return 'none';
+    const p = f(t);
+    const r = c.parentElement!.getBoundingClientRect();
+    return p && [r.x + p[0], r.y + p[1]];
+  }, tile);
+  if (at === null) throw new Error(`tile ${tile} is not visible`);
+  if (at !== 'none') return page.mouse.click(at[0], at[1]);
   const [ox, oy, ts] = ((await canvas.getAttribute('data-grid')) ?? '').split(',').map(Number);
   const box = await canvas.boundingBox();
   if (!box) throw new Error('no map');
@@ -351,6 +362,22 @@ test('a tester can finish every task on the sheet', async ({ page, request }) =>
     const home = firstMap.places.find((p) => p.place_id === agents[0].place_id);
     if (!home) throw new Error('no home');
     await page.waitForTimeout(400);
+    await clickTile(page, firstMap, home.building);
+    await expect(page.locator('.placecard')).toBeVisible();
+    // A resized window still clicks the right home; a rotate-drag closes nothing open and opens nothing new.
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await clickTile(page, firstMap, home.building);
+    await expect(page.locator('.placecard')).toBeVisible();
+    const c = (await page.locator('canvas.mapcanvas').boundingBox())!;
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2 + 60, c.y + c.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator('.placecard')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.placecard')).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await clickTile(page, firstMap, home.building);
     // a home opens its card; pick the first person who lives there
     await page.locator('.placecard').getByRole('button').first().click();

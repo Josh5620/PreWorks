@@ -26,6 +26,63 @@
   height: 100%;
   display: block;
 }
+/* the 3D town's host, and its labels in columns down the edges (laid out in script, every frame) */
+.maphost {
+  position: absolute;
+  inset: 0;
+}
+.callouts {
+  /* the labels sit on the light map, so they take the map's own paper (the mockup's), not the dark chrome's */
+  --paper: #eef1ec;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.callouts svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.callouts polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+.callouts circle {
+  fill: currentColor;
+}
+.callouts .ink { color: var(--map-ink); }
+.callouts .sign { color: var(--red); }
+.callouts .worst { color: var(--u4); }
+.callouts .action { color: var(--map-action); }
+.callout {
+  position: absolute;
+  width: max-content;
+  max-width: 260px;
+  padding: 3px 7px;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  border-bottom: 1.5px solid currentColor;
+  font: 600 12px/1.3 var(--ui);
+}
+.callout b {
+  display: block;
+  font-weight: 600;
+  color: var(--map-ink);
+  white-space: nowrap;
+}
+.callout small {
+  display: block;
+  font: 400 11px/1.3 var(--ui);
+  color: var(--map-ink-3);
+  white-space: nowrap;
+}
+.callout p {
+  margin: 2px 0 0;
+  font: 400 11px/1.35 var(--ui);
+  color: var(--map-ink);
+}
 
 /* ---------- band: run plate and its details ---------- */
 .platewrap {

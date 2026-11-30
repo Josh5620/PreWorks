@@ -1,10 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import { layoutCallouts } from '../src/lib/callouts';
 import type { CityMap } from '../src/api';
 import { brushProblem, mergeStroke } from '../src/newrun/brush';
 import { moversAt } from '../src/lib/movers';
 import { shapeOf } from '../src/lib/town3d/buildings';
-import { town } from './helpers';
+import { streetsToName } from '../src/lib/streetLabels';
+import { API, town } from './helpers';
 
 test('callouts go to the side their anchor is on', () => {
   const out = layoutCallouts([{ id: 'a', x: 100, y: 200, w: 80, h: 30 }, { id: 'b', x: 700, y: 200, w: 80, h: 30 }], 800, 500);
@@ -150,5 +151,26 @@ test.describe('movers', () => {
       expect(movers[0].gx).toBeCloseTo(4.5);
       expect(movers[0].gy).toBeCloseTo(1.5 - 0.2);
     }
+  });
+});
+
+test.describe('street names', () => {
+  // town2's streets; tiles that belong to exactly one street
+  const load = async (request: APIRequestContext) => {
+    const map: CityMap = await (await request.get(`${API}/map?layout=town2&seed=1`)).json();
+    const only = (s: { tiles: number[] }) => s.tiles.find((t) => map.streets!.filter((o) => o.tiles.includes(t)).length === 1)!;
+    return { map, a: map.streets![0], b: map.streets![1], only };
+  };
+  test('no disruption and no pointer names no street', async ({ request }) => {
+    const { map } = await load(request);
+    expect(streetsToName(map, [], null)).toEqual([]);
+  });
+  test('a roadblock names exactly the street it is on, at its middle tile', async ({ request }) => {
+    const { map, a, only } = await load(request);
+    expect(streetsToName(map, [only(a)], null)).toEqual([{ name: a.name, tile: a.tiles[Math.floor(a.tiles.length / 2)] }]);
+  });
+  test('the street under the pointer is named too', async ({ request }) => {
+    const { map, a, b, only } = await load(request);
+    expect(streetsToName(map, [only(a)], only(b)).map((s) => s.name)).toEqual([a.name, b.name]);
   });
 });

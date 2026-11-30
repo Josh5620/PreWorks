@@ -74,6 +74,7 @@ export class TownScene {
   private frames = new Set<() => void>();
   private base = 1; // px per world unit at zoom 1
   private moved = false;
+  private dragging = false;
   private dirty = true;
   private last = 0;
 
@@ -95,6 +96,8 @@ export class TownScene {
     this.canvas.style.display = 'block';
     host.prepend(this.canvas);
     if (import.meta.env.DEV) this.__debugRenderer = r;
+    // test hook: the browser tests click a tile at a point that picks back to it
+    (this.canvas as HTMLCanvasElement & { townPoint?: (tile: number) => [number, number] | null }).townPoint = (t) => this.townPoint(t);
 
     this.geos = {
       box: new THREE.BoxGeometry(1, 1, 1),
@@ -123,8 +126,9 @@ export class TownScene {
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     Object.assign(this.controls, { enableDamping: true, screenSpacePanning: true, minZoom: 0.6, maxZoom: 5, minPolarAngle: 0.15, maxPolarAngle: 1.3 });
-    this.controls.addEventListener('change', this.invalidate);
-    this.controls.addEventListener('start', this.onStart);
+    this.controls.addEventListener('change', this.onChange);
+    this.controls.addEventListener('start', () => (this.dragging = true));
+    this.controls.addEventListener('end', () => (this.dragging = false));
     this.setDragMode('look');
 
     this.canvas.addEventListener('webglcontextlost', this.onLost);
@@ -296,11 +300,15 @@ export class TownScene {
     if (!this.dirty) return;
     this.dirty = false;
     this.renderer.render(this.scene, this.camera);
+    if (this.map) this.canvas.dataset.ready = '1';
     this.frames.forEach((cb) => cb());
   };
 
-  private onStart = () => {
-    this.moved = true;
+  // Only a press that really turns, pans or zooms the camera counts as moving it; a plain click (OrbitControls
+  // fires 'start' on any press) keeps the view refitting on resize.
+  private onChange = () => {
+    if (this.dragging) this.moved = true;
+    this.invalidate();
   };
 
   private onLost = (e: Event) => e.preventDefault();
