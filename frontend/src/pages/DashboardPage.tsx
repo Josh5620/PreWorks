@@ -97,14 +97,14 @@ export default function DashboardPage() {
               rep ? (
                 <dl className="dash-figs">
                   <div className="dash-lead">
-                    <dt>Disruption index, average</dt>
+                    <dt>Disruption index</dt>
                     <dd>
-                      <span className="reading">{indexText(rep.mean_index)}</span>
+                      <span className="reading">{indexText(rep.hit_index)}</span>
                       <span className="dash-unit">of 10</span>
                     </dd>
                   </div>
                   <div>
-                    <dt>Peak</dt>
+                    <dt>Whole-town peak</dt>
                     <dd>
                       <span className="num dash-val">{indexText(rep.peak_index)}</span>
                       <span className="dash-unit">of 10</span>
@@ -149,7 +149,7 @@ export default function DashboardPage() {
                     <StatusBadge status={r.status} invalid={r.invalid} done={r.ticks_done} total={r.n_ticks} />
                     <span className="dash-index">
                       <span className="sr">Index </span>
-                      <span className="num">{reports[r.run_id] ? indexText(reports[r.run_id].mean_index) : '–'}</span>
+                      <span className="num">{reports[r.run_id] ? indexText(reports[r.run_id].hit_index) : '–'}</span>
                     </span>
                   </li>
                 ))}

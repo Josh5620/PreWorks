@@ -72,7 +72,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
         height={H}
         viewBox={`0 0 ${w} ${H}`}
         role="img"
-        aria-label={`Disruption index over the run: ${runs.map((c) => `${name(c.run as RunStatusResponse)}, averaging ${avg(c).toFixed(1)}`).join('; ')}.`}
+        aria-label={`Whole-town upset over the run: ${runs.map((c) => `${name(c.run as RunStatusResponse)}, whole-town average ${avg(c).toFixed(1)}`).join('; ')}.`}
       >
         {shaded?.map((d, k) => (
           <rect key={k} x={x(d.start_tick)} y={TOP} width={x(d.start_tick + d.duration) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={token(KIND_COLOUR[d.kind])} opacity={0.08} />
@@ -115,7 +115,7 @@ export default function CompareChart({ runs, shaded }: { runs: CompareRun[]; sha
                 {label.length > 24 ? `${label.slice(0, 23)}…` : label}
               </text>
               <text x={w - GUTTER + 14} y={e.y + 12} className="endavg" fill={ink2}>
-                average {avg(runs[e.i]).toFixed(1)}
+                town avg {avg(runs[e.i]).toFixed(1)}
               </text>
             </g>
           );

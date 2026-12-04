@@ -7,6 +7,7 @@ import { lotsOf, terraceRuns, variantOf } from '../src/lib/lots';
 import { blankDraft, draftFromRun, problems, stepsDone, toRequest } from '../src/newrun/draft';
 import { heatStep, heatTick, homeUpsetOf, peakOf, streetHeat, upsetStep, worstHome } from '../src/lib/upset';
 import { latestQuote } from '../src/lib/words';
+import { niceMax } from '../src/lib/chart';
 import type { AgentState, ConfigDisruption, DecisionEntry, ResidentDetail, RunConfig, RunStatusResponse } from '../src/api';
 
 /** Residents 0, 1, 2 … with these burdens. */
@@ -219,4 +220,19 @@ test('nearName words a disruption as somewhere to be near', () => {
   expect(nearName(m, { ...d, kind: 'roadblock' })).toBe('the roadblock on Elm Road');
   expect(nearName(m, { ...d, kind: 'construction', place_id: 0 })).toBe('the construction at Mill Lane School');
   expect(nearName(town(['###']), { ...d, kind: 'road_closure' })).toBe('the road closure');
+});
+
+
+test('chart tops are 5 or 10, so every axis label is a short number', () => {
+  // The index is out of 10; tops like 11 or 7 printed labels such as 6.6000000000000005.
+  expect(niceMax(0)).toBe(5);
+  expect(niceMax(4.4)).toBe(5);
+  expect(niceMax(4.5)).toBe(10);
+  expect(niceMax(6.3)).toBe(10);
+  expect(niceMax(10)).toBe(10);
+  for (const top of [0, 2.2, 4.9, 6.3, 7.1, 10]) {
+    const max = niceMax(top);
+    for (const v of [0, 1, 2, 3, 4, 5].map((k) => (max / 5) * k).concat([max / 2]))
+      expect(String(v).length).toBeLessThanOrEqual(3);
+  }
 });

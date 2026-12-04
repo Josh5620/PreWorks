@@ -288,7 +288,7 @@ export default function RunsPage() {
                     <th scope="col">Status</th>
                     <th scope="col">Date</th>
                     <th scope="col" className="n">
-                      Worst
+                      Town peak
                     </th>
                     <th scope="col">
                       <span className="sr">Actions</span>
@@ -354,7 +354,7 @@ export default function RunsPage() {
                     {sortHead('name', 'Run')}
                     <th scope="col">Status</th>
                     {sortHead('made', 'Date')}
-                    {sortHead('worst', 'Worst', 'n')}
+                    {sortHead('worst', 'Town peak', 'n')}
                     <th scope="col">
                       <span className="sr">Actions</span>
                     </th>

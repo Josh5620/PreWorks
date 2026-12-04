@@ -149,7 +149,7 @@ class RunRequest(_Model):
         description="Traffic-only residents: they fill the roads but have no AI, mood or"
         " decisions, and are left out of the disruption index.",
     )
-    ticks: int = Field(default=120, ge=1, le=480)
+    ticks: int = Field(default=84, ge=1, le=480)  # 21 days (decided 2026-12-04)
     distance_rule: bool = True
     disruptions: list[DisruptionRequest] = Field(default_factory=list)
     decider: RequestDecider = Field(
@@ -340,11 +340,13 @@ class IndexSummaries(_Model):
 
 
 class CompareRun(_Model):
-    """One compared run: its identity, full index series and summaries."""
+    """One compared run: its identity, full index series and summaries, and the headline
+    index as its report counts it."""
 
     run: RunInfo
     index: IndexSeries
     summary: IndexSummaries
+    hit_index: float = Field(description="The headline index as the run's report counts it, 0-100.")
 
 
 class CompareResult(_Model):
@@ -430,6 +432,15 @@ class RunReport(_Model):
     run_id: str
     residents: int
     mean_index: float
+    hit_index: float = Field(
+        description="The headline, 0-100: how upset the residents a disruption reached were while"
+        " it was up, counted in full once it reached a fifth of the town; below that the rest"
+        " of the fifth counts at the everyday level, which a run that reached nobody reads."
+    )
+    hit_residents: int = Field(ge=0, description="Residents any disruption reached.")
+    everyday_index: float = Field(
+        description="Everyday traffic, 0-100: the unreached residents' mean upset over the run."
+    )
     peak_index: float
     peak_tick: int
     upset_at_peak: int

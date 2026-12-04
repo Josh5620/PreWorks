@@ -155,6 +155,8 @@ class WorldConfig:
     traffic: tuple[Destinations, ...] = ()
     # The stimulus reach: wide for every run before 2026-11-20; run.py gives new runs near.
     reach: burden.Reach = burden.WIDE_REACH
+    # How upset builds and the index scale: legacy for every run before 2026-12-01.
+    tuning: burden.Tuning = burden.LEGACY_TUNING
     constants: tuple[tuple[str, float | int], ...] = field(default_factory=model_constants)
     personas: tuple[Persona, ...] = field(init=False, repr=False, compare=False)
     router: Router = field(init=False, repr=False, compare=False)

@@ -29,7 +29,7 @@ import '../styles/compare.css';
 import { indexText } from '../lib/words';
 
 const MAX = RUN_SLOTS.length;
-/** Averages closer than this read the same at one decimal place. */
+/** Indexes closer than this read the same at one decimal place. */
 const TIE = 0.05;
 
 /** Why a run can't be compared, or null if it can. */
@@ -42,6 +42,8 @@ function whyNot(r: RunListItem): string | null {
 }
 
 const asRun = (c: CompareRun) => c.run as RunStatusResponse;
+/** A run made before 2 Dec 2026 uses the older upset rules: its record has no "tuning". */
+const oldRules = (config: Record<string, unknown>) => !('tuning' in config);
 const deciderWord = (r: RunStatusResponse) => (r.decider === 'none' ? 'Distance rule' : DECIDER_LABELS[r.decider]);
 
 function LineKey({ slot }: { slot: number }) {
@@ -68,8 +70,8 @@ function TownCard({ c, slot }: { c: CompareRun; slot: number }) {
         <span>{label}</span>
       </h3>
       <p className="fig">
-        <span className="lab">Average</span>
-        <b className="num">{c.summary.all.mean.toFixed(1)}</b>
+        <span className="lab">Disruption index</span>
+        <b className="num">{c.hit_index.toFixed(1)}</b>
         <span className="unit">of 10</span>
       </p>
       {moment === 'failed' ? (
@@ -92,29 +94,29 @@ function TownCard({ c, slot }: { c: CompareRun; slot: number }) {
   );
 }
 
-/** The gap between two averages as shown to one decimal, so the sentence and the table agree. */
+/** The gap between two indexes as shown to one decimal, so the sentence and the table agree. */
 const gapShown = (a: number, b: number) => Number(a.toFixed(1)) - Number(b.toFixed(1));
 
-/** One sentence: which run was worse, by its average index. */
+/** One sentence: which run was worse, by its disruption index. */
 function verdict(runs: CompareRun[]): string {
-  const order = [...runs].sort((a, b) => b.summary.all.mean - a.summary.all.mean);
+  const order = [...runs].sort((a, b) => b.hit_index - a.hit_index);
   const hi = order[0];
   const lo = order[order.length - 1];
-  const m = (c: CompareRun) => c.summary.all.mean.toFixed(1);
-  // Judge the gap on the averages as shown, so the sentence never says "worse by 0.0 points".
-  const d = gapShown(hi.summary.all.mean, lo.summary.all.mean);
-  if (d < TIE) return `Overall, ${runs.length === 2 ? 'the two runs were' : 'the runs were all'} about the same, ${runs.length === 2 ? 'both ' : ''}averaging ${m(hi)}.`;
-  if (runs.length === 2) return `Overall, ${runLabel(asRun(hi))} was worse by ${d.toFixed(1)} points, averaging ${m(hi)} against ${m(lo)}.`;
-  return `Overall, ${runLabel(asRun(hi))} was the worst, averaging ${m(hi)}, ${d.toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
+  const m = (c: CompareRun) => c.hit_index.toFixed(1);
+  // Judge the gap on the indexes as shown, so the sentence never says "worse by 0.0 points".
+  const d = gapShown(hi.hit_index, lo.hit_index);
+  if (d < TIE) return `Overall, ${runs.length === 2 ? 'the two runs were' : 'the runs were all'} about the same, ${runs.length === 2 ? 'both ' : ''}at ${m(hi)}.`;
+  if (runs.length === 2) return `Overall, ${runLabel(asRun(hi))} was worse by ${d.toFixed(1)} points, at ${m(hi)} against ${m(lo)}.`;
+  return `Overall, ${runLabel(asRun(hi))} was the worst, at ${m(hi)}, ${d.toFixed(1)} points above ${runLabel(asRun(lo))} at ${m(lo)}.`;
 }
 
-/** The verdict as a reading: the gap between the highest and lowest average as shown,
+/** The verdict as a reading: the gap between the highest and lowest index as shown,
  *  signed as a diff of the later-picked run against the earlier one, so worse reads + and bad. */
 function lead(runs: CompareRun[]) {
-  const order = [...runs].sort((a, b) => b.summary.all.mean - a.summary.all.mean);
+  const order = [...runs].sort((a, b) => b.hit_index - a.hit_index);
   const hi = runs.indexOf(order[0]);
   const lo = runs.indexOf(order[order.length - 1]);
-  const d = gapShown(order[0].summary.all.mean, order[order.length - 1].summary.all.mean);
+  const d = gapShown(order[0].hit_index, order[order.length - 1].hit_index);
   const up = hi > lo;
   return { d, up, a: up ? hi : lo, b: up ? lo : hi };
 }
@@ -267,6 +269,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                       <b>
                         {runLabel(r)}
                         {isOldTown(r.config) && <span className="tag">old town</span>}
+                        {oldRules(r.config) && <span className="tag">older rules</span>}
                       </b>
                       {why ? (
                         <span className="why" id={`why-${r.run_id}`}>
@@ -316,7 +319,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
           ) : (
             <>
               <section className="verdict" aria-label="Verdict">
-                <span className="lab">Disruption index, averaged over the run</span>
+                <span className="lab">Disruption index: how upset the residents it reached were while it was up, starting from everyday traffic</span>
                 {(() => {
                   const g = lead(shown);
                   const same = g.d < TIE;
@@ -339,7 +342,12 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                   );
                 })()}
                 <p>{verdict(shown)}</p>
-                <span className="sub">The index is how upset the whole town is, from 0 to 10.</span>
+                <span className="sub">The index runs from 0 to 10. The chart shows the whole town each quarter-day.</span>
+                {new Set(shown.map((c) => oldRules(asRun(c).config))).size > 1 && (
+                  <span className="sub">
+                    Some of these runs use the upset rules from before 2 December 2026, which read lower, so part of the gap comes from the rules, not the plans.
+                  </span>
+                )}
                 <span className="go">
                   <a className="btn" href={href({ name: 'compareReport', runs: picked })}>
                     <Icon name="report" small />
@@ -363,7 +371,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
               </section>
               <section className="card chartcard" aria-labelledby="chart-title">
                 <header>
-                  <h2 id="chart-title">Disruption index over the run</h2>
+                  <h2 id="chart-title">Whole-town upset over the run</h2>
                   <span className="tiny">
                     {shade ? (shade.length ? 'Shaded: when the disruptions were on' : 'No disruptions in these runs') : 'Disruptions differ between these runs, so they aren’t shaded'}
                   </span>
@@ -382,12 +390,12 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                       <tr>
                         <th scope="col">Run</th>
                         <th scope="col" className="n">
-                          Average
+                          Index
                         </th>
                         <th scope="col" className="n">
-                          Highest
+                          Whole-town peak
                         </th>
-                        <th scope="col">When it was highest</th>
+                        <th scope="col">When it peaked</th>
                         {shown.length === 2 && (
                           <th scope="col" className="n">
                             Difference
@@ -404,7 +412,7 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                       {shown.map((c, i) => {
                         const r = asRun(c);
                         const s = c.summary.all;
-                        const other = shown.length === 2 ? shown[1 - i].summary.all.mean : null;
+                        const other = shown.length === 2 ? shown[1 - i].hit_index : null;
                         return (
                           <tr key={r.run_id}>
                             <td>
@@ -413,11 +421,11 @@ export default function ComparePage({ initial }: { initial: string[] }) {
                                 <b>{runLabel(r)}</b>
                               </span>
                             </td>
-                            <td className="n num">{s.mean.toFixed(1)}</td>
+                            <td className="n num">{c.hit_index.toFixed(1)}</td>
                             <td className="n num">{indexText(s.peak)}</td>
                             <td>{tickLabel(s.peak_tick)}</td>
                             {other !== null && (
-                              <td className={gapShown(s.mean, other) >= TIE ? 'n num up' : 'n num'}>{gapShown(s.mean, other) >= TIE ? `+${gapShown(s.mean, other).toFixed(1)}` : '–'}</td>
+                              <td className={gapShown(c.hit_index, other) >= TIE ? 'n num up' : 'n num'}>{gapShown(c.hit_index, other) >= TIE ? `+${gapShown(c.hit_index, other).toFixed(1)}` : '–'}</td>
                             )}
                             <td>{deciderWord(r)}</td>
                             <td className="mono small">{r.config.seed ?? '?'}</td>

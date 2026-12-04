@@ -110,7 +110,7 @@ export default function RunPreview({ run, series, noIndex = false }: { run: RunL
               <span className="lab">Worst moment</span>
               <span className="when">{tickLabel(peak)}</span>
               <span className="fig">
-                <span className="lab">index</span>
+                <span className="lab">whole town</span>
                 <b className="reading">{worst}</b>
                 <span className="unit">of 10</span>
               </span>

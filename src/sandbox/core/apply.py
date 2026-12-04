@@ -630,8 +630,9 @@ def apply_outcomes(
             d, c = burden.charge(perceived.charges[i].charged, level)
             # A disruption reply raises burden up to its level, never on top of what jams or an
             # earlier disruption left (decided 2026-11-11), so stacked charges cannot pin an
-            # agent at the ceiling.
-            if charge_to_level:
+            # agent at the ceiling. Under the tuned rules (2026-12-03) it adds on top instead:
+            # the hold keeps only the disruption's own charge, so traffic upset still fades.
+            if charge_to_level and not cfg.tuning.reply_on_top:
                 d = min(d, max(0.0, level - perceived.recovered[i]))
             delta[aid], charged[aid] = d, c
             channels[aid] = Channel(level, d)
@@ -639,9 +640,18 @@ def apply_outcomes(
                 m.charged.add(current.disruption_id)
         elif trigger is not None and trigger.kind == TriggerKind.DELAY:
             # Being stuck counts: the reply raises burden to its level (decided 2026-11-06).
-            d = burden.delay_increase(result.upset, perceived.recovered[i])
+            # Under the tuned rules a hold-up while a disruption still reaches the agent adds a
+            # share of it on top instead, so repeated hold-ups build up (2026-12-01).
+            level = burden.delay_level(result.upset)
+            stack = cfg.tuning.delay_stack
+            if current is None:
+                stack = cfg.tuning.everyday_stack
+            if stack > 0:
+                d = stack * level * (1.0 - perceived.recovered[i])  # less as it nears 1
+            else:
+                d = burden.delay_increase(result.upset, perceived.recovered[i])
             delta[aid] = d
-            channels[aid] = Channel(burden.delay_level(result.upset), d)
+            channels[aid] = Channel(level, d)
         if result.action == Action.TALK_TO and result.target is not None and result.utterance:
             _deliver_talk(mind, aid, result.target, result.utterance, tick)
         elif result.action == Action.SHARE_NEWS and result.target is not None and result.utterance:

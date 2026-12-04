@@ -14,7 +14,7 @@ grid town has no streets.
 import json
 import re
 import sqlite3
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,6 +26,8 @@ from sandbox.runner import readers
 
 UPSET = 0.5  # a resident counts as upset at this burden, as the viewer counts them
 QUOTE_SAMPLE = 8
+# The headline counts a disruption in full once it reaches this share of the town (2026-12-01).
+FULL_REACH_SHARE = 0.2
 ANALYSIS_TEMPERATURE = 0.2
 ANALYSIS_MAX_TOKENS = 900
 AGENT_REF = re.compile(r"\bA(\d+)\b")
@@ -85,6 +87,12 @@ class RunFacts:
     disruptions: list[DisruptionFact]
     quotes: list[QuoteFact]
     upset_ever: int = 0  # residents upset at some point in the run
+    # The headline (decided 2026-12-01): 100 x the mean burden of the residents a disruption
+    # reached, over the ticks it was up; below a fifth of the town reached, the rest of that
+    # fifth counts at the everyday level, so a run that reached nobody reads that level.
+    hit_index: float = 0.0
+    hit_residents: int = 0
+    everyday_index: float = 0.0  # 100 x the unreached residents' mean burden over the run
 
 
 # --- Facts ------------------------------------------------------------------------------
@@ -99,6 +107,90 @@ def _nearest_street(tile: int, width: int, streets: Mapping[int, str]) -> str | 
         return None
     x, y = tile % width, tile // width
     return min((((t % width) - x) ** 2 + (t // width - y) ** 2, n) for t, n in streets.items())[1]
+
+
+def hit_index(
+    rows: Iterable[tuple[int, int, float]], windows: Mapping[int, Sequence[tuple[int, int]]]
+) -> float:
+    """100 x the mean burden over every (resident, tick) a disruption reaching that resident
+    was up, each pair once. `rows` are (tick, agent, burden); `windows` maps a resident to
+    the (first, last) ticks of each disruption that reached them. 0 if none did."""
+    values = [
+        b for t, a, b in rows if any(first <= t <= last for first, last in windows.get(a, ()))
+    ]
+    return 100.0 * sum(values) / len(values) if values else 0.0
+
+
+def reached_residents(conn: sqlite3.Connection, summary: readers.RunSummary) -> dict[int, set[int]]:
+    """The residents each disruption reached, by disruption id: by distance from home or work
+    within the run's reach, as the engine measures it (the stimuli table keeps only each
+    resident's strongest disruption, which hides overlapping ones)."""
+    run_id = summary.run_id
+    width = int((summary.config.get("map") or {}).get("width") or 1)
+    buildings: dict[int, int] = dict(
+        conn.execute("SELECT place_id, building FROM places WHERE run_id = ?", (run_id,))
+    )
+    reach_record = summary.config.get("reach")
+    run_reach = burden.Reach(**reach_record) if reach_record else burden.WIDE_REACH
+    anchors_of = {
+        a: (buildings[h], buildings[w])
+        for a, h, w in conn.execute(
+            "SELECT agent_id, home_place, work_place FROM agents WHERE run_id = ?", (run_id,)
+        )
+    }
+    out = {}
+    for d_id, severity, tiles_json, place_id in conn.execute(
+        "SELECT disruption_id, severity, tiles_json, place_id FROM disruptions WHERE run_id = ?",
+        (run_id,),
+    ):
+        site = json.loads(tiles_json) or ([buildings[place_id]] if place_id in buildings else [])
+        radius = burden.stimulus_radius(severity, run_reach)
+        out[d_id] = {
+            a
+            for a, anchors in anchors_of.items()
+            if any(_manhattan(x, t, width) <= radius for x in anchors for t in site)
+        }
+    return out
+
+
+def everyday_level(
+    rows: Sequence[tuple[int, int, float]], windows: Mapping[int, Sequence[tuple[int, int]]]
+) -> float:
+    """100 x the mean burden over the run of the residents no disruption reached (everyday
+    traffic); with everyone reached, the whole town's. 0 for no rows."""
+    calm = [b for _, a, b in rows if a not in windows] or [b for _, _, b in rows]
+    return 100.0 * sum(calm) / len(calm) if calm else 0.0
+
+
+def reach_weighted(index: float, reached: int, residents: int, everyday: float) -> float:
+    """`index` in full once `reached` is a fifth of the `residents`; below that, in
+    proportion, with the rest of that fifth at the `everyday` level, so a run that reached
+    nobody reads the everyday level."""
+    weight = min(1.0, reached / (FULL_REACH_SHARE * residents)) if residents else 0.0
+    return weight * index + (1.0 - weight) * everyday
+
+
+def hit_facts(conn: sqlite3.Connection, summary: readers.RunSummary) -> tuple[float, int, float]:
+    """The headline index, how many residents a disruption reached, and the everyday level:
+    how upset those residents were while a disruption reaching them was up (`hit_index`),
+    weighted by how many they reached against the everyday level (`reach_weighted`). A
+    disruption the run never got to counts for nothing."""
+    run_id = summary.run_id
+    rows = conn.execute(
+        "SELECT tick, agent_id, burden FROM agent_ticks WHERE run_id = ?", (run_id,)
+    ).fetchall()
+    last = max((t for t, _, _ in rows), default=-1)
+    reached_by = reached_residents(conn, summary)
+    windows: dict[int, list[tuple[int, int]]] = {}
+    for d_id, start, duration in conn.execute(
+        "SELECT disruption_id, start_tick, duration FROM disruptions WHERE run_id = ?", (run_id,)
+    ):
+        if start <= last:
+            for a in reached_by[d_id]:
+                windows.setdefault(a, []).append((start, start + duration - 1))
+    everyday = everyday_level(rows, windows)
+    headline = reach_weighted(hit_index(rows, windows), len(windows), summary.n_agents, everyday)
+    return headline, len(windows), everyday
 
 
 def run_facts(
@@ -182,14 +274,7 @@ def run_facts(
         key=lambda s: (-s.upset, -s.upset / s.residents, -s.mean_peak, s.name),
     )
 
-    reach_record = summary.config.get("reach")
-    run_reach = burden.Reach(**reach_record) if reach_record else burden.WIDE_REACH
-    anchors_of = {
-        a: (buildings[h], buildings[w])
-        for a, h, w in conn.execute(
-            "SELECT agent_id, home_place, work_place FROM agents WHERE run_id = ?", (run_id,)
-        )
-    }
+    reached_by = reached_residents(conn, summary)
     disruptions = []
     rows = conn.execute(
         "SELECT disruption_id, kind, severity, start_tick, duration, tiles_json, place_id"
@@ -207,15 +292,7 @@ def run_facts(
             where = streets.get(tiles[len(tiles) // 2]) or _nearest_street(
                 tiles[len(tiles) // 2], width, streets
             )
-        # Reached by distance from home or work, as the engine measures it; the stimuli table
-        # keeps only each resident's strongest disruption, which hides overlapping ones.
-        site = tiles or ([buildings[place_id]] if place_id in buildings else [])
-        radius = burden.stimulus_radius(severity, run_reach)
-        reached = {
-            a
-            for a, anchors in anchors_of.items()
-            if any(_manhattan(x, t, width) <= radius for x in anchors for t in site)
-        }
+        reached = reached_by[d_id]
         window = dict(
             conn.execute(
                 "SELECT agent_id, MAX(burden) FROM agent_ticks WHERE run_id = ?"
@@ -242,6 +319,7 @@ def run_facts(
         up = any(d.start_tick <= last and d.end_tick >= first for d in disruptions)
         (hit if up else calm).append(lost / n)
 
+    headline, hit_residents, everyday = hit_facts(conn, summary)
     return RunFacts(
         residents=summary.n_agents,
         mean_index=index.mean,
@@ -257,6 +335,9 @@ def run_facts(
         disruptions=disruptions,
         quotes=[quote_of[a] for a in ranked[:QUOTE_SAMPLE]],
         upset_ever=sum(p >= UPSET for p in peaks.values()),
+        hit_index=headline,
+        hit_residents=hit_residents,
+        everyday_index=everyday,
     )
 
 
@@ -353,10 +434,12 @@ def prompt_facts(facts: RunFacts) -> dict[str, Any]:
     return {
         "residents": facts.residents,
         "disruption_index_0_to_100": {
-            "average": round(facts.mean_index, 1),
-            "peak": round(facts.peak_index, 1),
+            "headline_upset_of_residents_reached_while_it_was_up": round(facts.hit_index, 1),
+            "everyday_traffic": round(facts.everyday_index, 1),
+            "whole_town_peak": round(facts.peak_index, 1),
             "peak_day": day_of(facts.peak_tick),
         },
+        "residents_reached": facts.hit_residents,
         "residents_upset_at_the_worst_moment": facts.upset_at_peak,
         "steps_lost_in_traffic_per_resident_per_day": {
             "days_with_a_disruption": _round(facts.lost_disrupted),
@@ -610,8 +693,8 @@ def compare_reasons(runs: Sequence[tuple[str, RunFacts]]) -> list[str]:
             )
 
     # the app shows the index out of 10 (it is scored out of 100)
-    gap("Peak index (of 10)", lambda f: f.peak_index / 10, ".1f")
-    gap("Average index (of 10)", lambda f: f.mean_index / 10, ".1f")
+    gap("Disruption index (of 10)", lambda f: f.hit_index / 10, ".1f")
+    gap("Whole-town peak index (of 10)", lambda f: f.peak_index / 10, ".1f")
     gap("Residents upset at the worst moment", lambda f: f.upset_at_peak, "d")
     gap("Residents upset at some point", lambda f: f.upset_ever, "d")
     gap("Time lost on disrupted days (steps per resident a day)", lambda f: f.lost_disrupted, ".1f")

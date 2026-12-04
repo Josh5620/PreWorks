@@ -57,7 +57,7 @@ function PlansChart({ runs }: { runs: Compared[] }) {
   const ink = token('--map-ink');
   const days = Math.ceil(daysOf(T));
   const marks = [...new Set([1, Math.round((days + 1) / 2), days])];
-  const label = `Disruption index over ${days} days: ${runs.map((c) => `${labelOf(c)}, peak ${indexText(c.report.peak_index)}`).join('; ')}.`;
+  const label = `Whole-town upset over ${days} days: ${runs.map((c) => `${labelOf(c)}, peak ${indexText(c.report.peak_index)}`).join('; ')}.`;
   return (
     <div className="rchart" ref={box}>
       <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={label}>
@@ -131,9 +131,9 @@ interface Row {
 }
 
 const ROWS: Row[] = [
-  { name: 'Average index', value: (c) => c.report.mean_index, show: one },
+  { name: 'Disruption index', value: (c) => c.report.hit_index, show: one, sub: (c) => `${c.report.hit_residents} residents reached` },
   {
-    name: 'Peak index',
+    name: 'Whole-town peak',
     value: (c) => c.report.peak_index,
     show: one,
     sub: (c) => tickLabel(c.report.peak_tick),
@@ -452,7 +452,7 @@ export default function ComparisonReportPage({ runIds }: { runIds: string[] }) {
         )}
 
         <section className="rsec" aria-labelledby="chart-h">
-          <h2 id="chart-h">Disruption index over the run</h2>
+          <h2 id="chart-h">Whole-town upset over the run</h2>
           <p className="lede">How upset the whole town was each quarter-day, out of 10.</p>
           <PlansChart runs={runs} />
         </section>

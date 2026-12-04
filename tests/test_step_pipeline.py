@@ -5,6 +5,8 @@ change with the distance rule's own value through `burden.clamp_level` and `burd
 reproduces the Stage 2 run bit for bit. The model-vs-baseline comparison rests on it.
 """
 
+from dataclasses import replace
+
 import pytest
 
 from sandbox.core.apply import observe
@@ -256,3 +258,25 @@ def test_a_reacted_to_disruption_that_ends_behind_another_leader_still_ends():
     seen = observe(cfg, state, perceive(cfg, state), mind)
     assert seen.ended_charged == {a.agent_id for a in state.agents}
     assert not any(mind.agent(a.agent_id).charged for a in state.agents)
+
+
+def test_pipeline_burden_holds_while_reached():
+    """Pipeline mode with the hold: an agent whose stimulus still leads recovers no lower than
+    what the disruption charged it, and one with none recovers as usual; expected: both seen
+    at least once."""
+    cfg = replace(config("pipeline"), tuning=replace(burden.LEGACY_TUNING, hold_while_reached=True))
+    state, held, free = initial_state(cfg), 0, 0
+    for _ in range(cfg.n_ticks):
+        p = perceive(cfg, state)
+        for i, a in enumerate(state.agents):
+            if a.burden == 0:
+                continue
+            if p.current[i] is not None:
+                fell = burden.recover(a.burden, cfg.personas[i].tru)
+                assert p.recovered[i] == max(fell, min(a.burden, a.charged))
+                held += p.recovered[i] > fell
+            else:
+                assert p.recovered[i] == burden.recover(a.burden, cfg.personas[i].tru)
+                free += 1
+        state, _ = resolve(cfg, state, p, rule_decisions(cfg, state, p))
+    assert held > 0 and free > 0

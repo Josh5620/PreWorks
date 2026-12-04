@@ -162,7 +162,7 @@ class RunConfig:
     # 60 until 2026-11-11; 30 since, so everyday jams no longer push residents to the ceiling.
     # Tuned on town2 on 2026-11-18: 30 stays (docs/research/town2-runs.md).
     n_traffic: int = 30
-    n_ticks: int = 120
+    n_ticks: int = 84  # 21 days, from 30 (decided 2026-12-04)
     # New runs are on town2 (decided 2026-11-18); a grid run names its layout and block.
     map_seed: int = TOWN2_SEED
     map_width: int = TOWN2_WIDTH
@@ -177,6 +177,9 @@ class RunConfig:
     # New runs reach only residents near a disruption (decided 2026-11-20); a stored record
     # with no "reach" key is the wide reach every earlier run used.
     reach: burden.Reach = burden.NEAR_REACH
+    # New runs use the tuned upset rules and index scale (decided 2026-12-01); a stored
+    # record with no "tuning" key is the legacy rules every earlier run used.
+    tuning: burden.Tuning = burden.TUNED
     # Stage 3. `decider` "none" is Stage 2; the others decide through the model pipeline.
     # `inject` lists (tick, agent) first attempts answered with a garbled reply, to exercise
     # the repair path. spend_cap and call_cap are operational: not part of the config hash.
@@ -283,6 +286,8 @@ def config_dict(run_config: RunConfig, respondents_sha256: str) -> dict[str, Any
     }
     if run_config.reach != burden.WIDE_REACH:
         record["reach"] = asdict(run_config.reach)  # left out for the wide reach, as before
+    if run_config.tuning != burden.LEGACY_TUNING:
+        record["tuning"] = asdict(run_config.tuning)  # left out for the legacy rules
     if run_config.n_traffic:
         record["n_traffic"] = run_config.n_traffic  # left out at 0, as runs before it were
     if run_config.decides:
@@ -324,6 +329,12 @@ def _record_reach(record: dict[str, Any]) -> burden.Reach:
     return burden.WIDE_REACH if reach is None else burden.Reach(**reach)
 
 
+def _record_tuning(record: dict[str, Any]) -> burden.Tuning:
+    # A record without "tuning" predates 2026-12-01: the legacy rules.
+    tuning = record.get("tuning")
+    return burden.LEGACY_TUNING if tuning is None else burden.Tuning(**tuning)
+
+
 def run_config_from_record(record: dict[str, Any]) -> RunConfig:
     """The RunConfig a stored configuration record was made from (the respondent table is
     found by name under survey/ and must still hash to the recorded digest)."""
@@ -347,6 +358,7 @@ def run_config_from_record(record: dict[str, Any]) -> RunConfig:
         respondents_path=path,
         distance_rule=record["distance_rule"],
         reach=_record_reach(record),
+        tuning=_record_tuning(record),
         decider=decision.get("decider", "none"),
         model=decision.get("model"),
         activation=decision.get("activation", "gated"),
@@ -550,6 +562,7 @@ def start_run(
             n_ticks=run_config.n_ticks,
             distance_rule=run_config.distance_rule,
             reach=run_config.reach,
+            tuning=run_config.tuning,
             decision_mode="pipeline" if run_config.decides else "none",
             traffic=traffic_dests,
         )
@@ -730,6 +743,7 @@ def _load_world(
         n_ticks=record["n_ticks"],
         distance_rule=bool(record["distance_rule"]),
         reach=_record_reach(record),
+        tuning=_record_tuning(record),
         decision_mode="pipeline" if record.get("decision") else "none",
         traffic=tuple(traffic),
     )

@@ -295,6 +295,9 @@ def _report_body(
         run_id=run_id,
         residents=facts.residents,
         mean_index=facts.mean_index,
+        hit_index=facts.hit_index,
+        hit_residents=facts.hit_residents,
+        everyday_index=facts.everyday_index,
         peak_index=facts.peak_index,
         peak_tick=facts.peak_tick,
         upset_at_peak=facts.upset_at_peak,
@@ -561,6 +564,7 @@ def create_app() -> FastAPI:
                 if info.invalid:
                     raise HTTPException(400, f"run {run_id} is invalid: too many lost decisions")
                 series = readers.index_series(conn, run_id)
+                hit, _, _ = report.hit_facts(conn, readers.run_summary(conn, run_id))
                 out.append(
                     CompareRun(
                         run=info,
@@ -568,6 +572,7 @@ def create_app() -> FastAPI:
                         summary=IndexSummaries(
                             all=ScopeSummary(**asdict(readers.summarise_index(series)))
                         ),
+                        hit_index=hit,
                     )
                 )
         return CompareResult(runs=out)

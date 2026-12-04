@@ -101,6 +101,35 @@ WIDE_REACH = Reach(RADIUS_BASE, RADIUS_PER_SEVERITY, STREET_MAX_DISTANCE, NEARBY
 NEAR_REACH = Reach(4, 4, 2, 4)
 
 
+@dataclass(frozen=True)
+class Tuning:
+    """How upset builds while a disruption reaches a resident (decided 2026-12-01).
+
+    hold_while_reached: while a disruption reaches the agent, burden does not recover below
+    what that disruption charged; upset on top of it still fades.
+    delay_stack: while a disruption reaches the agent, a hold-up reply adds this share of its
+    level times the room left below 1, so repeated hold-ups build up without reaching 1; 0,
+    or no disruption reaching the agent, raises burden to the level as before.
+    reply_on_top: a reply about a disruption adds its level on top of the upset the agent
+    already had, instead of only raising burden to that level.
+    everyday_stack: the same as delay_stack for a hold-up with no disruption reaching the
+    agent (everyday traffic); 0 raises burden to the reply's level as before.
+    traffic_scale: the traffic cost of steps lost in a jam is multiplied by this.
+    """
+
+    hold_while_reached: bool
+    delay_stack: float
+    reply_on_top: bool = False
+    everyday_stack: float = 0.0
+    traffic_scale: float = 1.0
+
+
+# Every run before 2026-12-01 (a configuration record with no "tuning" key).
+LEGACY_TUNING = Tuning(False, 0.0, False)
+# New runs from 2026-12-01 (docs/research/index-retune.md).
+TUNED = Tuning(True, 1.5, True, everyday_stack=1.0, traffic_scale=1.5)
+
+
 def stimulus_radius(severity: float, reach: Reach = WIDE_REACH) -> int:
     """Manhattan radius a disruption's stimulus reaches: 12 + round(8 x severity) on the
     wide reach, 4 + round(4 x severity) on the near one."""

@@ -249,8 +249,8 @@ export function fetchRun(runId: string): Promise<RunStatusResponse> {
 const tenth = (v: number) => v / 10;
 const seriesTo10 = (s: IndexSeries): IndexSeries => ({ all: s.all.map(([t, v]) => [t, tenth(v)]) });
 const summaryTo10 = (s: IndexSummaries): IndexSummaries => ({ all: { ...s.all, mean: tenth(s.all.mean), peak: tenth(s.all.peak), final: tenth(s.all.final) } });
-const reportTo10 = (r: RunReport): RunReport => ({ ...r, mean_index: tenth(r.mean_index), peak_index: tenth(r.peak_index) });
-const compareTo10 = (c: CompareResult): CompareResult => ({ runs: c.runs.map((r) => ({ ...r, index: seriesTo10(r.index), summary: summaryTo10(r.summary) })) });
+const reportTo10 = (r: RunReport): RunReport => ({ ...r, mean_index: tenth(r.mean_index), hit_index: tenth(r.hit_index), everyday_index: tenth(r.everyday_index), peak_index: tenth(r.peak_index) });
+const compareTo10 = (c: CompareResult): CompareResult => ({ runs: c.runs.map((r) => ({ ...r, index: seriesTo10(r.index), summary: summaryTo10(r.summary), hit_index: tenth(r.hit_index) })) });
 const compareReportTo10 = (c: CompareReport): CompareReport => ({
   ...c,
   runs: c.runs.map((r) => ({ ...r, index: seriesTo10(r.index), summary: summaryTo10(r.summary), report: reportTo10(r.report) })),

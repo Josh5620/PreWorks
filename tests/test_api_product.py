@@ -280,6 +280,8 @@ def test_compare_returns_series_and_summaries_for_each_run(two_runs):
         assert summary["peak"] == max(values)
         assert series[summary["peak_tick"]][1] == summary["peak"]
         assert summary["final"] == values[-1]
+        alone = client.get(f"/api/runs/{entry['run']['run_id']}/report").json()
+        assert entry["hit_index"] == alone["hit_index"]  # the headline, as on the report
 
 
 @pytest.mark.parametrize(

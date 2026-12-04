@@ -129,7 +129,7 @@ function IndexChart({ values, nTicks, disruptions }: { values: number[]; nTicks:
         height={H}
         viewBox={`0 0 ${w} ${H}`}
         role="img"
-        aria-label={`Disruption index over ${days} days, peaking at ${indexText(top)} of 10 on ${tickLabel(Math.max(0, peak)).toLowerCase()}. Shaded: the days each disruption was up.`}
+        aria-label={`Whole-town upset over ${days} days, peaking at ${indexText(top)} of 10 on ${tickLabel(Math.max(0, peak)).toLowerCase()}. Shaded: the days each disruption was up.`}
       >
         {disruptions.map((d) => (
           <rect key={d.disruption_id} x={x(d.start_tick)} y={TOP} width={x(d.end_tick + 1) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={token(KIND_COLOUR[d.kind])} opacity={0.16} />
@@ -337,11 +337,14 @@ export default function ReportPage({ runId }: { runId: string }) {
         <div className="tile">
           <h2>Disruption index</h2>
           <p className="big num">
-            {indexText(rep.mean_index)}
-            <small>of 10, run average</small>
+            {indexText(rep.hit_index)}
+            <small>of 10</small>
           </p>
           <p className="sub">
-            Peak {indexText(rep.peak_index)} on {tickLabel(rep.peak_tick).toLowerCase()}
+            {rep.hit_residents === 0
+              ? 'No disruption reached any resident, so this is everyday traffic alone.'
+              : `How upset the ${rep.hit_residents} of ${rep.residents} residents they reached were while the disruptions were up, starting from everyday traffic (${indexText(rep.everyday_index)}).`}{' '}
+            Whole-town peak {indexText(rep.peak_index)} on {tickLabel(rep.peak_tick).toLowerCase()}
           </p>
         </div>
         <div className="tile">
@@ -528,8 +531,8 @@ export default function ReportPage({ runId }: { runId: string }) {
             </section>
           )}
           <section className="rsec" aria-labelledby="index-h">
-            <h2 id="index-h">Index over {Math.ceil(daysOf(run.n_ticks))} days</h2>
-            <p className="lede">The disruption index each quarter-day, out of 10. Shaded: the days a disruption was up.</p>
+            <h2 id="index-h">Whole-town upset over {Math.ceil(daysOf(run.n_ticks))} days</h2>
+            <p className="lede">How upset the whole town was each quarter-day, out of 10. Shaded: the days a disruption was up.</p>
             <IndexChart values={index} nTicks={run.n_ticks} disruptions={rep.disruptions} />
           </section>
         </div>

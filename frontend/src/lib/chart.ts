@@ -5,9 +5,10 @@ export function linePoints(values: number[], x: (t: number) => number, y: (v: nu
   return values.map((v, t) => `${x(t + 0.5).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
 }
 
-/** A y-axis top in tens, with headroom over the highest value and never under 50. */
+/** A y-axis top for the index (out of 10): 5, or 10 once the highest value needs the room,
+ *  so the axis steps stay short numbers. */
 export function niceMax(top: number): number {
-  return Math.max(5, Math.ceil(top + 0.6));
+  return top + 0.6 > 5 ? 10 : 5;
 }
 
 /** Day 1, then every 1, 2, 5, 10, 20 or 50 days, whichever leaves `gap` px between labels.

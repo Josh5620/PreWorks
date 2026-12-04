@@ -25,7 +25,7 @@ CITY = generate_map(1, 31, 21, 10)
 ROADBLOCK = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (CITY.tile(15, 10),))
 CONFIG = RunConfig(
     seed=1, n_agents=40, n_traffic=30, n_ticks=120, disruptions=(ROADBLOCK,),
-    reach=burden.WIDE_REACH, **GRID31,
+    reach=burden.WIDE_REACH, tuning=burden.LEGACY_TUNING, **GRID31,
 )  # fmt: skip
 # 40 synthetic agents (committed table) and 30 traffic-only, 120 ticks, the 31 x 21 grid town
 # and the wide reach (explicit: grid runs must still replay exactly, NFR-01), roadblock at
@@ -144,6 +144,29 @@ def test_a_run_stored_without_a_block_size_keeps_the_earlier_town():
     old = {**record, "map": {"seed": 1, "width": 41, "height": 31}}
     assert run.run_config_from_record(old).map_block == 5
     assert run._generate(old).fingerprint() == generate_map(1).fingerprint()
+
+
+def test_a_run_stored_without_a_tuning_keeps_the_legacy_rules():
+    """A record with no "tuning" key (every run before 2026-12-01) reads back as the legacy
+    tuning, and a legacy config writes no key, so old hashes are unchanged; expected:
+    legacy for the old record, no key written."""
+    sha = run._file_sha256(CONFIG.respondents_path)
+    assert run._record_tuning({}) == burden.LEGACY_TUNING
+    old = run.config_dict(replace(CONFIG, tuning=burden.LEGACY_TUNING), sha)
+    assert "tuning" not in old
+    assert run.run_config_from_record(old).tuning == burden.LEGACY_TUNING
+
+
+def test_tuning_round_trips_through_the_record():
+    """A run's tuning is stored in its record and read back unchanged; expected: equal."""
+    sha = run._file_sha256(CONFIG.respondents_path)
+    cfg = replace(RunConfig(), tuning=burden.Tuning(True, 1.0))
+    assert run.run_config_from_record(run.config_dict(cfg, sha)).tuning == cfg.tuning
+
+
+def test_new_runs_use_the_tuned_rules():
+    """New runs default to the tuned rules; expected: TUNED."""
+    assert RunConfig().tuning == burden.TUNED
 
 
 def test_a_run_stored_without_a_reach_keeps_the_wide_reach():
@@ -269,7 +292,13 @@ def test_a_town2_run_matches_its_committed_fingerprint(db_path, reach, fingerpri
     the committed town2 fingerprint for each."""
     roadblock = Disruption(0, DisruptionType.ROADBLOCK, 0.8, 4, 24, (ROADBLOCK_TILE,))
     cfg = RunConfig(
-        seed=1, n_agents=40, n_traffic=30, n_ticks=120, disruptions=(roadblock,), reach=reach
+        seed=1,
+        n_agents=40,
+        n_traffic=30,
+        n_ticks=120,
+        disruptions=(roadblock,),
+        reach=reach,
+        tuning=burden.LEGACY_TUNING,
     )
     start_run(db_path, cfg, run_id="t2full")
     s = summary(db_path, "t2full")

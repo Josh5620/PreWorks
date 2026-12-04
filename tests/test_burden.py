@@ -2,12 +2,14 @@ import pytest
 
 from sandbox.domain.burden import (
     DECAY,
+    LEGACY_TUNING,
     NEAR_REACH,
     RECOVERY_FACTOR,
     WIDE_REACH,
     Band,
     Reach,
     Stimulus,
+    Tuning,
     add,
     band,
     burden_index,
@@ -292,3 +294,9 @@ def test_burden_index_needs_agents():
     """An empty population has no index."""
     with pytest.raises(ValueError):
         burden_index([])
+
+
+def test_legacy_tuning_changes_nothing():
+    """The legacy tuning is every rule as it was before 2026-12-01; expected: no hold, the
+    hold-ups never adding up, replies raising burden only to their level."""
+    assert LEGACY_TUNING == Tuning(False, 0.0, False)

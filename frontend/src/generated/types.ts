@@ -241,11 +241,13 @@ export interface IndexSummaries {
   all: ScopeSummary;
 }
 
-/** One compared run: its identity, full index series and summaries. */
+/** One compared run: its identity, full index series and summaries, and the headline index as its report counts it. */
 export interface CompareRun {
   run: RunInfo;
   index: IndexSeries;
   summary: IndexSummaries;
+  /** The headline index as the run's report counts it, 0-100. */
+  hit_index: number;
 }
 
 /** `GET /api/compare`: the requested runs, in the order asked for. */
@@ -323,6 +325,12 @@ export interface RunReport {
   run_id: string;
   residents: number;
   mean_index: number;
+  /** The headline, 0-100: how upset the residents a disruption reached were while it was up, counted in full once it reached a fifth of the town; below that the rest of the fifth counts at the everyday level, which a run that reached nobody reads. */
+  hit_index: number;
+  /** Residents any disruption reached. */
+  hit_residents: number;
+  /** Everyday traffic, 0-100: the unreached residents' mean upset over the run. */
+  everyday_index: number;
   peak_index: number;
   peak_tick: number;
   upset_at_peak: number;

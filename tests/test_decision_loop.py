@@ -15,6 +15,7 @@ from dataclasses import replace
 
 import pytest
 
+from sandbox.domain import burden
 from sandbox.domain.citymap import build_map, town2_map
 from sandbox.domain.decision import CallKind
 from sandbox.domain.disruptions import Disruption, DisruptionType, PlacementError
@@ -218,12 +219,13 @@ def test_talk_to_delivers_a_conversation_and_builds_trust(db_path, settings):
 
 
 def test_only_onset_change_and_delay_decisions_move_burden(db_path, settings):
-    """With a talkative provider, decisions on news, conversation and ended triggers never
-    charge burden (U1); a reply about a hold-up does (2026-11-06); expected: every
-    burden_channel row is onset, change or delay, and the charges sum to d_decision."""
+    """Under the legacy rules, with a talkative provider, decisions on news, conversation
+    and ended triggers never charge burden (U1); a reply about a hold-up does (2026-11-06);
+    expected: every burden_channel row is onset, change or delay, and the charges sum to
+    d_decision."""
     start_run(
         db_path,
-        replace(BASE, decider="scripted"),
+        replace(BASE, decider="scripted", tuning=burden.LEGACY_TUNING),
         run_id="talky",
         provider=ScriptedProvider(seed=4),
         settings=settings,
@@ -438,6 +440,19 @@ def test_replay_reproduces_a_run_with_a_repair_exactly(db_path, settings):
     assert a["final_mind_fingerprint"] == b["final_mind_fingerprint"]
     sql = DECISIONS_SQL
     assert query(db_path, sql, "src") == query(db_path, sql, "rep")
+
+
+def test_a_legacy_run_replays_to_its_stored_index(db_path, settings):
+    """A run made under the legacy tuning (every run before 2026-12-01) replays to the same
+    index on every tick, though new runs default to the tuned rules; expected: identical
+    index series and fingerprints."""
+    source = replace(BASE, decider="scripted", tuning=burden.LEGACY_TUNING)
+    start_run(db_path, source, run_id="old", provider=ScriptedProvider(seed=7), settings=settings)
+    start_run(db_path, replay_config(db_path, "old"), run_id="old-rep", settings=settings)
+    sql = "SELECT tick, value FROM index_series WHERE run_id = ? ORDER BY tick, scope"
+    assert query(db_path, sql, "old") == query(db_path, sql, "old-rep")
+    old, rep = run_row(db_path, "old"), run_row(db_path, "old-rep")
+    assert old["final_fingerprint"] == rep["final_fingerprint"]
 
 
 def test_replay_refuses_a_changed_prompt(db_path, settings, monkeypatch):
@@ -711,7 +726,9 @@ def test_a_disruption_reply_raises_burden_to_its_level_not_on_top(db_path, setti
 
     start_run(
         db_path,
-        RunConfig(seed=1, n_ticks=24, disruptions=early, decider="scripted"),
+        RunConfig(
+            seed=1, n_ticks=24, disruptions=early, decider="scripted", tuning=burden.LEGACY_TUNING
+        ),
         run_id="level",
         provider=scripted(reply),
         settings=settings,
@@ -776,3 +793,96 @@ def test_a_rule_run_replays_to_the_same_fingerprint_on_either_town(db_path, sett
     a, b = run_row(db_path, "src"), run_row(db_path, "again")
     assert b["status"] == "complete" and a["final_fingerprint"] == b["final_fingerprint"]
     assert json.loads(a["config_json"])["map"] == json.loads(b["config_json"])["map"]
+
+
+# --- Tuned charges for hold-ups (2026-12-01) ---------------------------------------------
+
+
+def _charge_of(kind, upset, now, tuning, reached=False):
+    """The burden one reply of this trigger kind adds for agent 0 when its burden after
+    recovery is `now` and a disruption does (`reached`) or does not reach it, applied
+    straight through apply_outcomes."""
+    from dataclasses import replace as _replace
+
+    from sandbox.core.apply import apply_outcomes
+    from sandbox.core.mind import MindState
+    from sandbox.core.state import WorldConfig, initial_state
+    from sandbox.core.step import perceive
+    from sandbox.domain.citymap import generate_map
+    from sandbox.domain.decision import Action, CallOutcome, Trigger, TriggerKind, ValidatedDecision
+    from sandbox.domain.population import sample_population
+    from sandbox.domain.routine import assign_destinations
+    from sandbox.domain.synthetic import synthetic_respondents
+
+    city = generate_map(1)
+    specs = tuple(sample_population(synthetic_respondents(0), 4, 1))
+    cfg = WorldConfig(
+        city, specs, tuple(assign_destinations(city, specs, 1)), (), seed=1, n_ticks=4,
+        decision_mode="pipeline", tuning=tuning,
+    )  # fmt: skip
+    state = initial_state(cfg)
+    p = perceive(cfg, state)
+    lead = burden.Stimulus(0, 0.5, 1) if reached else None
+    p = _replace(p, recovered=(now,) + p.recovered[1:], current=(lead,) + p.current[1:])
+    aid = state.agents[0].agent_id
+    source = state.agents[1].agent_id
+    about = 0 if kind in ("onset", "change") else None
+    trigger = Trigger(aid, TriggerKind(kind), 0, disruption_id=about, source_agent=source)
+    reply = ValidatedDecision(Action.DO_NOTHING, None, None, upset, "because", upset)
+    mind = MindState.empty(a.agent_id for a in state.agents)
+    outcome = CallOutcome(aid, CallKind.DECIDE, trigger, (), reply)
+    applied = apply_outcomes(cfg, state, p, mind, [outcome])
+    return applied.decided.delta.get(aid, 0.0)
+
+
+STACK = burden.Tuning(False, 0.5)
+
+
+def test_delay_adds_up_while_a_disruption_reaches_the_agent():
+    """With delay_stack 0.5, a hold-up reply of 0.4 while a disruption reaches the agent adds
+    0.5 x 0.4 of the room left below 1 on top of 0.3; expected: 0.14."""
+    assert _charge_of("delay", 0.4, 0.3, STACK, reached=True) == pytest.approx(0.14)
+
+
+def test_added_hold_ups_never_reach_the_ceiling():
+    """Even at full stack and the strongest reply, an agent at 0.95 gains less than the 0.05
+    left; expected: below 0.05."""
+    full = burden.Tuning(False, 1.0)
+    assert _charge_of("delay", 1.0, 0.95, full, reached=True) < 0.05
+
+
+def test_everyday_hold_ups_add_up_under_everyday_stack():
+    """With everyday_stack 0.5 and no disruption reaching the agent, a hold-up reply of 0.4
+    adds 0.5 x 0.4 of the room left below 1 on top of 0.3; expected: 0.14."""
+    everyday = burden.Tuning(False, 0.0, False, everyday_stack=0.5)
+    assert _charge_of("delay", 0.4, 0.3, everyday) == pytest.approx(0.14)
+
+
+def test_an_everyday_delay_still_raises_to_its_level():
+    """With stacking on but no disruption reaching the agent, an everyday hold-up of 0.4
+    raises 0.3 to 0.4, as before; expected: 0.1."""
+    assert _charge_of("delay", 0.4, 0.3, STACK) == pytest.approx(0.1)
+
+
+def test_delay_raises_to_level_when_stack_is_zero():
+    """Without stacking a hold-up reply of 0.4 raises 0.3 to 0.4 even while reached;
+    expected: 0.1."""
+    assert _charge_of("delay", 0.4, 0.3, burden.LEGACY_TUNING, reached=True) == pytest.approx(0.1)
+
+
+ON_TOP = burden.Tuning(True, 0.0, True)
+
+
+def test_a_disruption_reply_adds_on_top_under_the_tuned_rules():
+    """With reply_on_top, a disruption reply adds its level whatever traffic upset the agent
+    already had, where the legacy rules only raise it to that level; expected: the same
+    charge at 0.3 as at 0, and more than the legacy charge at 0.3."""
+    on_top = _charge_of("onset", 0.4, 0.3, ON_TOP, reached=True)
+    assert on_top > 0
+    assert on_top == pytest.approx(_charge_of("onset", 0.4, 0.0, ON_TOP, reached=True))
+    assert on_top > _charge_of("onset", 0.4, 0.3, burden.LEGACY_TUNING, reached=True)
+
+
+def test_news_never_charges():
+    """News never charges burden, whatever the tuning (U1); expected: 0."""
+    assert _charge_of("news", 0.6, 0.05, STACK, reached=True) == 0.0

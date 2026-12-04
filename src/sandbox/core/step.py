@@ -217,9 +217,9 @@ def perceive(cfg: WorldConfig, state: WorldState) -> Perceived:
     pipeline = cfg.decision_mode == "pipeline"
 
     recovered, charges, leads, current = [], [], [], []
+    tuning = cfg.tuning
     for i, a in enumerate(state.agents):
         persona = cfg.personas[i]
-        recovered.append(burden.recover(a.burden, persona.tru))
         if pipeline:
             charge, lead, now = _pipeline_lead(cfg, i, a, tick)
         elif cfg.distance_rule:
@@ -237,6 +237,13 @@ def perceive(cfg: WorldConfig, state: WorldState) -> Perceived:
             lead = now = None
         else:
             charge, lead, now = Charge(0.0, 0.0, None), None, None
+        # Under the tuned rules, while a disruption still reaches the agent, the upset it charged
+        # does not fade; upset on top of it (traffic, hold-ups) still does.
+        fell = burden.recover(a.burden, persona.tru)
+        reached = now is not None if pipeline else charge.leader is not None
+        if tuning.hold_while_reached and reached:
+            fell = max(fell, min(a.burden, a.charged))
+        recovered.append(fell)
         charges.append(charge)
         leads.append(lead)
         current.append(now)
@@ -269,7 +276,7 @@ def resolve(
         trip = results.get(a.agent_id)
         d_traffic = 0.0
         if trip is not None and not (trip.stranded or trip.no_destination):
-            d_traffic = burden.traffic_cost(trip.lost, persona.pat)
+            d_traffic = burden.traffic_cost(trip.lost, persona.pat) * cfg.tuning.traffic_scale
         d_decision = decided.delta.get(a.agent_id, 0.0)
         charged = decided.charged.get(a.agent_id, charge.charged)
         b = burden.add(perceived.recovered[i], charge.delta + d_traffic + d_decision)

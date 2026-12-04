@@ -1,10 +1,11 @@
 import json
+from dataclasses import replace
 
 import pytest
 
 from sandbox.core.effects import anchor_distance
 from sandbox.core.state import WorldConfig, WorldState, initial_state
-from sandbox.core.step import step
+from sandbox.core.step import perceive, step
 from sandbox.domain import burden
 from sandbox.domain.citymap import generate_map
 from sandbox.domain.disruptions import Disruption, DisruptionType, validate_placement
@@ -169,3 +170,72 @@ def test_distance_rule_off_leaves_traffic_only():
     assert [row.d_traffic for out in out_on for row in out.agents] == [
         row.d_traffic for out in out_off for row in out.agents
     ]
+
+
+HOLD = replace(burden.LEGACY_TUNING, hold_while_reached=True)
+
+
+def _held_run(n_ticks):
+    """CENTRE_BLOCK (ticks 2 to 7) under the hold, with each tick's perceive and the state
+    it was made from."""
+    cfg = replace(config((CENTRE_BLOCK,), n_ticks=n_ticks), tuning=HOLD)
+    state, seen = initial_state(cfg), []
+    for _ in range(n_ticks):
+        seen.append((state, perceive(cfg, state)))
+        state, _ = step(cfg, state)
+    return cfg, seen
+
+
+def test_burden_holds_at_the_disruptions_own_level_while_reached():
+    """Distance rule with the hold: while the roadblock reaches an agent, burden recovers but
+    not below what the disruption itself charged, so upset from traffic on top still fades;
+    expected: recovered is max(recover(burden), min(burden, charged)) on every such tick, and
+    the floor holds burden up at least once."""
+    cfg, seen = _held_run(8)
+    held = 0
+    for state, p in seen[3:8]:
+        for i, a in enumerate(state.agents):
+            if p.charges[i].leader is not None and a.burden > 0:
+                fell = burden.recover(a.burden, cfg.personas[i].tru)
+                assert p.recovered[i] == max(fell, min(a.burden, a.charged))
+                held += p.recovered[i] > fell
+    assert held > 0
+
+
+def test_recovery_resumes_when_nothing_reaches():
+    """On the first tick after the roadblock ends, every agent recovers as usual; expected:
+    recovered equals recover(burden), with some agent above 0."""
+    cfg, seen = _held_run(9)
+    state, p = seen[8]
+    assert any(a.burden > 0 for a in state.agents)
+    for i, a in enumerate(state.agents):
+        assert p.recovered[i] == burden.recover(a.burden, cfg.personas[i].tru)
+
+
+def test_unreached_agent_still_recovers():
+    """While the roadblock is up, an agent it does not reach recovers as usual; expected:
+    recovered equals recover(burden) for at least one such agent with some burden."""
+    cfg, seen = _held_run(8)
+    checked = 0
+    for state, p in seen[3:8]:
+        for i, a in enumerate(state.agents):
+            if p.charges[i].leader is None and a.burden > 0:
+                assert p.recovered[i] == burden.recover(a.burden, cfg.personas[i].tru)
+                checked += 1
+    assert checked > 0
+
+
+def test_traffic_scale_multiplies_the_cost_of_a_jam():
+    """With traffic_scale 1.5 every agent's traffic charge is 1.5 times the legacy one on the
+    same trips; expected: equal ratios, and some agent charged."""
+    legacy = config((CENTRE_BLOCK,), n_ticks=6)
+    scaled = replace(legacy, tuning=replace(burden.LEGACY_TUNING, traffic_scale=1.5))
+    a, b = initial_state(legacy), initial_state(scaled)
+    charged = 0
+    for _ in range(6):
+        a, out_a = step(legacy, a)
+        b, out_b = step(scaled, b)
+        for ra, rb in zip(out_a.agents, out_b.agents, strict=True):
+            assert rb.d_traffic == pytest.approx(1.5 * ra.d_traffic)
+            charged += ra.d_traffic > 0
+    assert charged > 0

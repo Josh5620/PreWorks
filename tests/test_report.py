@@ -130,6 +130,65 @@ def test_the_facts_are_counted_from_the_stored_run(runs):
     assert 0 <= d.upset_nearby <= d.reached <= 40
 
 
+def test_the_headline_is_the_hit_residents_upset_while_it_lasted(runs):
+    """The headline index is 100 x the mean burden of the residents the disruption reached,
+    over the ticks it was up, weighted down when it reached under a quarter of the town
+    (decided 2026-12-01); with one disruption, they are the residents its onset reached;
+    expected: the same count and value from the raw rows."""
+    client, db_path, run_id, _ = runs
+    with readers.open_reader(db_path) as conn:
+        summary = readers.run_summary(conn, run_id)
+        facts = report.run_facts(conn, summary, *_town_names("town2"))
+        hit = {a for (a,) in conn.execute(
+            "SELECT DISTINCT agent_id FROM stimuli WHERE run_id = ? AND kind = 'onset'", (run_id,)
+        )}  # fmt: skip
+        rows = conn.execute(
+            "SELECT tick, agent_id, burden FROM agent_ticks WHERE run_id = ?", (run_id,)
+        ).fetchall()
+    values = [b for t, a, b in rows if a in hit and 1 <= t <= 6]
+    calm = [b for _, a, b in rows if a not in hit]
+    everyday = 100 * sum(calm) / len(calm)
+    (d,) = facts.disruptions
+    assert hit and facts.hit_residents == len(hit) == d.reached
+    weight = min(1.0, len(hit) / (0.2 * facts.residents))
+    hit_level = 100 * sum(values) / len(values)
+    assert facts.everyday_index == pytest.approx(everyday)
+    assert facts.hit_index == pytest.approx(weight * hit_level + (1 - weight) * everyday)
+
+
+def test_hit_index_counts_each_resident_only_while_a_disruption_reaching_them_is_up():
+    """Resident 1 is reached by disruption ticks 0-1 and 1-2 (overlapping), resident 2 only
+    by ticks 2-2; resident 3 by none; expected: the mean of the four (resident, tick) pairs,
+    each counted once, x 100."""
+    rows = [(t, a, 0.1 * a + 0.01 * t) for t in range(4) for a in (1, 2, 3)]
+    windows = {1: [(0, 1), (1, 2)], 2: [(2, 2)]}
+    pairs = [0.10, 0.11, 0.12, 0.22]
+    assert report.hit_index(rows, windows) == pytest.approx(100 * sum(pairs) / 4)
+
+
+def test_the_headline_counts_in_full_once_a_fifth_of_the_town_is_reached():
+    """Reaching 8 of 40 residents or more counts their upset in full; reaching 3 counts 3/8
+    of it, the other 5/8 of that fifth at the everyday level (10); expected: 60, 60 and
+    28.75."""
+    assert report.reach_weighted(60.0, 8, 40, 10.0) == 60.0
+    assert report.reach_weighted(60.0, 18, 40, 10.0) == 60.0
+    assert report.reach_weighted(60.0, 3, 40, 10.0) == pytest.approx(28.75)
+
+
+def test_a_run_that_reached_nobody_reads_the_everyday_level():
+    """With nobody reached the headline is the everyday level, never 0; expected: 12."""
+    assert report.hit_index([(0, 1, 0.5)], {}) == 0.0
+    assert report.reach_weighted(0.0, 0, 40, 12.0) == 12.0
+
+
+def test_everyday_level_is_the_unreached_residents_mean():
+    """The everyday level is 100 x the mean burden of the residents no disruption reached,
+    over the run; with everyone reached, the whole town's; expected: 20 and 30."""
+    rows = [(0, 1, 0.5), (0, 2, 0.1), (1, 2, 0.3)]
+    assert report.everyday_level(rows, {1: [(0, 0)]}) == pytest.approx(20.0)
+    assert report.everyday_level(rows, {1: [(0, 0)], 2: [(0, 1)]}) == pytest.approx(30.0)
+
+
 def test_quotes_are_the_most_upset_residents_own_words(runs):
     """Quotes come from what residents said aloud, most upset first, with the model's ids
     for residents and places written out."""
@@ -287,7 +346,7 @@ def compare_reply(*run_ids):
 
 def test_the_comparison_counts_each_runs_facts_and_the_differences(runs):
     """Each run's facts are its own report's; upset at some point is counted from its rows;
-    the reasons name the higher peak. A run without AI means no written comparison and no
+    the reasons name the higher index and peak. A run without AI means no written comparison and no
     call."""
     client, db_path, scripted, rule = runs
     fake = FakeModel()
@@ -296,7 +355,7 @@ def test_the_comparison_counts_each_runs_facts_and_the_differences(runs):
     assert [r["run"]["run_id"] for r in body["runs"]] == [scripted, rule]
     for r in body["runs"]:
         alone = client.get(f"/api/runs/{r['run']['run_id']}/report").json()
-        assert r["report"]["mean_index"] == alone["mean_index"]
+        assert r["report"]["hit_index"] == alone["hit_index"]
         assert r["report"]["disruptions"] == alone["disruptions"]
         with readers.open_reader(db_path) as conn:
             (ever,) = conn.execute(
@@ -305,7 +364,8 @@ def test_the_comparison_counts_each_runs_facts_and_the_differences(runs):
                 (r["run"]["run_id"],),
             ).fetchone()
         assert r["upset_ever"] == ever
-    assert any(x.startswith("Peak index") for x in body["reasons"])
+    assert any(x.startswith("Disruption index") for x in body["reasons"])
+    assert any(x.startswith("Whole-town peak index") for x in body["reasons"])
     assert body["analysis_state"] == "no_ai" and "without AI" in body["note"]
     again = client.post(f"/api/compare/report/analysis?runs={scripted},{rule}").json()
     assert again["analysis_state"] == "no_ai" and fake.sent == []
