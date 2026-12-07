@@ -1,168 +1,216 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: Console · redesign: full · scope: app · screen: dashboard */
-/* Dashboard: the latest run leads as a reading, its average index large in the measured face;
-   below, the recent runs as a trail on a 1px spine, then the four totals as a quiet strip. No boxes. */
+/* Dashboard: the last finished runs as a strip of bars, coloured on the upset scale by their average index;
+   the picked run below, its index trace wide and four figures in a narrow column. Compact, seams not boxes. */
 
-/* the latest run: its name and keys on the left, the reading on the right, a seam above */
-.dash-latest {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  gap: var(--space-xl);
-  align-items: end;
-  padding: var(--space-lg) 0 var(--space-xl);
-  border-top: var(--rule-hair) solid var(--line);
-  border-bottom: var(--rule-hair) solid var(--hair);
+.dash {
+  gap: var(--space-md);
 }
-.dash-latesthead {
-  display: grid;
-  gap: var(--space-xs);
-  align-content: start;
-  align-self: start;
-  min-width: 0;
+.dash-tot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-lg);
+  font: 400 var(--fs-label)/1.3 var(--ui);
+  color: var(--ink-3);
+  padding-bottom: var(--space-2xs);
 }
-.dash-latesthead h2 {
-  font: 500 var(--fs-label)/1.2 var(--ui);
-  letter-spacing: 0;
+.dash-tot b {
+  font-weight: 400;
+  color: var(--ink);
+}
+.dash-hint {
+  font: 400 var(--fs-label)/1.4 var(--ui);
   color: var(--ink-3);
 }
-.dash-runname {
-  font: var(--display-weight) var(--fs-title)/1.1 var(--display);
-  letter-spacing: var(--tracking-display);
-  overflow-wrap: break-word;
-  min-width: 0;
-  text-wrap: balance;
+
+/* the strip: a header line, then the bars on a short plot with a 0 to max axis */
+.dash-strip,
+.dash-run {
+  border-top: var(--rule-hair) solid var(--line);
+  padding-top: var(--space-sm);
 }
-.dash-keys {
+.dash-strip > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-md);
+}
+.dash-strip h2,
+.dash-run h2 {
+  font: 500 var(--fs-head)/1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+.dash-links {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-lg);
+  font: 500 var(--fs-label)/1.3 var(--ui);
+}
+.dash-links a {
+  color: var(--ink-2);
+}
+.dash-links a:hover {
+  color: var(--ink);
+}
+.dash-plot {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-xs);
   margin-top: var(--space-md);
 }
-.dash-keys,
-.dash-none {
+.dash-axis {
+  position: relative;
+  height: 180px;
+  font: 400 var(--fs-label)/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.dash-axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+.dash-bars {
   display: flex;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.dash-bar {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 180px auto;
+  gap: var(--space-xs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+/* the plot area for one bar: the value sits on top of the fill, the base is a seam */
+.dash-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-bottom: var(--rule-hair) solid var(--line);
+  background: linear-gradient(var(--hair), var(--hair)) center 50% / 100% 1px no-repeat;
+}
+.dash-val {
+  font-size: var(--fs-label);
+  line-height: 1;
+  color: var(--ink-2);
+  padding-bottom: var(--space-2xs);
+}
+.dash-fill {
+  display: block;
+  min-height: 2px;
+  background: var(--hair);
+  transition: height var(--dur-long) var(--ease-out), filter var(--dur-micro) var(--ease-out);
+}
+.dash-name {
+  font: 400 var(--fs-label)/1.3 var(--ui);
+  color: var(--ink-3);
+  /* up to three lines, so runs that share a first word ("Reference low", "Reference medium") stay apart */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  min-height: 3.9em;
+  overflow-wrap: anywhere;
+}
+.dash-bar:hover .dash-fill {
+  filter: brightness(1.12);
+}
+.dash-bar:hover .dash-name {
+  color: var(--ink-2);
+}
+/* the picked run: an ink frame round its fill, its value and name in ink */
+.dash-bar[aria-pressed='true'] .dash-fill {
+  outline: var(--rule-heavy) solid var(--ink);
+  outline-offset: 2px;
+}
+.dash-bar[aria-pressed='true'] .dash-val,
+.dash-bar[aria-pressed='true'] .dash-name {
+  color: var(--ink);
+  font-weight: 500;
+}
+.dash-bar:focus-visible {
+  outline: var(--rule-heavy) solid var(--color-focus);
+  outline-offset: 4px;
 }
 
-/* the reading leads; peak and upset sit beside it, quieter, parted by a seam */
-.dash-figs {
+/* the picked run: the trace wide, the figures and keys in a narrow column parted by a seam */
+.dash-run {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: var(--space-lg);
+}
+.dash-chart {
+  display: grid;
+  gap: var(--space-2xs);
+  align-content: start;
   min-width: 0;
 }
-.dash-figs > div {
-  min-width: 0;
-  padding: 0 var(--space-lg);
+/* the shared index chart, on graphite rather than the report's paper */
+.dash-chart .rchart line {
+  stroke: var(--hair);
+  stroke-opacity: 1;
 }
-.dash-figs > div + div {
+.dash-chart .rchart circle {
+  fill: var(--paper);
+  stroke: var(--instrument);
+}
+.dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding-left: var(--space-lg);
   border-left: var(--rule-hair) solid var(--hair);
 }
-.dash-figs > .dash-lead {
-  padding-left: 0;
+.dash-figs {
+  display: grid;
+  gap: var(--space-sm);
 }
 .dash-figs dt {
   font: 500 var(--fs-label)/1.3 var(--ui);
   color: var(--ink-3);
 }
 .dash-figs dd {
-  margin-top: var(--space-xs);
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
   gap: var(--space-xs);
 }
-.dash-lead .reading {
-  font-size: var(--fs-big);
-  color: var(--instrument);
-}
-.dash-val {
-  font-size: var(--fs-sub);
-  line-height: 1;
-  color: var(--instrument);
-}
-.dash-unit {
-  font: 400 var(--fs-label)/1.2 var(--ui);
-  color: var(--ink-3);
-}
-.dash-wait {
-  align-self: end;
-}
-
-/* recent runs: a trail on a 1px spine, each run a tick off it */
-.dash-recent > header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-.dash-recent h2 {
-  font: 500 var(--fs-head)/1.1 var(--display);
-  letter-spacing: -0.02em;
-}
-.dash-all {
-  font: 500 var(--fs-label)/1.2 var(--ui);
-  color: var(--ink-2);
-}
-.dash-all:hover {
-  color: var(--ink);
-}
-.dash-trail {
-  margin-top: var(--space-md);
-  list-style: none;
-  border-left: var(--rule-hair) solid var(--color-rule-2);
-}
-.dash-trail li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) auto 4rem;
-  gap: var(--space-lg);
-  align-items: center;
-  min-height: 48px;
-  padding: var(--space-xs) 0 var(--space-xs) var(--space-lg);
-}
-.dash-trail li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: var(--space-sm);
-  border-top: var(--rule-hair) solid var(--color-rule-2);
-}
-.dash-trail li + li {
-  border-top: var(--rule-hair) solid var(--hair);
-}
-.dash-trail .date {
-  font: 400 var(--fs-label)/1.3 var(--ui);
-  color: var(--ink-3);
-}
-.dash-trail .name {
-  font-weight: 500;
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-.dash-index {
-  text-align: right;
+.dash-figs .num {
   font-size: var(--fs-head);
   color: var(--instrument);
 }
-
-/* the four totals: a quiet strip on one seam */
-.dash-totals dl {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: var(--rule-hair) solid var(--hair);
-}
-.dash-total {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md) 0 0;
-  min-width: 0;
-}
-.dash-total dt {
-  font: 500 var(--fs-label)/1.3 var(--ui);
+.dash-figs small {
+  font: 400 var(--fs-label)/1.2 var(--ui);
   color: var(--ink-3);
 }
-.dash-total dd {
-  font-size: var(--fs-body);
-  color: var(--ink-2);
+.dash-keys {
+  display: grid;
+  gap: var(--space-xs);
+}
+.dash-keys .btn {
+  justify-content: flex-start;
+}
+
+/* the app is judged at laptop width; below that, stack the figures under the chart so nothing overlaps */
+@media (max-width: 900px) {
+  .dash-run {
+    grid-template-columns: 1fr;
+  }
+  .dash-side {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-fill {
+    transition: none;
+  }
 }

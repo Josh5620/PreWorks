@@ -20,8 +20,7 @@ import {
   type RunStatusResponse,
 } from '../api';
 import { href } from '../router';
-import { linePoints, niceMax } from '../lib/chart';
-import { KIND_COLOUR, token, upsetColour } from '../lib/colour';
+import { upsetColour } from '../lib/colour';
 import { disruptionTitle } from '../lib/names';
 import { placesById, signTiles } from '../lib/geometry';
 import { NO_WEBGL_TEXT, NoWebGL } from '../lib/town3d';
@@ -30,6 +29,7 @@ import { renderStill } from '../lib/town3d/still';
 import { useSize } from '../lib/useSize';
 import { madeText, strengthWord, indexText } from '../lib/words';
 import { Icon, SIGN, SignIcon } from '../ui/Icons';
+import IndexChart from '../ui/IndexChart';
 import { ErrText, Note } from '../ui/kit';
 import '../styles/report.css';
 
@@ -100,63 +100,6 @@ function StreetMap({ map, streets, signs }: { map: CityMap; streets: RunReport['
     <div className="rmap" ref={box} style={{ aspectRatio: `${map.width} / ${map.height}` }}>
       <canvas ref={canvasRef} role="img" aria-label={label} hidden={noGL} />
       {noGL && <p className="hintsign bad">{NO_WEBGL_TEXT}</p>}
-    </div>
-  );
-}
-
-/** The disruption index over the whole run, with each disruption's days shaded in its kind's colour. */
-function IndexChart({ values, nTicks, disruptions }: { values: number[]; nTicks: number; disruptions: RunReport['disruptions'] }) {
-  const box = useRef<HTMLDivElement>(null);
-  const { w } = useSize(() => box.current, 480);
-  const H = 150;
-  const L = 30;
-  const R = 8;
-  const TOP = 8;
-  const BOTTOM = 22;
-  const top = Math.max(0, ...values);
-  const max = niceMax(top);
-  const x = (t: number) => L + (t / nTicks) * (w - L - R);
-  const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
-  const ink = token('--map-ink');
-  const days = Math.ceil(daysOf(nTicks));
-  const marks = [...new Set([1, Math.round((days + 1) / 2), days])];
-  const pts = linePoints(values, x, y);
-  const peak = values.indexOf(top);
-  return (
-    <div className="rchart" ref={box}>
-      <svg
-        width={w}
-        height={H}
-        viewBox={`0 0 ${w} ${H}`}
-        role="img"
-        aria-label={`Whole-town upset over ${days} days, peaking at ${indexText(top)} of 10 on ${tickLabel(Math.max(0, peak)).toLowerCase()}. Shaded: the days each disruption was up.`}
-      >
-        {disruptions.map((d) => (
-          <rect key={d.disruption_id} x={x(d.start_tick)} y={TOP} width={x(d.end_tick + 1) - x(d.start_tick)} height={H - TOP - BOTTOM} fill={token(KIND_COLOUR[d.kind])} opacity={0.16} />
-        ))}
-        {[0, max / 2, max].map((v) => (
-          <g key={v}>
-            <line x1={L} x2={w - R} y1={y(v)} y2={y(v)} stroke={ink} strokeOpacity={0.12} />
-            <text x={L - 6} y={y(v) + 3.5} textAnchor="end" className="axis">
-              {v}
-            </text>
-          </g>
-        ))}
-        {marks.map((d, i) => {
-          const last = i === marks.length - 1 && d > 1;
-          return (
-            <text key={d} x={last ? x(nTicks) : x((d - 1) * 4)} y={H - 6} textAnchor={i === 0 ? 'start' : last ? 'end' : 'middle'} className="axis">
-              Day {d}
-            </text>
-          );
-        })}
-        {values.length > 0 && (
-          <>
-            <polyline className="trace" points={pts} fill="none" stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
-            <circle cx={x(peak + 0.5)} cy={y(top)} r={4} fill={token('--color-sheet')} stroke={ink} strokeWidth={2} />
-          </>
-        )}
-      </svg>
     </div>
   );
 }
