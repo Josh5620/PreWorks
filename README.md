@@ -161,22 +161,6 @@ The repository ships with `survey/respondents.synthetic.csv`: 45 made-up residen
 | An AI run fails straight away | Check `OPENROUTER_API_KEY` in `.env`, and that your OpenRouter account has credit. Restart the backend after editing `.env` |
 | `npm ci` fails | Delete `frontend/node_modules` and run `npm ci` again |
 
-## Running from the command line
-
-You can also run simulations without the screens:
-
-```powershell
-# Free: the distance rule, no AI
-.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3 --decider rule
-
-# Paid: an AI model decides (needs OPENROUTER_API_KEY), capped at 1 US dollar
-.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3-dev --seed 101 --decider live --spend-cap 1
-
-# Replay a past run from its log, with no AI calls
-.\.venv\Scripts\python.exe -m sandbox.runner replay RUN_ID
-```
-
-The pinned scenarios are described in `docs/research/stage3-scenario.md`. A run exits with code 2, and is flagged invalid, when more than 2% of its decisions were lost.
 
 ## How it works
 
@@ -217,18 +201,6 @@ scripts/        setup and the resident-table builders
 tests/          backend tests
 docs/           research write-ups and screenshots
 ```
-
-## For developers
-
-| Task | Command |
-|---|---|
-| Run the tests | `.\.venv\Scripts\python.exe -m pytest` |
-| Lint | `.\.venv\Scripts\python.exe -m ruff check .` |
-| Format | `.\.venv\Scripts\python.exe -m ruff format .` |
-| Type-check and build the frontend | `npm run build` (in `frontend/`) |
-| Browser walkthrough | `npm run e2e` (in `frontend/`): walks every screen in Edge with free scripted residents and a throwaway database, and saves screenshots to `docs/screens/` |
-
-`requirements.lock` pins the exact backend versions that were last tested. Continuous integration runs lint, tests and the frontend build on every push to `main` and every pull request.
 
 ## Author
 
