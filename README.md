@@ -1,22 +1,182 @@
 # PreWorks
 
-**A simulation for assessing how a neighbourhood reacts to urban disruption.**
+**See how a neighbourhood will react to roadworks before they start.**
 
-Simulated residents, each with a survey-grounded profile and a three-layer memory, live on a grid map. Place a disruption (a roadblock, a construction site, a road closure) and watch how sentiment moves across the town, tick by tick. A large language model makes each resident's decisions; the world itself is plain deterministic code.
+PreWorks is a town simulation. Place a disruption on the map (a roadblock, a construction site, a road closure) and watch how its residents react, day by day. Each resident is built from a real survey answer and remembers what happened to them. An AI model decides what each resident does and says, and the town itself runs on ordinary, repeatable code.
 
-Final Year Project, Asia Pacific University. Full title: *Development of a Large Language Model (LLM) Driven Agent Sandbox for Assessing Urban Disruption Sentiment*.
-
-> **Status: Stages 1-2 built; Stage 3 (decisions) built and tested offline.** The world (traffic, burden, the index, checkpoint and resume) runs; agents decide through the model pipeline with scripted, rule-based or replayed answers. The first paid model calls wait for the pre-registrations to be committed; see [Roadmap](#roadmap).
+Final Year Project, Asia Pacific University: *Development of a Large Language Model (LLM) Driven Agent Sandbox for Assessing Urban Disruption Sentiment*.
 
 ## Contents
 
-- [How it works](#how-it-works)
-- [Quick start](#quick-start)
-- [Configuration](#configuration)
-- [Project layout](#project-layout)
-- [The survey data](#the-survey-data)
-- [Development](#development)
-- [Roadmap](#roadmap)
+1. [What you can do with it](#what-you-can-do-with-it)
+2. [Set it up (first time)](#set-it-up-first-time)
+3. [Run it](#run-it)
+4. [Update after a `git pull`](#update-after-a-git-pull)
+5. [Settings](#settings)
+6. [Troubleshooting](#troubleshooting)
+7. [Running from the command line](#running-from-the-command-line)
+8. [How it works](#how-it-works)
+9. [For developers](#for-developers)
+
+## What you can do with it
+
+| Screen | What it does |
+|---|---|
+| **Runs** | Lists every simulation you have run, with a preview of the town at its worst moment |
+| **New Run** | Pick a street plan, place disruptions, choose who decides (the free distance rule or an AI model) and start |
+| **Viewer** | Play a run back on a 3D map. Homes turn orange to red as residents get more upset. Click a home to read what that resident said |
+| **Run report** | The headline numbers, the streets hit hardest and, optionally, an AI-written summary. Prints or saves as PDF |
+| **Compare** | Put two runs side by side and see which plan upset the town less |
+
+## Set it up (first time)
+
+### 1. Install the tools
+
+| Tool | Version | Get it |
+|---|---|---|
+| Git | any | <https://git-scm.com/downloads> |
+| Python | **3.11 or newer** | <https://www.python.org/downloads/> (tick "Add python.exe to PATH") |
+| Node.js | **22 or newer** | <https://nodejs.org/> |
+
+Check them in a new PowerShell window:
+
+```powershell
+python --version
+node --version
+```
+
+### 2. Get the code
+
+```powershell
+git clone https://github.com/Josh5620/PreWorks.git
+cd PreWorks
+```
+
+### 3. Run the setup script
+
+```powershell
+.\scripts\setup.ps1
+```
+
+This does everything in one go:
+
+- creates a Python environment in `.venv` and installs the backend into it
+- installs the frontend packages
+- creates your `.env` settings file from `.env.example`
+
+It takes a few minutes the first time. You should see `Setup complete.` at the end.
+
+> If Windows says running scripts is disabled, run this once and try again:
+>
+> ```powershell
+> Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+> ```
+
+### 4. Add your AI key (optional)
+
+You can skip this. Runs with the **Distance rule (no AI)** are free and need no key.
+
+For AI runs, open `.env` in any text editor and fill in your [OpenRouter](https://openrouter.ai/keys) key:
+
+```ini
+OPENROUTER_API_KEY=sk-or-...
+```
+
+`.env` is never committed, so your key stays on your machine.
+
+## Run it
+
+PreWorks has two parts that run side by side: the **backend** (the simulation) and the **frontend** (the screens). Open two PowerShell windows in the `PreWorks` folder.
+
+**Window 1: backend**
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn sandbox.api.app:app --port 8000
+```
+
+Wait for `Application startup complete.`
+
+**Window 2: frontend**
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Then open **<http://localhost:5173>** in your browser.
+
+To stop, press `Ctrl+C` in each window.
+
+### Your first run
+
+1. Go to **New Run**.
+2. Place a roadblock on a road.
+3. Choose **Distance rule (no AI)**. It is free and finishes in seconds.
+4. Start the run, then open it in the **Viewer** and press play.
+
+An **AI model** run costs about 10-20 US cents and takes 5-8 minutes. Each run stops itself if it reaches the spend cap in `.env` (2 US dollars by default).
+
+## Update after a `git pull`
+
+```powershell
+git pull
+.\.venv\Scripts\python.exe -m pip install -c requirements.lock -e ".[dev]"
+cd frontend
+npm ci
+```
+
+Then start it again as in [Run it](#run-it). Your `.env` and your past runs in `data/` are kept.
+
+## Settings
+
+Settings live in `.env`. A system environment variable with the same name overrides it, and an empty value counts as not set.
+
+| Setting | What it does | Default |
+|---|---|---|
+| `OPENROUTER_API_KEY` | Your OpenRouter key, needed for AI runs | empty |
+| `SIM_MODEL` | Which AI model runs the residents (any OpenRouter model id) | `deepseek/deepseek-v4.1-flash` |
+| `RESPONDENTS` | `synthetic` uses the made-up residents that ship with the code; `real` uses `survey/respondents.csv` if you have it | `synthetic` |
+| `SPEND_CAP_USD` | A run stops itself once it has spent this much | `2.0` |
+| `TICK_PAUSE_S` | Pause between steps of a no-AI run, so you can watch it. `0` runs at full speed | `0.15` |
+| `DATABASE_PATH` | Where all runs are saved | `data/sandbox.db` |
+| `OPENROUTER_CONCURRENCY` | AI calls sent at once | `8` |
+| `CONNECT_TIMEOUT_S` / `READ_TIMEOUT_S` | Time limits for each AI call, in seconds | `10` / `30` |
+| `CALL_LOG_DIR` | Where each AI call is logged | `data/calls` |
+
+### About the residents
+
+The repository ships with `survey/respondents.synthetic.csv`: 45 made-up residents shaped like the real survey. They say nothing about real people. The real survey table (`survey/respondents.csv`) stays local and is never committed. To build it from the raw survey export:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_respondents.py "<path to the survey .csv or .csv.zip>"
+```
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `python` is not recognised, or is older than 3.11 | Install Python 3.11+ and tick "Add to PATH". If you have several versions, make the environment yourself first with `py -3.11 -m venv .venv`, then run `.\scripts\setup.ps1` |
+| The page loads but shows no runs or an error | The backend is not running. Start it in Window 1 and check it says `Application startup complete.` |
+| `address already in use` on port 8000 or 5173 | PreWorks is already running in another window. Close it, or stop the other program using that port |
+| An AI run fails straight away | Check `OPENROUTER_API_KEY` in `.env`, and that your OpenRouter account has credit. Restart the backend after editing `.env` |
+| `npm ci` fails | Delete `frontend/node_modules` and run `npm ci` again |
+
+## Running from the command line
+
+You can also run simulations without the screens:
+
+```powershell
+# Free: the distance rule, no AI
+.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3 --decider rule
+
+# Paid: an AI model decides (needs OPENROUTER_API_KEY), capped at 1 US dollar
+.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3-dev --seed 101 --decider live --spend-cap 1
+
+# Replay a past run from its log, with no AI calls
+.\.venv\Scripts\python.exe -m sandbox.runner replay RUN_ID
+```
+
+The pinned scenarios are described in `docs/research/stage3-scenario.md`. A run exits with code 2, and is flagged invalid, when more than 2% of its decisions were lost.
 
 ## How it works
 
@@ -24,132 +184,51 @@ Final Year Project, Asia Pacific University. Full title: *Development of a Large
         ┌──────────┐     ┌──────────┐     ┌──────────┐     ┌──────────┐
         │  domain  │ ◄── │   core   │ ◄── │  runner  │ ◄── │   api    │ ◄── frontend
         └──────────┘     └──────────┘     └──────────┘     └──────────┘
-         map,             world state,     the one tick     FastAPI        React
-         personas,        step function    loop, SQLite,
-         disruptions,     (pure,           checkpoint,
-         actions          deterministic)   resume
+         map,             world state,     the tick loop,   FastAPI         React
+         residents,       one step of      SQLite,
+         disruptions,     the town         checkpoint,
+         actions          (repeatable)     resume
                                                ▲
                                           ┌──────────┐
-                                          │providers │  scripted · rule-based · live model · replay
+                                          │providers │  scripted · rule-based · AI model · replay
                                           └──────────┘
 ```
 
-Four design rules hold everywhere:
+Four rules hold everywhere:
 
-1. **Layers point one way.** Each layer imports only from the layers to its left.
-2. **The core is pure.** No network, database, clock or environment reads; one root seed drives every random draw.
-3. **The model is swappable.** Decisions come through one interface, so a run can use a script, a rule set, any OpenRouter model, or a replay of a past run.
-4. **Failures are loud.** A bad key or a dead provider ends the run with a typed status, never a silent "did nothing".
+1. **Layers point one way.** Each layer only uses the layers to its left.
+2. **The town is repeatable.** The core never touches the network, the database or the clock, and one seed drives every random choice, so the same seed gives the same town.
+3. **The AI model is swappable.** Decisions come through one interface: a script, a rule set, any OpenRouter model, or a replay of a past run.
+4. **Failures are loud.** A bad key or a dead provider ends the run with a clear status, never a silent "did nothing".
 
-## Quick start
-
-Requires **Python 3.11+** and **Node.js 22+**.
-
-```powershell
-git clone https://github.com/Josh5620/FYPFinalSubmission.git
-cd FYPFinalSubmission
-.\scripts\setup.ps1
-```
-
-The script creates `.venv`, installs the backend and frontend, and creates `.env` from `.env.example`. Add your API keys to `.env`.
-
-Run the backend and the frontend in two terminals:
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn sandbox.api.app:app --reload --port 8000
-```
-
-```powershell
-cd frontend
-npm run dev
-```
-
-Open <http://localhost:5173>. Set `RESPONDENTS=real` in `.env` to use the survey table once it is built (see "The survey data"), and `TICK_PAUSE_S` to give a person time to watch a no-AI run.
-
-`npm run e2e` in `frontend/` walks the acceptance-test task sheet in Edge against the real backend, using a throwaway database and free scripted residents. It writes one screenshot per screen to `docs/screens/`.
-
-## Configuration
-
-Settings come from `.env` (git-ignored); a process environment variable of the same name overrides it. An empty value counts as not set. The simulation core never reads the environment.
-
-| Variable | Purpose | Default |
-|---|---|---|
-| `OPENROUTER_API_KEY` | Key for the AI model | none |
-| `SIM_MODEL` | Simulation model: any OpenRouter model id | none |
-| `DATABASE_PATH` | The one SQLite database for all runs | `data/sandbox.db` |
-| `OPENROUTER_CONCURRENCY` | Model calls in flight at once | `8` |
-| `SPEND_CAP_USD` | A live run stops itself at this spend (U4) | `2.0` |
-| `CONNECT_TIMEOUT_S` / `READ_TIMEOUT_S` | Per-call timeouts | `10` / `30` |
-| `CALL_LOG_DIR` | One JSON line per model call, per run (NFR-06) | `data/calls` |
-
-## Running a simulation
-
-```powershell
-# Stage 2: the distance rule, no model
-.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3
-# Stage 3, offline: the rule-based baseline through the decision pipeline, or a scripted talker
-.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3 --decider rule
-.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3-dev --seed 101 --decider scripted
-# Stage 3, live (paid; needs OPENROUTER_API_KEY)
-.\.venv\Scripts\python.exe -m sandbox.runner run --scenario stage3-dev --seed 101 --decider live --spend-cap 1
-# Replay any run with decisions from its replay log (no model calls)
-.\.venv\Scripts\python.exe -m sandbox.runner replay RUN_ID
-```
-
-The pinned scenarios are described in `docs/research/stage3-scenario.md`. A run with decisions exits 2 when more than 2% of its decisions were lost (D7); such a run is flagged invalid.
-
-## Project layout
+### Project layout
 
 ```
 src/sandbox/
-  domain/       map, personas, disruptions, actions, memory records
-  core/         world state, the tick (perceive, resolve), gating, prompts, minds, applying decisions
-  providers/    decision providers behind one interface: rule-based, scripted, OpenRouter, replay
-  runner/       tick loop, the D7 call loop, persistence, checkpoint and resume, scenarios, gate checks
-  api/          FastAPI app
-  settings.py   the one settings object
-tests/          backend tests; each run logs every case to reports/test-cases.json
-survey/         respondents.synthetic.csv: made-up respondents used until the real table is cleared
-frontend/       React + Vite + TypeScript
-scripts/        setup; build_respondents.py and build_synthetic_respondents.py rebuild the tables
+  domain/       map, residents, disruptions, actions, memory records
+  core/         world state, one step of the town, prompts, residents' minds
+  providers/    who decides: rule-based, scripted, OpenRouter, replay
+  runner/       the tick loop, saving, checkpoint and resume, scenarios
+  api/          FastAPI backend
+  settings.py   reads .env
+frontend/       React + Vite + TypeScript screens
+survey/         the made-up resident table (the real one stays local)
+scripts/        setup and the resident-table builders
+tests/          backend tests
+docs/           research write-ups and screenshots
 ```
 
-## The survey data
-
-The town is one area: the three survey zones were removed from the simulation on 2026-11-04. Each code keeps its ZONE digit as the respondent's survey area, but nothing in the simulation uses it.
-
-Populations are copies of survey respondents. Two tables can exist in `survey/`:
-
-- `respondents.synthetic.csv` (committed): 45 made-up respondents with the real table's shape (11 / 13 / 21 across the survey's three areas), every trait drawn independently. Tests and runs use it for now. It says nothing about real residents.
-- `respondents.csv` (local only, git-ignored): one code per real respondent placed in one of the survey's three areas (45 of 50). It stays out of the repository until the survey data is cleared for publication. The raw responses are never committed.
-
-To build the real table from the raw export:
-
-```powershell
-.\.venv\Scripts\python.exe scripts\build_respondents.py "<path to the survey .csv or .csv.zip>"
-```
-
-## Development
+## For developers
 
 | Task | Command |
 |---|---|
-| Test | `.\.venv\Scripts\python.exe -m pytest` |
+| Run the tests | `.\.venv\Scripts\python.exe -m pytest` |
 | Lint | `.\.venv\Scripts\python.exe -m ruff check .` |
 | Format | `.\.venv\Scripts\python.exe -m ruff format .` |
-| Frontend type-check and build | `npm run build` (in `frontend/`) |
+| Type-check and build the frontend | `npm run build` (in `frontend/`) |
+| Browser walkthrough | `npm run e2e` (in `frontend/`): walks every screen in Edge with free scripted residents and a throwaway database, and saves screenshots to `docs/screens/` |
 
-`requirements.lock` records the exact backend versions last installed and tested. Continuous integration runs lint, tests and the frontend build on every push to `main` and on every pull request.
-
-## Roadmap
-
-| Stage | Builds |
-|---|---|
-| 1 Foundation **(built)** | Map, zones, persona codec, population sampling, disruption catalogue |
-| 2 World **(built)** | Movement with traffic, disruptions that change the world, burden index, database, the tick loop, checkpoint and resume |
-| 3 Decisions **(built offline; live gate pending)** | Decision gating, three memory layers, prompt builder, model providers, replay log |
-| 4 Product surface | Run control API and the interface |
-| 5 Evaluation readiness | Batch runner, analysis scripts, fault injection |
-| 6 Evaluation | Multi-seed evaluation on a tagged build |
+`requirements.lock` pins the exact backend versions that were last tested. Continuous integration runs lint, tests and the frontend build on every push to `main` and every pull request.
 
 ## Author
 
