@@ -86,7 +86,13 @@ OPENROUTER_API_KEY=sk-or-...
 
 ## Run it
 
-PreWorks has two parts that run side by side: the **backend** (the simulation) and the **frontend** (the screens). Open two PowerShell windows in the `PreWorks` folder.
+PreWorks has two parts that run side by side: the **backend** (the simulation) and the **frontend** (the screens). The quick way starts both and opens the app in your browser:
+
+```powershell
+.\scripts\start.ps1
+```
+
+Or start them yourself: open two PowerShell windows in the `PreWorks` folder.
 
 **Window 1: backend**
 

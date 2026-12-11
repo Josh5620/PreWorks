@@ -492,7 +492,6 @@ def shown_recent(ctx: PromptContext, system: str) -> tuple[MemoryView, ...]:
 
 
 def decision_messages(ctx: PromptContext) -> tuple[Message, ...]:
-    """The system and user messages for one decision call."""
     if ctx.trigger.agent_id != ctx.agent_id:
         raise ValueError(
             f"trigger is for agent {ctx.trigger.agent_id}, context for agent {ctx.agent_id}"

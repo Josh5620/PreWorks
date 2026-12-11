@@ -124,18 +124,6 @@ def gate(
     n_agents: int,
     clocks: Mapping[tuple[int, str], int],
 ) -> GateResult:
-    """Serve at most one trigger per agent this tick.
-
-    1. Debounce: a news, conversation or delay trigger whose group was served to the
-       agent fewer than its debounce ticks ago is dropped "debounced". Re-queues never are.
-    2. Each agent's remaining triggers are ordered by `trigger_order`; the first is the
-       agent's candidate.
-    3. If more agents than cap_for(n_agents) have a capped candidate, a seeded shuffle of
-       their sorted ids (stream(seed, "gate:<tick>")) keeps the first `cap`; each of the
-       others falls back to its best trigger that is not capped, or loses its call.
-    4. The candidate that lost to the cap is dropped "cap"; every other trigger that was
-       not served is dropped "superseded".
-    """
     by_agent: dict[int, list[Trigger]] = {}
     dropped: list[tuple[Trigger, str]] = []
     for trigger in triggers:

@@ -162,7 +162,7 @@ class RunConfig:
     # 60 until 2026-11-11; 30 since, so everyday jams no longer push residents to the ceiling.
     # Tuned on town2 on 2026-11-18: 30 stays (docs/research/town2-runs.md).
     n_traffic: int = 30
-    n_ticks: int = 84  # 21 days, from 30 (decided 2026-12-04)
+    n_ticks: int = 80  # 20 days (decided 2026-12-09; 21 from 2026-12-04, 30 before)
     # New runs are on town2 (decided 2026-11-18); a grid run names its layout and block.
     map_seed: int = TOWN2_SEED
     map_width: int = TOWN2_WIDTH

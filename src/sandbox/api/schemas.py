@@ -149,7 +149,7 @@ class RunRequest(_Model):
         description="Traffic-only residents: they fill the roads but have no AI, mood or"
         " decisions, and are left out of the disruption index.",
     )
-    ticks: int = Field(default=84, ge=1, le=480)  # 21 days (decided 2026-12-04)
+    ticks: int = Field(default=80, ge=1, le=480)  # 20 days (decided 2026-12-09; 21 from 2026-12-04)
     distance_rule: bool = True
     disruptions: list[DisruptionRequest] = Field(default_factory=list)
     decider: RequestDecider = Field(

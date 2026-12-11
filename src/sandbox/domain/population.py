@@ -1,9 +1,8 @@
 """Build a population from copies of real survey respondents.
 
-Agents copy respondents from one pool: the town has no zones (removed 2026-11-04). The run
+Agents copy respondents from one pool:. The run
 seed picks which respondents are copied; there is no check on how closely the picked set
-matches the survey. The ZONE digit stays in each code as the respondent's survey area, but
-nothing in the simulation uses it.
+matches the survey.
 """
 
 from collections.abc import Sequence
@@ -21,11 +20,6 @@ class AgentSpec:
 
 
 def sample_population(respondents: Sequence[Respondent], n: int, seed: int) -> list[AgentSpec]:
-    """n agents copied from respondents, picked by the seed.
-
-    When there are more agents than respondents, every respondent is used once per full round
-    and the remainder is drawn without replacement. The picked set is then shuffled.
-    """
     if n < 1:
         raise ValueError("a population needs at least one agent")
     if not respondents:

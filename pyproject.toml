@@ -33,6 +33,7 @@ markers = ["expected(*names): parameters that are the expected output, for the t
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
+extend-exclude = ["docs"]  # design mockup scripts, not product code
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

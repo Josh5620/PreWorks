@@ -68,7 +68,7 @@ export function blankDraft(limit: number | null): Draft {
     limit: limit === null ? '' : `$${limit.toFixed(2)}`,
     agents: '40',
     traffic: null,
-    days: '21',
+    days: '20',
     seed: String(Math.floor(Math.random() * 1_000_000)), // new people each run unless the user types a seed
     layout: STREET_PLANS[Math.floor(Math.random() * STREET_PLANS.length)].id, // a random street plan
     town: randomMix(), // and a random building mix on it
