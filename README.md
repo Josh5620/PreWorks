@@ -48,8 +48,8 @@ node --version
 ### 2. Get the code
 
 ```powershell
-git clone https://github.com/Josh5620/FYPFinalSubmission.git
-cd FYPFinalSubmission
+git clone https://github.com/Josh5620/PreWorks.git
+cd PreWorks
 ```
 
 ### 3. Run the setup script
@@ -92,7 +92,7 @@ PreWorks has two parts that run side by side: the **backend** (the simulation) a
 .\scripts\start.ps1
 ```
 
-Or start them yourself: open two PowerShell windows in the `FYPFinalSubmission` folder.
+Or start them yourself: open two PowerShell windows in the `PreWorks` folder.
 
 **Window 1: backend**
 
