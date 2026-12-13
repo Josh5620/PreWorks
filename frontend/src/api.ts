@@ -160,7 +160,9 @@ function gridUrl(seed: number, width: number, height: number, block: number): st
 }
 
 /** The street plans new runs can use (map.layout), in the order New Run lists them. */
-export const STREET_PLANS: { id: string; label: string; text: string }[] = [
+/** fixed: every building has a set kind, so the map seed does not mix them. */
+export const STREET_PLANS: { id: string; label: string; text: string; fixed?: boolean }[] = [
+  { id: 'zoned', label: 'Homes and work apart', text: 'Homes in the west, offices and shops in the east: three main roads between them, and a longer back road past the park and school.', fixed: true },
   { id: 'town2', label: 'Original town', text: 'The first town: bends, three roundabouts and a dead end.' },
   { id: 'roundabout', label: 'Central roundabout', text: 'Two main roads cross at one roundabout in the middle.' },
   { id: 'highstreet_sq', label: 'High street', text: 'One long high street bends across the town.' },

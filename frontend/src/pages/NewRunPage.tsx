@@ -54,7 +54,7 @@ const TOOLS: { value: Tool; label: string }[] = [
 const MAX_EDITS = 200;
 // traffic-only residents on a new run from this page: a busier town to watch (the API's own default stays the
 // research setting)
-const NEW_RUN_TRAFFIC = 60;
+const NEW_RUN_TRAFFIC = 20;
 const TOO_MANY = `A town takes at most ${MAX_EDITS} edits. Reset the map or undo some.`;
 // each build tool's swatch: the colour its tiles read as on the 3D town (a building's roof)
 const R = PALETTE.roof;
@@ -662,7 +662,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
             <Field
               label="Street plan"
               htmlFor="f-town"
-              hint={`${STREET_PLANS.find((p) => p.id === draft.layout)?.text ?? ''} The buildings are mixed differently for every run.`}
+              hint={((plan) => `${plan?.text ?? ''}${plan?.fixed ? '' : ' The buildings are mixed differently for every run.'}`)(STREET_PLANS.find((p) => p.id === draft.layout))}
             >
               <select
                 id="f-town"

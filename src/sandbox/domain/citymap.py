@@ -16,7 +16,7 @@ from enum import IntEnum, StrEnum
 
 from sandbox.domain.rng import stream
 from sandbox.domain.town2 import ROWS, STATED_KINDS
-from sandbox.domain.town_plans import PLANS
+from sandbox.domain.town_plans import PLAN_KINDS, PLANS
 
 
 class Tile(IntEnum):
@@ -249,7 +249,11 @@ def build_map(
     elif seed < 1 or (width, height, block) != (TOWN2_WIDTH, TOWN2_HEIGHT, None):
         raise MapError(f"{layout} is 41 x 31, a map seed of 1 or more, no block size")
     else:
-        city = town2_map(seed) if layout == "town2" else plan_map(PLANS[layout], seed)
+        city = (
+            town2_map(seed)
+            if layout == "town2"
+            else plan_map(PLANS[layout], seed, PLAN_KINDS.get(layout))
+        )
     return edit_map(city, edits) if edits else city
 
 

@@ -50,7 +50,7 @@ export interface MapEdit {
 
 /** `POST /api/map/preview`: the map for a layout and seed with edits applied. */
 export interface MapPreviewRequest {
-  layout?: "grid" | "town2" | "roundabout" | "highstreet" | "innerloop" | "staggered" | "highstreet_sq" | "innerloop_sq" | "staggered_sq";
+  layout?: "grid" | "town2" | "roundabout" | "highstreet" | "innerloop" | "staggered" | "highstreet_sq" | "innerloop_sq" | "staggered_sq" | "zoned";
   seed?: number;
   edits?: MapEdit[];
 }
@@ -61,7 +61,7 @@ export interface RunRequest {
   name?: string | null;
   seed?: number;
   /** The street plan (grid is old runs only) */
-  map_layout?: "grid" | "town2" | "roundabout" | "highstreet" | "innerloop" | "staggered" | "highstreet_sq" | "innerloop_sq" | "staggered_sq";
+  map_layout?: "grid" | "town2" | "roundabout" | "highstreet" | "innerloop" | "staggered" | "highstreet_sq" | "innerloop_sq" | "staggered_sq" | "zoned";
   /** Shuffles the buildings on the street plan (default 1) */
   map_seed?: number | null;
   /** Leave out: new runs use the fixed town (only 41 and 31 are accepted) */

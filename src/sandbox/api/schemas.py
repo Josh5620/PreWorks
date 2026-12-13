@@ -20,6 +20,7 @@ Layout = Literal[
     "highstreet_sq",
     "innerloop_sq",
     "staggered_sq",
+    "zoned",
 ]  # tests/test_api.py checks it matches citymap.LAYOUTS
 # Stage 3. These mirror the enums in sandbox.domain (tests/test_api.py checks they match).
 Decider = Literal["none", "rule", "scripted", "live", "replay"]

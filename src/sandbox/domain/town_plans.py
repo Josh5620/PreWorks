@@ -1,9 +1,11 @@
 """The street plans a run can pick besides town2 (owner's picks, 2026-11-25).
 
 Same size and grammar as town2 (sandbox/domain/town2.py): 'A'-'Z' is a road tile of the street
-with that letter, '.' a building lot whose kind comes from the run's map seed, ' ' open ground.
+with that letter, '.' a building lot whose kind comes from the run's map seed (or, on a plan in
+PLAN_KINDS, is fixed), ' ' open ground.
 The first four plans share town2's ring road and its stepped corners; the three "_sq" plans
-(2026-11-28) have a plain rectangular ring and square inner corners.
+(2026-11-28) have a plain rectangular ring and square inner corners; "zoned" (2026-12-11) has
+no ring road.
 The rows were drawn once by a script (lines, bends and roundabouts) and are kept as data.
 Street names are display data: only the API reads them and they never enter a prompt.
 
@@ -249,6 +251,84 @@ STAGGERED_SQ_ROWS: tuple[str, ...] = (
     "                                         ",
 )
 
+# Homes, offices and shops apart (supervisor's request, 2026-12-11): the homes fill the west,
+# the offices a business park in the north-east and the shops a high street below it, with
+# corner shops spread through the homes and the offices so lunch does not send the whole town
+# to the same few shops. Three main roads (Linden Avenue, Station Road and Vale Road) are the
+# quick way from the homes to the offices; Brook Road is the long way round, past the park
+# and the school and up the high street, so closing the main roads sends the commute down
+# one longer road. Unlike the other plans, every lot has a fixed kind (ZONED_KINDS), so the
+# map seed does not move the buildings.
+ZONED_ROWS: tuple[str, ...] = (
+    "                                         ",
+    "                            .....        ",
+    "                            CCEEEE       ",
+    "        .....               C....E       ",
+    "       .MMMMMMMHLLLLLLLLLLLLC.  .E       ",
+    "      .MMM.....H.           C.  .E       ",
+    "     .NN.O.   .H.           C.  .EEKKKK  ",
+    "    .NN..OOOOOOHSSSSSSSSSSSSC....E....K  ",
+    "    .N. .P.....H.           CCCEEEEKKKK  ",
+    "    .N. .PPPPPPH.           C....E....K  ",
+    "  ...N.  ..P...HVVVVVVVVVVVVC.  .E.  .K  ",
+    " .NNNN.    G  .H.           C.  .E.  .K  ",
+    "  ...N.    G  .HHBBBBB      C....E....K  ",
+    "    .N.....G..HH     B      CAAEEEEKKKK  ",
+    "    .GGGGGGGGGG     .B.     ..A.......   ",
+    "     ....G. G..     .B.      .A.         ",
+    "        .Q. DD      .B.      .A.         ",
+    "        .Q.  D      .B.      .A....      ",
+    "        .Q.  D      .B.      .AAAAA.     ",
+    "       .QQQQQD      .B.      .A....      ",
+    "      .QQ    D.     .B.      .A.         ",
+    "     .RR.    D.   ...B.      .A.         ",
+    "  ...RR.     D.  DDDDB   .....A.         ",
+    " .RRRR.      DDDDD   BBBBBBBBBA.         ",
+    "  ...R.      D.       ........A.         ",
+    "    .R.      D.           .AAAA.         ",
+    "    .R...... D.            ...A.         ",
+    "     JJJJJJJJD               .A.         ",
+    "                              .          ",
+    "                                         ",
+    "                                         ",
+)
+
+# The kind of each lot in ZONED_ROWS, at the same place: H home, W work, S shop, P park,
+# C civic (a library, the town hall and the school).
+ZONED_KINDS: tuple[str, ...] = (
+    "                                         ",
+    "                            WWSWW        ",
+    "                                         ",
+    "        HHHHH                WWWW        ",
+    "       H                     W  W        ",
+    "      H   HHHHH P            S  W        ",
+    "     H  H S   S P            W  W        ",
+    "    S  HH                    WWWW PPPP   ",
+    "    H H H HSHSH P                        ",
+    "    H H H       P            WWWW WWPP   ",
+    "  HHH P  HH HHH              W  W S  P   ",
+    " S    P       H P            W  W W  P   ",
+    "  HHH P       H              WWWW WWPP   ",
+    "    P PPPPH SS                           ",
+    "    P               P P     WW WWWWSWW   ",
+    "     PPPP S  HH     P P      S S         ",
+    "        H H         P P      S S         ",
+    "        H H         P P      S SSSS      ",
+    "        H H         P P      S     S     ",
+    "       H            P P      S SSSS      ",
+    "      S       H     P P      S S         ",
+    "     H  H     H   PPP P      S S         ",
+    "  SHH  H      S          SSSSS S         ",
+    " H    H                        S         ",
+    "  HHH H       H       CCCSSSSS S         ",
+    "    H H       H           S    S         ",
+    "    S WWWWWW  H            SSS S         ",
+    "                             S S         ",
+    "                              S          ",
+    "                                         ",
+    "                                         ",
+)
+
 # Street names by letter, shared by every plan (each plan uses its own subset).
 NAMES: dict[str, str] = {
     "A": "Alder Street",
@@ -286,6 +366,19 @@ PLANS: dict[str, tuple[str, ...]] = {
     "highstreet_sq": HIGH_STREET_SQ_ROWS,
     "innerloop_sq": INNER_LOOP_SQ_ROWS,
     "staggered_sq": STAGGERED_SQ_ROWS,
+    "zoned": ZONED_ROWS,
+}
+
+_KIND_LETTERS = {"H": "home", "W": "work", "S": "shop", "P": "park", "C": "civic"}
+
+# Plans whose lots have fixed kinds: layout id to {(x, y): kind}.
+PLAN_KINDS: dict[str, dict[tuple[int, int], str]] = {
+    "zoned": {
+        (x, y): _KIND_LETTERS[ch]
+        for y, row in enumerate(ZONED_KINDS)
+        for x, ch in enumerate(row)
+        if ch != " "
+    },
 }
 
 

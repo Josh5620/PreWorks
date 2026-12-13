@@ -70,7 +70,7 @@ export function blankDraft(limit: number | null): Draft {
     traffic: null,
     days: '20',
     seed: String(Math.floor(Math.random() * 1_000_000)), // new people each run unless the user types a seed
-    layout: STREET_PLANS[Math.floor(Math.random() * STREET_PLANS.length)].id, // a random street plan
+    layout: STREET_PLANS[0].id, // homes and work apart (supervisor's request, 2026-12-11)
     town: randomMix(), // and a random building mix on it
     edits: [],
     disruptions: [],

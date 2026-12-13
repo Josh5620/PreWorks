@@ -265,7 +265,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
     [clamp],
   );
   const tell = useCallback(
-    (t: number) => setAnnounce(`${tickLabel(t)}. Whole-town upset ${indexText(index[t] ?? 0)} of 10.`),
+    (t: number) => setAnnounce(`${tickLabel(t)}. Disruption index ${indexText(index[t] ?? 0)} of 10.`),
     [index],
   );
   const jump = useCallback(
@@ -623,7 +623,7 @@ export default function ViewerPage({ runId }: { runId: string }) {
       <section className="statcol" aria-label="The town now">
         <div className="ix">
           <span className="lab" title="How upset the whole town is right now, 0 to 10. Higher is worse.">
-            Whole-town upset
+            Disruption index
           </span>
           <span className="big num">
             <b className="reading">{value === undefined ? '–' : indexText(value)}</b>

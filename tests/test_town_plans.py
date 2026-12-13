@@ -7,7 +7,7 @@ from sandbox.api.app import create_app
 from sandbox.domain.citymap import LAYOUTS, MapError, PlaceKind, Tile, build_map
 from sandbox.domain.routine import WORK_RADIUS, distance_to, road_distances
 from sandbox.domain.town2 import ROWS as TOWN2_ROWS
-from sandbox.domain.town_plans import NAMES, PLANS
+from sandbox.domain.town_plans import NAMES, PLAN_KINDS, PLANS, ZONED_KINDS
 
 # Pinned on map seed 1; a change here means stored runs on the plan no longer rebuild.
 FINGERPRINTS = {
@@ -18,9 +18,10 @@ FINGERPRINTS = {
     "highstreet_sq": "2b027597103a04a187ad59a019c4d0f298daf0c2337f83e813510b7e1acbaa68",
     "innerloop_sq": "20f19390ad6e136c9b49843e6b37079119dea0ea71d6a67bc0e6b5c56dba3a1d",
     "staggered_sq": "995e576f2f27ef4529c9d2755b6933d14e30f510fd303b6e7ef6f84542d51e5a",
+    "zoned": "93acbacc80877c0368f96219324e3adbd00a8151d6c55f354d558704a5ad7460",
 }
 SQUARE = [k for k in PLANS if k.endswith("_sq")]
-CURVED = [k for k in PLANS if k not in SQUARE]
+CURVED = [k for k in PLANS if k not in SQUARE and k != "zoned"]
 
 
 def test_every_plan_is_a_layout_and_has_a_pinned_fingerprint():
@@ -87,3 +88,27 @@ def test_the_api_serves_each_plan_with_its_street_names(layout):
     named = {t for s in body["streets"] for t in s["tiles"]}
     assert named == road
     assert not any(p.get("name") for p in body["places"])
+
+
+def test_zoned_lots_have_fixed_kinds_in_their_own_areas():
+    """Every lot has its kind, the map seed moves nothing, every home is in the west and the
+    business park is in the east."""
+    assert len(ZONED_KINDS) == 31 and all(len(r) == 41 for r in ZONED_KINDS)
+    city = build_map("zoned", 1, 41, 31, None)
+    assert city.places == build_map("zoned", 777, 41, 31, None).places
+    kinds = {city.xy(p.building): p.kind.value for p in city.places}
+    assert kinds == PLAN_KINDS["zoned"]
+    assert max(city.xy(p.building)[0] for p in city.places_of(PlaceKind.HOME)) < 16
+    offices = [city.xy(p.building)[0] for p in city.places_of(PlaceKind.WORK)]
+    assert sum(x >= 28 for x in offices) > len(offices) * 3 // 4
+
+
+def test_closing_the_zoned_main_roads_sends_the_commute_the_long_way():
+    city = build_map("zoned", 1, 41, 31, None)
+    home, office = city.tile(9, 4), city.tile(31, 13)
+    mains = [city.tile(20, y) for y in (4, 7, 10)]
+    normal = road_distances(city, [home])[office]
+    assert city.is_connected(mains)
+    for tile in mains:  # one main road shut: the other two take the commute
+        assert road_distances(city, [home], [tile])[office] == normal
+    assert road_distances(city, [home], mains)[office] >= normal + 15
