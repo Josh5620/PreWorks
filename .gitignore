@@ -48,3 +48,10 @@ frontend/playwright-report/
 DESIGN.md
 PRODUCT.md
 prototype/
+
+# Assistant notes and personal demo notes: local only
+CLAUDE.md
+INSTRUCTIONS.md
+DEMO.md
+docs/superpowers/
+frontend/.hallmark/
