@@ -14,9 +14,7 @@ Final Year Project, Asia Pacific University: *Development of a Large Language Mo
 4. [Update after a `git pull`](#update-after-a-git-pull)
 5. [Settings](#settings)
 6. [Troubleshooting](#troubleshooting)
-7. [Running from the command line](#running-from-the-command-line)
-8. [How it works](#how-it-works)
-9. [For developers](#for-developers)
+7. [How it works](#how-it-works)
 
 ## What you can do with it
 
@@ -35,7 +33,7 @@ Final Year Project, Asia Pacific University: *Development of a Large Language Mo
 | Tool | Version | Get it |
 |---|---|---|
 | Git | any | <https://git-scm.com/downloads> |
-| Python | **3.11 or newer** | <https://www.python.org/downloads/> (tick "Add python.exe to PATH") |
+| Python | **3.11** (3.12 and newer are not supported) | <https://www.python.org/downloads/> (tick "Add python.exe to PATH") |
 | Node.js | **22 or newer** | <https://nodejs.org/> |
 
 Check them in a new PowerShell window:
@@ -161,7 +159,7 @@ The repository ships with `survey/respondents.synthetic.csv`: 45 made-up residen
 
 | Problem | Fix |
 |---|---|
-| `python` is not recognised, or is older than 3.11 | Install Python 3.11+ and tick "Add to PATH". If you have several versions, make the environment yourself first with `py -3.11 -m venv .venv`, then run `.\scripts\setup.ps1` |
+| `python` is not recognised, or is not 3.11 | Install Python 3.11 and tick "Add to PATH". If you have several versions, make the environment yourself first with `py -3.11 -m venv .venv`, then run `.\scripts\setup.ps1` |
 | The page loads but shows no runs or an error | The backend is not running. Start it in Window 1 and check it says `Application startup complete.` |
 | `address already in use` on port 8000 or 5173 | PreWorks is already running in another window. Close it, or stop the other program using that port |
 | An AI run fails straight away | Check `OPENROUTER_API_KEY` in `.env`, and that your OpenRouter account has credit. Restart the backend after editing `.env` |
@@ -205,7 +203,6 @@ frontend/       React + Vite + TypeScript screens
 survey/         the made-up resident table (the real one stays local)
 scripts/        setup and the resident-table builders
 tests/          backend tests
-docs/           research write-ups and screenshots
 ```
 
 ## Author
