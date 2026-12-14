@@ -138,6 +138,8 @@ export function problems(d: Draft): Record<string, Problem> {
   const out: Record<string, Problem> = {};
   const agents = num(d.agents);
   if (!Number.isInteger(agents) || agents < 1 || agents > 100) out.agents = { what: 'Choose between 1 and 100 residents.', fix: '40 is the usual size.' };
+  if (d.traffic !== null && (!Number.isInteger(d.traffic) || d.traffic < 0 || d.traffic > 100))
+    out.traffic = { what: 'Choose between 0 and 100 traffic bots.', fix: '20 is the usual number.' };
   const days = num(d.days);
   if (!d.days.trim() || !(days > 0) || days > 120 || !Number.isInteger(days * 4)) out.days = { what: 'Choose between 1 and 120 days.', fix: 'Parts of a day go in quarters, like 7.25.' };
   const seed = num(d.seed);
@@ -161,7 +163,7 @@ export function stepsDone(d: Draft, bad: Record<string, Problem>, noKey: boolean
   return [
     d.disruptions.length > 0 && !Object.keys(bad).some((k) => k.startsWith('dis-')),
     !bad.limit && !(d.who === 'ai' && noKey),
-    !bad.agents && !bad.days && !bad.seed,
+    !bad.agents && !bad.traffic && !bad.days && !bad.seed,
   ];
 }
 

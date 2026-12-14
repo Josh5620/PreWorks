@@ -33,6 +33,7 @@ import {
   blankDraft,
   deciderOf,
   draftFromRun,
+  num,
   problems,
   stepsDone,
   ticksOf,
@@ -622,7 +623,7 @@ export default function NewRunPage({ from }: { from: string | null }) {
               <Field
                 label="Residents"
                 htmlFor="f-agents"
-                hint={draft.traffic ? `1 to 100, plus ${draft.traffic} traffic-only (no AI)` : '1 to 100'}
+                hint="1 to 100"
                 error={bad.agents ? <ErrText {...bad.agents} /> : undefined}
               >
                 <Stepper
@@ -636,6 +637,25 @@ export default function NewRunPage({ from }: { from: string | null }) {
                   onChange={(v) => update({ agents: v })}
                 />
               </Field>
+              <Field
+                label="Traffic bots"
+                htmlFor="f-traffic"
+                hint="0 to 100. They fill the roads but have no AI or mood."
+                error={bad.traffic ? <ErrText {...bad.traffic} /> : undefined}
+              >
+                <Stepper
+                  id="f-traffic"
+                  value={draft.traffic === null ? '' : String(draft.traffic)}
+                  min={0}
+                  max={100}
+                  describedBy="f-traffic-msg"
+                  labelLess="Fewer traffic bots"
+                  labelMore="More traffic bots"
+                  onChange={(v) => update({ traffic: num(v) })}
+                />
+              </Field>
+            </div>
+            <div className="row2">
               <Field label="Length in days" htmlFor="f-days" hint={`${ticks} quarter-days`} error={bad.days && <ErrText {...bad.days} />}>
                 <Stepper
                   id="f-days"
