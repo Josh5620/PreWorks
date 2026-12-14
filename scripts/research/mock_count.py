@@ -186,6 +186,7 @@ def main() -> int:
     }
 
     out = ROOT / "docs" / "research"
+    out.mkdir(parents=True, exist_ok=True)
     (out / "stage3-mock-count.json").write_text(
         json.dumps(results, indent=2, sort_keys=True), encoding="utf-8"
     )

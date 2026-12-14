@@ -122,6 +122,7 @@ def tune() -> int:
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
     candidates = {str(n): results[n] for n in CANDIDATES}
     data["tune"] = {"reference": results["grid"], "candidates": candidates, "chosen": chosen}
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, indent=2) + "\n")
     return 0
 
@@ -173,6 +174,7 @@ def scenarios() -> int:
     print(f"order A > B > none: {'held' if ordered else 'DID NOT HOLD'}")
     data = json.loads(OUT.read_text()) if OUT.exists() else {}
     data["scenarios"] = result
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, indent=2) + "\n")
     return 0 if ordered else 1
 

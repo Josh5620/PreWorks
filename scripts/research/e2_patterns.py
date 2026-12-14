@@ -123,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         "patterns": found,
     }
     out = ROOT / ("reports" if problems else "docs/research")
+    out.mkdir(parents=True, exist_ok=True)
     name = "e2-exploratory" if problems else "e2-results"
     (out / f"{name}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     text = report(result)

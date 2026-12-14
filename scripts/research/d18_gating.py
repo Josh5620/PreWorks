@@ -188,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("D18 needs --margin (the addendum's m)")
     result = analyse(path, args)
     out = ROOT / "docs" / "research"
+    out.mkdir(parents=True, exist_ok=True)
     (out / "stage3-d18.json").write_text(
         json.dumps(result, indent=2, sort_keys=True), encoding="utf-8"
     )

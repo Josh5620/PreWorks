@@ -167,6 +167,7 @@ def main(argv: list[str] | None = None) -> int:
         "details": calls,
     }
     out = ROOT / "docs" / "research" / "stage3-probe.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
     summary = {k: v for k, v in result.items() if k != "details"}
     print(json.dumps(summary, indent=2, default=str))

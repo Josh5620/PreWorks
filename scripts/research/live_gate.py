@@ -106,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         mean_gap = sum(gaps) / len(gaps)
         result["d18_margin"] = {"mean_index_gap": mean_gap, "m": max(1.0, mean_gap / 3)}
     out = ROOT / "docs" / "research"
+    out.mkdir(parents=True, exist_ok=True)
     (out / "stage3-live-gate.json").write_text(
         json.dumps(result, indent=2, sort_keys=True, default=str), encoding="utf-8"
     )

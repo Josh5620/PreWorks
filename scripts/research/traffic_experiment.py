@@ -504,6 +504,7 @@ def markdown(result: dict, smoke: bool) -> str:
 
 def write(result: dict, json_path: Path, md_path: Path, smoke: bool) -> None:
     json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     md_path.write_text(markdown(result, smoke), encoding="utf-8")
 

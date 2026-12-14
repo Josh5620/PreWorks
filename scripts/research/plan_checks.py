@@ -78,6 +78,7 @@ def main() -> int:
             print(f"  {layout}: {mean}", flush=True)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=2) + "\n")
     print("| Plan | Before | Closure | Day | Index |\n|---|---:|---:|---:|---:|")
     for layout, r in out.items():
