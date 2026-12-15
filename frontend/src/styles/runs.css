@@ -170,6 +170,14 @@
   gap: var(--space-xs);
   justify-items: start;
 }
+/* a stopped run's long label wraps, so the table fits and the row's delete button stays in view */
+.runs-page .statuscell .status {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.runs-page .statuscell .status .mono {
+  white-space: nowrap;
+}
 .runs-page .statuscell .why {
   font: 400 var(--fs-label)/1.4 var(--ui);
   color: var(--ink-2);
